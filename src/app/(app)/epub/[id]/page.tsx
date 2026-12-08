@@ -23,6 +23,7 @@ import { PlanTextReader } from '@/components/views/HTMLViewer';
 import { ReaderPager, ReaderPosition, ReadingProgress } from '@/components/reader/ReaderNavigator';
 import { ReaderHighlightsProvider } from '@/components/reader/ReaderHighlights';
 import { ReaderNavigationSidebars, isReaderNavigationPanel, type ReaderNavigationPanel } from '@/components/reader/ReaderNavigationSidebars';
+import { ContinueInFolder } from '@/components/reader/ContinueInFolder';
 import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
 
 export default function EPUBPage() {
@@ -186,7 +187,7 @@ function EpubReader({
           documentId={routeDocumentId || ''}
         />
       )}
-      <TTSPlayer isPlaybackReady={isPlaybackReady} hasReadableContent={sentences.length > 0} documentTitle={currDocName || payload.document.name} onOpenVoicePanel={() => setActiveSidebar('voice')}
+      <TTSPlayer isPlaybackReady={isPlaybackReady} hasReadableContent={sentences.length > 0} documentTitle={currDocName || payload.document.name} outline={payload.plan.outline ?? []} onOpenVoicePanel={() => setActiveSidebar('voice')}
         navigator={readerShowsLayout ? (
           <ReaderPager
             unit="section"
@@ -198,6 +199,7 @@ function EpubReader({
           />
         ) : <ReadingProgress />}
       />
+      <ContinueInFolder documentId={routeDocumentId || ''} folderId={payload.document.folderId} />
       <VoiceSidebar
         isOpen={activeSidebar === 'voice'}
         onClose={() => setActiveSidebar((prev) => (prev === 'voice' ? null : prev))}

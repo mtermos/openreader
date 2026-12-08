@@ -101,5 +101,7 @@ describe('linkedReadingPosition', () => {
     expect(readerLinkFromParams(new URLSearchParams('page=0'))).toBeNull();
     expect(readerLinkFromParams(new URLSearchParams('page=1.5'))).toBeNull();
     expect(readerLinkFromParams(new URLSearchParams(''))).toBeNull();
+    expect(readerLinkFromParams(new URLSearchParams('chapter=2'))).toEqual({ segmentKey: null, page: null, chapter: 1 });
+    expect(readerLinkFromParams(new URLSearchParams('chapter=0'))).toBeNull();
   });
 });

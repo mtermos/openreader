@@ -1,6 +1,7 @@
 import type { WorkerGenerationSettings } from '@openreader/runtime-config/compute-limit-broker';
 import type { ArtifactStorage, ParsedPdfArtifactStorage } from '../infrastructure/storage';
 import type { TtsPlaybackStorage } from '../playback/storage';
+import type { TtsVoicePreviewDeps } from './playback/voice-preview';
 
 export interface JobHandlerContext {
   storage: ArtifactStorage;
@@ -21,6 +22,8 @@ export interface JobHandlerContext {
   }) => Promise<() => Promise<void>>;
   getProviderMaxConcurrent?: (providerRef: string) => number | null;
   coolDownProviderCapacity?: (providerRef: string, retryAfterSeconds: number) => Promise<void>;
+  /** Speaks a saved translation after a paragraph. A normal export does not use it. */
+  voicePreview?: TtsVoicePreviewDeps;
 }
 
 export type PdfLayoutJobContext = JobHandlerContext & { storage: ParsedPdfArtifactStorage };

@@ -5,13 +5,28 @@ import { ReaderFollowControls } from '@/components/reader/ReaderNavigator';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import { useTTS, useTTSPlaybackProgress } from '@/contexts/TTSContext';
+import { HearWord } from '@/components/player/HearWord';
+import { ParagraphReplay } from '@/components/player/ParagraphReplay';
+import { BilingualColumns } from '@/components/player/BilingualColumns';
 import scrubberStyles from './playback-scrubber.module.css';
 import {
   PlayIcon,
   PauseIcon,
   SkipForwardIcon,
   SkipBackwardIcon,
+  RefreshIcon,
 } from '@/components/icons/Icons';
+import { SleepTimerControl } from '@/components/player/SleepTimerControl';
+import { SentenceRepeatControl } from '@/components/player/SentenceRepeatControl';
+import { EditionPairControl } from '@/components/reader/EditionPairControl';
+import { PassageQuiz } from '@/components/player/PassageQuiz';
+import { SaveSpokenWord } from '@/components/player/SaveSpokenWord';
+import { SentenceRebuildBoard } from '@/components/player/SentenceRebuildBoard';
+import { SentenceDictation } from '@/components/player/SentenceDictation';
+import { sentenceTiles } from '@/lib/client/tts/sentence-rebuild';
+import { dictationAnswer } from '@/lib/client/tts/dictation';
+import { deriveChapters, type OutlineEntry } from '@openreader/tts/chapters';
+import { chapterIndexAt } from '@/lib/shared/edition-pair';
 import { ProgressPopup } from '@/components/ProgressPopup';
 import { VoicesControl } from '@/components/player/VoicesControl';
 import { MAX_SPEED, MIN_SPEED, SpeedControl } from '@/components/player/SpeedControl';
@@ -29,6 +44,7 @@ import {
 import { useDocumentArtworkUrl, useMediaSession } from '@/hooks/audio/useMediaSession';
 import { releasePointerClickFocus, usePlaybackKeyboardControls } from '@/hooks/audio/usePlaybackKeyboardControls';
 import { useConfig } from '@/contexts/ConfigContext';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 /** How long the Undo chip stays after a committed scrub. */
 const SCRUB_UNDO_MS = 10_000;
@@ -64,7 +80,7 @@ function PlaybackLoadingRing() {
   );
 }
 
-export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = true, hasReadableContent = true, documentTitle, onOpenVoicePanel, navigator }: {
+export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = true, hasReadableContent = true, documentTitle, onOpenVoicePanel, navigator, outline = [] }: {
   /** Opens the reader's voice panel; the reader page owns which sidebar is open. */
   onOpenVoicePanel: () => void;
   /** Page or section navigation, placed in the dock beside the time. */
@@ -73,6 +89,8 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
   documentTitle?: string;
   isPlaybackReady?: boolean;
   hasReadableContent?: boolean;
+  /** Book outline, so sleep can stop at the end of the current chapter. */
+  outline?: readonly OutlineEntry[];
 }) {
   const {
     isPlaying,
@@ -81,29 +99,48 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
     togglePlay,
     skipForward,
     skipBackward,
+    repeatSentence,
+    pause,
     isProcessing,
     canSkip: canSkipNow,
     setAudioPlayerSpeedAndRestart,
     seekPlaybackTo,
     playbackPlanReady,
     activeReaderType,
+    currentSentenceOrdinal,
+    playbackSegments,
   } = useTTS();
   // A re-plan (voice, speed, language) keeps the reader mounted; playback waits
   // until the replacement plan is adopted.
   const playbackReady = rendererPlaybackReady && playbackPlanReady;
   const { playbackShortcuts } = useConfig();
+  const { language: interfaceLanguage, direction: interfaceDirection } = useInterfaceLanguage();
   const changeSpeed = useCallback((direction: number) => {
     const next = Math.min(MAX_SPEED, Math.max(MIN_SPEED, Math.round((audioSpeed + direction * 0.1) * 10) / 10));
     // At a bound the speed is unchanged; do not restart playback for nothing.
     if (next !== audioSpeed) setAudioPlayerSpeedAndRestart(next);
   }, [audioSpeed, setAudioPlayerSpeedAndRestart]);
   const canSkip = canSkipNow && playbackReady && hasReadableContent;
+  const canRepeat = currentSentenceOrdinal !== null && playbackReady && hasReadableContent && !isProcessing;
+  const currentSentenceText = playbackSegments.find((segment) => segment.ordinal === currentSentenceOrdinal)?.text ?? '';
+  const canRebuild = playbackReady && hasReadableContent && sentenceTiles(currentSentenceText).length >= 2;
+  const canDictate = playbackReady && hasReadableContent && dictationAnswer(currentSentenceText).length > 0;
+  const [rebuildText, setRebuildText] = useState<string | null>(null);
+  const [dictationText, setDictationText] = useState<string | null>(null);
+  const [translationSpeaking, setTranslationSpeaking] = useState(false);
+  const [bilingualOpen, setBilingualOpen] = useState(false);
+  const [bilingualSpeaking, setBilingualSpeaking] = useState(false);
   usePlaybackKeyboardControls({
-    enabled: playbackShortcuts, togglePlay, skipForward, skipBackward, changeSpeed,
+    enabled: playbackShortcuts, togglePlay, skipForward, skipBackward, repeatSentence, changeSpeed,
     canToggle: isPlaying || (playbackReady && hasReadableContent),
     canSkip,
     canChangeSpeed: !isProcessing,
+    canRepeat,
   });
+  const chapters = useMemo(
+    () => deriveChapters(playbackSegments, outline, documentTitle || 'Document'),
+    [documentTitle, outline, playbackSegments],
+  );
   const {
     playbackTimeSec,
     playbackDurationSec,
@@ -185,7 +222,8 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
       operationLabel={shownModelDownload?.label}
       statusMessage={shownModelDownload?.statusMessage}
     />
-    <section aria-label="Playback controls" className="sticky bottom-0 z-30 w-full border-t border-line-soft bg-surface-solid shadow-[0_-10px_30px_color-mix(in_srgb,var(--background)_45%,transparent)] backdrop-blur-xs sm:shadow-none" data-app-ttsbar>
+    <section aria-label="Playback controls" lang={interfaceLanguage} dir={interfaceDirection} className="sticky bottom-0 z-30 w-full border-t border-line-soft bg-surface-solid shadow-[0_-10px_30px_color-mix(in_srgb,var(--background)_45%,transparent)] backdrop-blur-xs sm:shadow-none" data-app-ttsbar>
+      {bilingualOpen ? <BilingualColumns documentId={documentId} onSpeakingChange={setBilingualSpeaking} /> : null}
       {/* Top Edge Scrubber bar */}
       <div className="group/scrubber absolute -top-2.5 left-0 right-0 z-40 h-5 hover:[--playback-rail-height:4px] active:[--playback-rail-height:4px] sm:top-[-5px] sm:h-2.5">
         {/* Rail: the whole document. Foreground-mixed so it stays visible in dark themes. */}
@@ -307,6 +345,18 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
 
         {/* Center: Primary playback controls */}
         <div className="col-start-2 row-start-2 flex items-center gap-2 sm:gap-1.5">
+          <Tooltip label="Repeat sentence" shortcut={playbackShortcuts ? 'R' : undefined} side="top">
+            <IconButton
+              onClickCapture={playbackShortcuts ? releasePointerClickFocus : undefined}
+              onClick={repeatSentence}
+              aria-label="Repeat sentence"
+              aria-keyshortcuts={playbackShortcuts ? 'R' : undefined}
+              disabled={!canRepeat}
+              className="relative h-9 w-9 rounded-full sm:h-8 sm:w-8 sm:rounded-md"
+            >
+              <RefreshIcon className="w-5 h-5" />
+            </IconButton>
+          </Tooltip>
           <Tooltip label="Skip backward" shortcut={playbackShortcuts ? '←' : undefined} side="top">
             <IconButton
               onClickCapture={playbackShortcuts ? releasePointerClickFocus : undefined}
@@ -373,6 +423,69 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
           <span role="status" className="sr-only">
             {hasReadableContent ? (playbackControl.isPending ? 'Loading' : playbackPhase === 'playing' && isPlaying ? 'Playing' : 'Paused') : null}
           </span>
+          <div className="-order-1 shrink-0 sm:order-none">
+            <HearWord />
+            <ParagraphReplay documentId={documentId} onSpeakingChange={setTranslationSpeaking} />
+            <button
+              type="button"
+              aria-pressed={bilingualOpen}
+              className={cn(
+                'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm',
+                bilingualOpen ? 'text-accent' : 'text-soft',
+              )}
+              onClick={() => setBilingualOpen((open) => !open)}
+            >
+              Side by side
+            </button>
+            <Tooltip label="Hide the text and type the sentence you just heard" side="top">
+              <button
+                type="button"
+                disabled={!canDictate && dictationText === null}
+                aria-pressed={dictationText !== null}
+                aria-label="Dictate this sentence"
+                className={cn(
+                  'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
+                  dictationText !== null ? 'text-accent' : 'text-soft',
+                )}
+                onClick={() => setDictationText((current) => current === null ? currentSentenceText : null)}
+              >
+                Dictate
+              </button>
+            </Tooltip>
+            <Tooltip label="Put the words of this sentence back in order" side="top">
+              <button
+                type="button"
+                disabled={!canRebuild && rebuildText === null}
+                aria-pressed={rebuildText !== null}
+                aria-label="Rebuild this sentence"
+                className={cn(
+                  'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
+                  rebuildText !== null ? 'text-accent' : 'text-soft',
+                )}
+                onClick={() => setRebuildText((current) => current === null ? currentSentenceText : null)}
+              >
+                Rebuild
+              </button>
+            </Tooltip>
+            <SentenceRepeatControl
+              disabled={!hasReadableContent || !playbackReady}
+              suspended={translationSpeaking || bilingualSpeaking}
+              isPlaying={isPlaying}
+              playbackTimeMs={playbackTimeSec * 1000}
+              segments={playbackSeekLayout?.segments ?? []}
+              pause={pause}
+              togglePlay={togglePlay}
+            />
+            <SleepTimerControl
+              disabled={!hasReadableContent || !playbackReady}
+              chapters={chapters}
+              currentOrdinal={currentSentenceOrdinal}
+              isPlaying={isPlaying}
+              playbackTimeMs={playbackTimeSec * 1000}
+              segments={playbackSeekLayout?.segments ?? []}
+              pause={pause}
+            />
+          </div>
           <div className={cn('-order-1 min-w-0 truncate font-mono sm:order-none sm:shrink-0 text-[11px] tabular-nums text-soft select-none', hasReadableContent && playbackControl.statusText && 'hidden sm:block')}>
             {hasReadableContent
               ? `${formatPlaybackTime(shownSec)} / ${durationLabel}`
@@ -392,6 +505,11 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
           )}
         </div>
       </div>
+      <SaveSpokenWord documentId={documentId ?? undefined} />
+      <PassageQuiz documentId={documentId} chapters={chapters} />
+      <EditionPairControl documentId={documentId} chapterIndex={chapterIndexAt(chapters, currentSentenceOrdinal ?? 0)} />
+      {rebuildText !== null ? <SentenceRebuildBoard text={rebuildText} onClose={() => setRebuildText(null)} /> : null}
+      {dictationText !== null ? <SentenceDictation text={dictationText} onClose={() => setDictationText(null)} /> : null}
     </section>
     </>
   );

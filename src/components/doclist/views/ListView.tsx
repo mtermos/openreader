@@ -10,6 +10,8 @@ import type {
 } from '@/types/documents';
 import { PDFIcon, EPUBIcon, FileIcon } from '@/components/icons/Icons';
 import { formatDocumentSize } from '@/components/doclist/formatSize';
+import { formatListeningRemaining } from '@/lib/shared/listening-time';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import { DocumentActionsMenu } from '../DocumentActionsMenu';
 import type { DocumentActions } from '../document-actions';
 import { SelectCheck } from '../SelectCheck';
@@ -176,6 +178,9 @@ function DocRow({
         >
           <KindIcon doc={doc} />
           <span className="truncate">{doc.name}</span>
+          {formatListeningRemaining(doc.listeningRemainingMs) ? (
+            <span className="shrink-0 text-[11px] text-soft tabular-nums">{formatListeningRemaining(doc.listeningRemainingMs)}</span>
+          ) : null}
         </Link>
         {doc.author && (
           <span className="hidden sm:block min-w-0 shrink-2 truncate text-[11px] text-soft" title={doc.author}>
@@ -204,6 +209,7 @@ export function ListView({
   onMergeIntoFolder,
 }: ListViewProps) {
   const { setVisibleOrder, clear, selectAll, selectionSize } = useDocumentSelection();
+  const { text } = useInterfaceLanguage();
   const allSelected = documents.length > 0 && selectionSize === documents.length;
 
   useEffect(() => {
@@ -226,10 +232,10 @@ export function ListView({
             onToggle={allSelected ? clear : selectAll}
           />
         </span>
-        <HeaderCell label="Name" field="name" sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} />
-        <HeaderCell label="Kind" field="type" sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} />
-        <HeaderCell label="Size" field="size" sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} align="right" />
-        <HeaderCell label="Modified" field="date" sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} />
+        <HeaderCell label={text('name')} field="name" sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} />
+        <HeaderCell label={text('kind')} field="type" sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} />
+        <HeaderCell label={text('size')} field="size" sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} align="right" />
+        <HeaderCell label={text('modified')} field="date" sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} />
         <span />
       </div>
       <div>

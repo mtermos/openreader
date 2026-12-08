@@ -51,17 +51,19 @@ function listenForReaderKeys(resolve: (event: KeyboardEvent, within: Within) => 
 }
 
 export function usePlaybackKeyboardControls({
-  enabled, togglePlay, skipBackward, skipForward, changeSpeed,
-  canToggle, canSkip, canChangeSpeed,
+  enabled, togglePlay, skipBackward, skipForward, repeatSentence, changeSpeed,
+  canToggle, canSkip, canChangeSpeed, canRepeat,
 }: {
   enabled: boolean;
   togglePlay: () => void;
   skipBackward: () => void;
   skipForward: () => void;
+  repeatSentence?: () => void;
   changeSpeed: (direction: number) => void;
   canToggle: boolean;
   canSkip: boolean;
   canChangeSpeed: boolean;
+  canRepeat?: boolean;
 }) {
   useEffect(() => {
     if (!enabled) return;
@@ -73,13 +75,16 @@ export function usePlaybackKeyboardControls({
           return canSkip && !event.shiftKey && !within(ARROW_OWNERS) ? skipBackward : undefined;
         case 'ArrowRight':
           return canSkip && !event.shiftKey && !within(ARROW_OWNERS) ? skipForward : undefined;
+        case 'r':
+        case 'R':
+          return canRepeat && repeatSentence ? repeatSentence : undefined;
         case '<':
           return canChangeSpeed ? () => changeSpeed(-1) : undefined;
         case '>':
           return canChangeSpeed ? () => changeSpeed(1) : undefined;
       }
     });
-  }, [enabled, togglePlay, skipBackward, skipForward, changeSpeed, canToggle, canSkip, canChangeSpeed]);
+  }, [enabled, togglePlay, skipBackward, skipForward, repeatSentence, changeSpeed, canToggle, canSkip, canChangeSpeed, canRepeat]);
 }
 
 /** Shift with an arrow turns the page or section; a plain arrow skips a sentence. */

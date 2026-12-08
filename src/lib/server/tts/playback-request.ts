@@ -86,6 +86,7 @@ export function parseTtsSegmentSettings(value: unknown): TTSSegmentSettings | nu
     if (!rec.speechText || typeof rec.speechText !== 'object') return null;
     const speech = rec.speechText as Record<string, unknown>;
     if (typeof speech.citations !== 'boolean' || !BRACKETED_TEXT_MODES.includes(speech.brackets as never)) return null;
+    if (speech.pronunciations !== undefined && !Array.isArray(speech.pronunciations)) return null;
   }
   return {
     providerRef: rec.providerRef,

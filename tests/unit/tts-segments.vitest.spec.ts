@@ -24,6 +24,26 @@ describe('tts segment helpers', () => {
     })).toBe('openreader/tts_playback_segments_audio_v1/ns/test-ns/users/user%2Fname/docs/doc-id/7/settings/content-hash.mp3');
   });
 
+  test('gives Supertonic French and Arabic their own audio key and leaves English keys alone', () => {
+    const local = {
+      providerRef: 'kokoro', providerType: 'kokoro-local' as const, ttsModel: 'kokoro-82m',
+      voice: 'af_heart', nativeSpeed: 1, ttsInstructions: '',
+    };
+    const english = buildTtsSegmentSettingsHash({ ...local, language: 'en' });
+    const french = buildTtsSegmentSettingsHash({ ...local, language: 'fr' });
+    const arabic = buildTtsSegmentSettingsHash({ ...local, language: 'ar' });
+    const serverFrench = buildTtsSegmentSettingsHash({
+      ...local, providerType: 'custom-openai', ttsModel: 'kokoro', language: 'fr',
+    });
+    const serverFrenchVoice = buildTtsSegmentSettingsHash({
+      ...local, providerType: 'custom-openai', ttsModel: 'kokoro', language: 'fr', voice: 'ff_siwis',
+    });
+    expect(french).not.toBe(english);
+    expect(arabic).not.toBe(french);
+    expect(serverFrench).not.toBe(french);
+    expect(serverFrenchVoice).not.toBe(serverFrench);
+  });
+
   test('builds stable settings hash', () => {
     const a = buildTtsSegmentSettingsHash({
       providerRef: 'openai',

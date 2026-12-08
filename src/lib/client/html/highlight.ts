@@ -135,7 +135,7 @@ function collectDomTokens(
       const parent = node.parentElement;
       if (!parent) return NodeFilter.FILTER_REJECT;
       const tag = parent.tagName;
-      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') return NodeFilter.FILTER_REJECT;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || parent.closest('[data-openreader-ui]')) return NodeFilter.FILTER_REJECT;
       if (opts.skipHighlightWraps) {
         let ancestor: Node | null = parent;
         while (ancestor && ancestor !== root) {

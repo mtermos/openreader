@@ -78,6 +78,7 @@ function migratedDatabase(rows: Array<[documentId: string, readerType: string, l
   `);
   for (const row of rows) insert.run(...row);
   sqlite.exec(migration);
+  sqlite.exec('ALTER TABLE user_document_progress ADD cached_remaining_ms integer');
   return sqlite;
 }
 
@@ -192,7 +193,7 @@ describe('progress route', () => {
     expect(put.status).toBe(200);
     const record = {
       documentId: DOC('b'), segmentKey: 'v7:abc', segmentOrdinal: 12,
-      progress: 0.25, clientUpdatedAtMs: 1_000, updatedAtMs: expect.any(Number),
+      progress: 0.25, cachedRemainingMs: null, clientUpdatedAtMs: 1_000, updatedAtMs: expect.any(Number),
     };
     expect(await put.json()).toEqual({ applied: true, progress: record });
     expect(await (await request('GET', DOC('b'))).json()).toEqual({ progress: record });
@@ -265,5 +266,16 @@ describe('progress route', () => {
     ]) expect((await request('PUT', DOC('a'), { ...body, ...patch })).status).toBe(400);
     expect((await request('PUT', DOC('a'), { ...body, segmentKey: 'x'.repeat(5_000) })).status).toBe(413);
     expect((await request('GET', 'bad-id')).status).toBe(400);
+  });
+
+  test('keeps cached listening time across a later position save that omits it', async () => {
+    const position = { segmentKey: 'v7:x', segmentOrdinal: 5, clientUpdatedAtMs: 1_000 };
+    const saved = await request('PUT', DOC('b'), { ...position, cachedRemainingMs: 125_000 });
+    expect(await saved.json()).toMatchObject({ applied: true, progress: { cachedRemainingMs: 125_000 } });
+    const later = await request('PUT', DOC('b'), { ...position, segmentOrdinal: 6, clientUpdatedAtMs: 1_001 });
+    expect(await later.json()).toMatchObject({ applied: true, progress: { segmentOrdinal: 6, cachedRemainingMs: 125_000 } });
+    const cleared = await request('PUT', DOC('b'), { ...position, clientUpdatedAtMs: 1_002, cachedRemainingMs: null });
+    expect(await cleared.json()).toMatchObject({ applied: true, progress: { cachedRemainingMs: null } });
+    expect((await request('PUT', DOC('b'), { ...position, clientUpdatedAtMs: 1_003, cachedRemainingMs: -1 })).status).toBe(400);
   });
 });

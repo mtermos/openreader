@@ -27,9 +27,9 @@ describe('settings ownership', () => {
     }
     expect(page).not.toContain("fetch('/api/");
     expect(page).not.toContain('new EventSource');
-    expect(page).toContain('Close settings');
+    expect(page).toContain('closeSettings');
     expect(page).toContain('SidebarNavItem');
-    expect(page).toContain('<SidebarNavGroup isFirst={index === 0}>{group.label}</SidebarNavGroup>');
+    expect(page).toContain('<SidebarNavGroup isFirst={index === 0}>{settingsGroupText(language, group.label)}</SidebarNavGroup>');
     expect(page).toContain("from './settings-sections'");
     expect(page).not.toContain('SETTINGS_SECTIONS');
     expect(sections).toContain("label: 'General'");

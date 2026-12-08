@@ -5,6 +5,7 @@ import { Transition } from '@headlessui/react';
 import { XCircleIcon } from '@/components/icons/Icons';
 import { useReaderSidebarBounds } from '@/hooks/useReaderSidebarBounds';
 import { IconButton, Tooltip } from '@/components/ui';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 interface ReaderSidebarShellProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ export function ReaderSidebarShell({
   panelClassName = '',
 }: ReaderSidebarShellProps) {
   const bounds = useReaderSidebarBounds(isOpen);
+  const { language, direction } = useInterfaceLanguage();
   const closeRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const [interactive, setInteractive] = useState(isOpen);
@@ -101,6 +103,8 @@ export function ReaderSidebarShell({
           <aside
             data-reader-sidebar-panel={panelId}
             role="dialog"
+            lang={language}
+            dir={direction}
             aria-label={ariaLabel}
             onKeyDown={(event) => {
               if (event.key !== 'Escape' || event.defaultPrevented) return;

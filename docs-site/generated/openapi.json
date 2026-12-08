@@ -1822,6 +1822,15 @@
                     ],
                     "description": "Optional document fraction; finite values are clamped to 0–1."
                   },
+                  "cachedRemainingMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 2147483647,
+                    "description": "Optional. Exact cached narration still ahead of the cursor, in milliseconds. Omit to keep the stored value; null clears it."
+                  },
                   "clientUpdatedAtMs": {
                     "type": "integer",
                     "minimum": 1,
@@ -5408,6 +5417,11 @@
               "fraction",
               "updatedAtMs"
             ]
+          },
+          "listeningRemainingMs": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Exact cached narration still ahead of the saved cursor, in milliseconds. Absent when none is cached."
           }
         },
         "required": [
@@ -5928,6 +5942,13 @@
               "null"
             ]
           },
+          "cachedRemainingMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
           "clientUpdatedAtMs": {
             "type": "integer"
           },
@@ -5940,6 +5961,7 @@
           "segmentKey",
           "segmentOrdinal",
           "progress",
+          "cachedRemainingMs",
           "clientUpdatedAtMs",
           "updatedAtMs"
         ]
@@ -6209,6 +6231,26 @@
                   "parentheses",
                   "both"
                 ]
+              },
+              "pronunciations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "phrase": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "spoken": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "phrase",
+                    "spoken"
+                  ]
+                }
               }
             },
             "required": [
@@ -6390,6 +6432,44 @@
           },
           "planObjectKey": {
             "type": "string"
+          },
+          "bilingual": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "fr",
+                  "ar"
+                ]
+              },
+              "clips": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "afterOrdinal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 400
+                    }
+                  },
+                  "required": [
+                    "afterOrdinal",
+                    "text"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "target",
+              "clips"
+            ],
+            "description": "Speak each listed translation after that paragraph. Omit for the original audiobook."
           }
         },
         "required": []

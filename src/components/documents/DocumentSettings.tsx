@@ -19,21 +19,11 @@ import { DocumentStorageSection } from '@/components/documents/DocumentStorageSe
 import type { PdfParseStatus } from '@/types/parsed-pdf';
 import type { ReaderBootstrapRestart } from '@/types/reader-bootstrap';
 import { getLanguageDisplayName, getTtsLanguageCompatibilityWarnings } from '@openreader/tts/language';
+import { READER_LANGUAGES } from '@/lib/shared/reader-languages';
 
 const DOCUMENT_LANGUAGE_OPTIONS = [
   { value: 'auto', label: 'Automatic (voice or metadata)' },
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'fr', label: 'French' },
-  { value: 'de', label: 'German' },
-  { value: 'hi', label: 'Hindi' },
-  { value: 'it', label: 'Italian' },
-  { value: 'ja', label: 'Japanese' },
-  { value: 'pt-BR', label: 'Portuguese (Brazil)' },
-  { value: 'zh-CN', label: 'Chinese (Simplified)' },
-  { value: 'ar', label: 'Arabic' },
-  { value: 'th', label: 'Thai' },
-  { value: 'tr', label: 'Turkish' },
+  ...READER_LANGUAGES,
 ];
 
 export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, language, detectedLanguage, onLanguageChange, pdf }: {
@@ -66,7 +56,9 @@ export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, la
     documentLanguage: detectedLanguage,
   });
   const selectedLanguage = DOCUMENT_LANGUAGE_OPTIONS.find((option) => option.value === language)
-    ?? DOCUMENT_LANGUAGE_OPTIONS[0];
+    ?? (language && language !== 'auto'
+      ? { value: language, label: getLanguageDisplayName(language) }
+      : DOCUMENT_LANGUAGE_OPTIONS[0]);
   const isPdfMode = !epub && !html && !!pdf;
   const { confirmPlanChange, planChangeDialog } = usePlanChangeConfirm();
 

@@ -22,6 +22,7 @@ const progressSelection = {
   segmentKey: userDocumentProgress.segmentKey,
   segmentOrdinal: userDocumentProgress.segmentOrdinal,
   progress: userDocumentProgress.progress,
+  cachedRemainingMs: userDocumentProgress.cachedRemainingMs,
   clientUpdatedAtMs: userDocumentProgress.clientUpdatedAtMs,
   updatedAt: userDocumentProgress.updatedAt,
 };
@@ -34,6 +35,7 @@ function toProgressRecord(row: ProgressRow): DocumentProgressRecord {
     segmentKey: row.segmentKey,
     segmentOrdinal: Number(row.segmentOrdinal),
     progress: row.progress == null ? null : Number(row.progress),
+    cachedRemainingMs: row.cachedRemainingMs == null ? null : Number(row.cachedRemainingMs),
     clientUpdatedAtMs: Number(row.clientUpdatedAtMs),
     updatedAtMs: coerceTimestampMs(row.updatedAt, nowTimestampMs()),
   };
@@ -71,7 +73,17 @@ function handle(request: NextRequest, context: Route, editing: boolean) {
       return apiErrorResponse(400, 'REQUEST_INVALID', 'clientUpdatedAtMs cannot be more than five minutes ahead of server time.');
     }
     const progress = typeof body.progress === 'number' ? Math.max(0, Math.min(1, body.progress)) : null;
-    const delta = { ...position, progress, clientUpdatedAtMs, updatedAt };
+    let cachedRemainingMs: number | null | undefined;
+    if ('cachedRemainingMs' in body) {
+      const value = body.cachedRemainingMs;
+      if (value === null) cachedRemainingMs = null;
+      else if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2_147_483_647) cachedRemainingMs = value;
+      else return apiErrorResponse(400, 'REQUEST_INVALID', 'cachedRemainingMs must be a non-negative integer or null.');
+    }
+    const delta = {
+      ...position, progress, clientUpdatedAtMs, updatedAt,
+      ...(cachedRemainingMs !== undefined ? { cachedRemainingMs } : {}),
+    };
 
     // Decide and report whether the write won in the same statement. A newer
     // concurrent save between a separate read and upsert must not be reported

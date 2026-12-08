@@ -11,6 +11,7 @@ import { DEFAULT_DOCUMENT_SETTINGS, type DocumentSettings, type BookSpeechSettin
 import { documentPlaybackVoice, putDocumentSettings } from '@/lib/client/api/documents';
 import { mergeDocumentSettings } from '@/lib/shared/document-settings';
 import { queryKeys } from '@/lib/client/query-keys';
+import { clampPlaybackSpeed, rememberLanguageSpeed, type LanguagePlaybackSpeeds } from '@/lib/shared/language-playback-speed';
 
 type UseTtsPlaybackSettingsInput = {
   isPlaying: boolean;
@@ -38,6 +39,8 @@ type UseTtsPlaybackSettingsInput = {
   defaultVoiceSpeed: number;
   updateConfigKey: <K extends keyof AppConfigValues>(key: K, value: AppConfigValues[K]) => Promise<void>;
   updateConfig: (patch: Partial<AppConfigValues>) => Promise<void>;
+  languagePlaybackSpeeds: LanguagePlaybackSpeeds;
+  spokenLanguage: string | null;
   reacquirePlaybackPlan: () => Promise<void>;
 };
 
@@ -74,6 +77,8 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
     updateConfigKey,
     updateConfig,
     reacquirePlaybackPlan,
+    languagePlaybackSpeeds,
+    spokenLanguage,
   } = input;
   /** The latest book voice change; an older one that fails must not undo it. */
   const voiceChangeSeq = useRef(0);
@@ -247,12 +252,18 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
     // Browser playback rate is deliberately not part of the generated-audio
     // plan. Changing it must leave the active media stream, canonical session,
     // and play intent alone; aborting the stream here leaves an "is playing"
-    // state with no source to resume.
-    setAudioSpeed(speed);
-    void updateConfigKey('audioPlayerSpeed', speed).catch((error: unknown) => {
+    // state with no source to resume. The rate is stored for the language
+    // being spoken, so another language keeps its own.
+    const next = clampPlaybackSpeed(speed);
+    setAudioSpeed(next);
+    const speeds = rememberLanguageSpeed(languagePlaybackSpeeds, spokenLanguage, next);
+    const save = speeds
+      ? updateConfigKey('languagePlaybackSpeeds', speeds)
+      : updateConfigKey('audioPlayerSpeed', next);
+    void save.catch((error: unknown) => {
       console.error('Could not save audio player speed preference:', error);
     });
-  }, [setAudioSpeed, updateConfigKey]);
+  }, [languagePlaybackSpeeds, setAudioSpeed, spokenLanguage, updateConfigKey]);
 
   const setBookSpeechSettings = useCallback(async (change: BookSpeechSettings): Promise<boolean> => {
     if (!documentId || !readerSettings) return false;

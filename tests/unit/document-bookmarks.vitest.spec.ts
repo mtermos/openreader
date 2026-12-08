@@ -85,6 +85,7 @@ function createDatabase(includePreciseHighlights = true) {
     );
   `);
   for (const migration of includePreciseHighlights ? migrations : migrations.slice(0, -1)) sqlite.exec(migration);
+  sqlite.exec('ALTER TABLE user_document_progress ADD cached_remaining_ms integer');
   sqlite.exec(`
     INSERT INTO user (id) VALUES ('reader'), ('someone-else');
     INSERT INTO documents (id, user_id, name, type, size, last_modified, file_path, author, language)

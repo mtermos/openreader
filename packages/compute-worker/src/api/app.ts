@@ -69,8 +69,12 @@ import { notifyComputeAdmissionTerminal } from '../jobs/compute-limit-broker';
 import { cloneComputeLimitPolicyDocument } from '@openreader/runtime-config/compute-limits';
 import { ProviderCapacityCoordinator } from '../jobs/provider-capacity';
 import { resolveTtsCredentialsFromBroker } from '../jobs/tts-credential-broker';
+import type { TtsVoicePreviewDeps } from '../jobs/playback/voice-preview';
 import { generateTTSBuffer, registerLocalTtsSynthesizer } from '@openreader/tts/generate';
+import { kokoroSupertonicLanguage } from '@openreader/tts/language';
+import { normalizeToMp3 } from '@openreader/tts/audio-format';
 import { synthesizeKokoro } from '../inference/kokoro/engine';
+import { synthesizeSupertonic } from '../inference/supertonic/engine';
 import { createNatsSessionManager } from '../infrastructure/nats-session';
 import { drainExhaustedJobs } from '../infrastructure/exhausted-jobs';
 import { toErrorMessage } from '../infrastructure/errors';
@@ -156,7 +160,25 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
     requireEnv('TTS_PLAYBACK_TOKEN_SECRET');
   }
   // The model loads on the first local Kokoro request, not here.
-  registerLocalTtsSynthesizer(async (request, signal) => (await synthesizeKokoro(request, signal)).wav);
+  registerLocalTtsSynthesizer(async (request, signal) => {
+    const language = kokoroSupertonicLanguage({
+      model: 'kokoro-82m',
+      providerType: 'kokoro-local',
+      language: request.language,
+      voice: request.voice,
+    });
+    if (language) {
+      return synthesizeSupertonic({
+        text: request.text, language, voice: request.voice, speed: request.speed,
+      }, signal);
+    }
+    return (await synthesizeKokoro({
+      text: request.text,
+      voice: request.voice,
+      speed: request.speed,
+      ...(request.customization ? { customization: request.customization } : {}),
+    }, signal)).wav;
+  });
   const natsServers = parseNatsServers(requireEnv('NATS_URL'));
   const timeoutConfig = getComputeTimeoutConfig();
 
@@ -462,6 +484,34 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
     app.log,
   );
 
+  const ttsVoicePreview: TtsVoicePreviewDeps = {
+    readObject: async (key: string) => new Uint8Array(await storage.readObject(key)),
+    s3Prefix,
+    resolveCredentials: resolveTtsCredentialsFromBroker,
+    synthesize: async (request, signal, settings) => {
+      const language = kokoroSupertonicLanguage({
+        model: request.model,
+        providerType: request.provider,
+        language: request.language,
+        voice: request.voice,
+      });
+      if (!language) return generateTTSBuffer(request, signal, settings);
+      const startedAt = Date.now();
+      const wav = await synthesizeSupertonic({
+        text: request.text, language, voice: request.voice, speed: request.speed,
+      }, signal);
+      return normalizeToMp3(wav, signal, {
+        provider: request.provider,
+        model: typeof request.model === 'string' ? request.model : '',
+        textLength: request.text.length,
+        providerMs: Date.now() - startedAt,
+      });
+    },
+    acquireProviderCapacity: (input) => providerCapacity.acquire(input),
+    synthesisTimeoutMs: ttsPlaybackSegmentTimeoutMs,
+    getGenerationSettings: () => generation,
+  };
+
   const cleanup = registerComputeWorkerRoutes({
     app,
     deps: {
@@ -483,15 +533,7 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
     onActiveSseChanged: (delta) => {
       activeSse = Math.max(0, activeSse + delta);
     },
-    ttsVoicePreview: {
-      readObject: async key => new Uint8Array(await storage.readObject(key)),
-      s3Prefix,
-      resolveCredentials: resolveTtsCredentialsFromBroker,
-      synthesize: generateTTSBuffer,
-      acquireProviderCapacity: (input) => providerCapacity.acquire(input),
-      synthesisTimeoutMs: ttsPlaybackSegmentTimeoutMs,
-      getGenerationSettings: () => generation,
-    },
+    ttsVoicePreview,
     readerPresence: options.routeDeps ? undefined : createReaderPresenceStore({ connection: async () => (await ensureConnected()).nc }),
   });
 
@@ -510,6 +552,7 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
     coolDownProviderCapacity: (providerRef, retryAfterSeconds) => (
       providerCapacity.coolDown(providerRef, retryAfterSeconds)
     ),
+    voicePreview: ttsVoicePreview,
   });
 
   const workerLoops = createWorkerLoopController({

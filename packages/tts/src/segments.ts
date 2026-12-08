@@ -5,6 +5,7 @@ import { join } from 'path';
 import { tmpdir } from 'os';
 import { preprocessSentenceForAudio } from './nlp';
 import { normalizeSpeechText, speechTextEnabled } from './speech-text';
+import { kokoroSupertonicLanguage } from './language';
 import { effectiveVoiceCustomization, voiceCustomizationCacheKey } from './voice-customization';
 import { locatorIdentityKey, normalizeLocator } from './locator';
 import { ffprobeAudio } from './probe';
@@ -30,6 +31,12 @@ function settingsCanonical(settings: TTSSegmentSettings): string {
   const modelOptions = settings.providerType === 'openrouter' ? normalizeOpenRouterOptions(settings.ttsModelOptions, settings.ttsModel) : '';
   const speechText = normalizeSpeechText(settings.speechText);
   const customization = voiceCustomizationCacheKey(settings.voiceCustomization, settings.providerType);
+  const supertonic = kokoroSupertonicLanguage({
+    model: settings.ttsModel,
+    providerType: settings.providerType,
+    language: settings.language,
+    voice: settings.voice,
+  });
   return stableStringify({
     providerRef: settings.providerRef,
     providerType: settings.providerType,
@@ -42,6 +49,9 @@ function settingsCanonical(settings: TTSSegmentSettings): string {
     format: 'mp3',
     ...(speechTextEnabled(speechText) ? { speechText: { version: 1, ...speechText } } : {}),
     ...(customization ? { voiceCustomization: customization } : {}),
+    // French and Arabic Kokoro audio is spoken by Supertonic. The field is
+    // absent for every other voice, so existing English audio keeps its key.
+    ...(supertonic ? { speechEngine: 'supertonic-3' } : {}),
   });
 }
 

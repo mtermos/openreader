@@ -127,13 +127,14 @@ export async function listDocumentResources(principal: ApiPrincipal, query: URLS
     lastModified: documents.lastModified, folderId: documents.folderId, recentlyOpenedAt: documents.recentlyOpenedAt,
     author: documents.author, language: documents.language,
     progress: userDocumentProgress.progress, progressUpdatedAt: userDocumentProgress.updatedAt,
+    cachedRemainingMs: userDocumentProgress.cachedRemainingMs,
     hasProgress: userDocumentProgress.documentId,
     ...(sort === 'id' ? {} : { sortValue: primary, sortName: nameKey, sortMissing: missing }),
   }).from(documents).leftJoin(userDocumentProgress, progressJoin)
     .where(and(...conditions, continuation))
     .orderBy(...(sort === 'id' ? [order(documents.id)] : [asc(missing), order(primary), asc(nameKey), asc(documents.id)]))
     .limit(limit + 1) as Array<StoredDocumentRow & { progress: number | null; progressUpdatedAt: number | null;
-      hasProgress: string | null; sortValue: string | number; sortName: string; sortMissing: number }>;
+      cachedRemainingMs: number | null; hasProgress: string | null; sortValue: string | number; sortName: string; sortMissing: number }>;
   const page = rows.slice(0, limit);
   const last = page.at(-1)!;
   let metadata: DocumentListSummary | undefined;
@@ -153,7 +154,9 @@ export async function listDocumentResources(principal: ApiPrincipal, query: URLS
     metadata = { ...totals, byType, byFolder };
   }
   return {
-    data: page.map(row => toBaseDocument(row, row.hasProgress ? { progress: row.progress, updatedAt: row.progressUpdatedAt } : null)),
+    data: page.map(row => toBaseDocument(row, row.hasProgress ? {
+      progress: row.progress, updatedAt: row.progressUpdatedAt, cachedRemainingMs: row.cachedRemainingMs,
+    } : null)),
     nextCursor: rows.length <= limit ? null : sort === 'id' ? last.id
       : Buffer.from(JSON.stringify([signature, last.id, last.sortValue, last.sortName, last.sortMissing])).toString('base64url'),
     ...(sort === 'id' ? {} : { sort }),

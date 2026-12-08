@@ -7,7 +7,10 @@ export interface OnnxFeed {
   dims: readonly number[];
 }
 
-export type OnnxOutputs = Record<string, Float32Array | BigInt64Array | undefined>;
+export type OnnxOutputs = Record<string, Float32Array | BigInt64Array | undefined> & {
+  /** Output shapes, keyed by tensor name. Absent on stand-in sessions. */
+  dims?: Record<string, readonly number[]>;
+};
 
 export interface OnnxThreadSession {
   /** Runs once the previous run finishes. Takes ownership of the feeds' buffers. */

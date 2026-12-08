@@ -15,8 +15,12 @@ serveInferenceThread(
     const inputs = {};
     for (const [name, feed] of Object.entries(feeds)) inputs[name] = new Tensor(feed.type, feed.data, feed.dims);
     const output = await session.run(inputs);
-    const outputs = {};
-    for (const [name, tensor] of Object.entries(output)) outputs[name] = tensor.data;
+    const dims = {};
+    const outputs = { dims };
+    for (const [name, tensor] of Object.entries(output)) {
+      outputs[name] = tensor.data;
+      dims[name] = Array.from(tensor.dims);
+    }
     return outputs;
   },
 );

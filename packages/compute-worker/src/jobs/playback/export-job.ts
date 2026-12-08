@@ -1,4 +1,5 @@
 import { getCbrSilenceSecond } from '@openreader/tts/audio-format';
+import { bilingualExportPieces, readBilingualExport } from '@openreader/tts/bilingual-export';
 import { createDocumentAudioReporter } from '../../storage/audio-usage';
 import { mkdtemp, open, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -22,8 +23,9 @@ import {
 } from './ffmpeg-export';
 import { groupExportChapters } from './export-chapters';
 import { readPlaybackOutline } from './outline';
-import { readPersistedTtsPlaybackPlanSegments } from './plan';
+import { parseTtsSettings, readPersistedTtsPlaybackPlanSegments, type TtsPlaybackSegmentInput } from './plan';
 import { ttsPlaybackExportArtifactRequestSchema } from './schemas';
+import { synthesizeTtsVoicePreview, TTS_SPEECH_LIMITS } from './voice-preview';
 
 const SKIPPED_SEGMENT_PAUSE_MS = 1_000;
 const SIDECAR_READ_BATCH = 32;
@@ -210,32 +212,72 @@ export function createTtsPlaybackExportHandler(input: JobHandlerContext) {
       const inputPath = join(workDir, 'input.mp3');
       const assembledFile = await open(inputPath, 'w');
       let silenceSecond: Buffer | null = null;
+      const extraMsByOrdinal = new Map<number, number>();
+      const bilingual = readBilingualExport(parsed.settingsJson);
+      if (bilingual && !input.voicePreview) {
+        throw new Error('TTS playback export cannot speak a translation without a voice synthesizer');
+      }
+      const writeSource = async (segment: TtsPlaybackSegmentInput): Promise<Buffer> => {
+        const source = sourcesByOrdinal.get(segment.ordinal);
+        if (!source) throw new Error(`TTS playback export is missing a settled source for ordinal ${segment.ordinal}`);
+        if (source.kind === 'audio') {
+          return stripId3Tag(Buffer.from(await input.storage.readObject(source.audioKey)));
+        }
+        silenceSecond ??= stripId3Tag(Buffer.from(await getCbrSilenceSecond()));
+        if (silenceSecond.length === 0) throw new Error('TTS playback export could not create skipped-segment silence');
+        return silenceSecond;
+      };
       try {
-        for (let index = 0; index < plannedSegments.length; index += AUDIO_PREFETCH_BATCH) {
-          if (index % SIDECAR_READ_BATCH === 0) await assertCurrentSource();
-          // One fixed batch is held in memory. Preserve plan order on disk even
-          // when source reads finish out of order, and wait for writes before refill.
-          const chunks = await Promise.all(plannedSegments.slice(index, index + AUDIO_PREFETCH_BATCH).map(async (segment) => {
-            const source = sourcesByOrdinal.get(segment.ordinal);
-            if (!source) throw new Error(`TTS playback export is missing a settled source for ordinal ${segment.ordinal}`);
-            if (source.kind === 'audio') {
-              return stripId3Tag(Buffer.from(await input.storage.readObject(source.audioKey)));
+        if (!bilingual) {
+          for (let index = 0; index < plannedSegments.length; index += AUDIO_PREFETCH_BATCH) {
+            if (index % SIDECAR_READ_BATCH === 0) await assertCurrentSource();
+            // One fixed batch is held in memory. Preserve plan order on disk even
+            // when source reads finish out of order, and wait for writes before refill.
+            const chunks = await Promise.all(plannedSegments.slice(index, index + AUDIO_PREFETCH_BATCH).map(writeSource));
+            for (const chunk of chunks) await assembledFile.writeFile(chunk);
+            await reportProgress({
+              phase: 'assembling',
+              completedSegments: Math.min(index + AUDIO_PREFETCH_BATCH, plannedSegments.length),
+              plannedSegments: plannedSegments.length,
+              skippedSegments,
+            });
+          }
+        } else {
+          const pieces = bilingualExportPieces(plannedSegments.map((segment) => segment.ordinal), bilingual.clips);
+          const speech = { ...parseTtsSettings(parsed.settingsJson), language: bilingual.target };
+          const voicePreview = input.voicePreview;
+          if (!voicePreview) throw new Error('TTS playback export cannot speak a translation without a voice synthesizer');
+          let sourcesWritten = 0;
+          for (const piece of pieces) {
+            if (piece.kind === 'source') {
+              if (sourcesWritten % SIDECAR_READ_BATCH === 0) await assertCurrentSource();
+              const segment = plannedSegments[sourcesWritten];
+              if (!segment) throw new Error('TTS playback export translation is out of order');
+              await assembledFile.writeFile(await writeSource(segment));
+              sourcesWritten += 1;
+              await reportProgress({
+                phase: 'assembling',
+                completedSegments: sourcesWritten,
+                plannedSegments: plannedSegments.length,
+                skippedSegments,
+              });
             } else {
-              silenceSecond ??= stripId3Tag(Buffer.from(await getCbrSilenceSecond()));
-              if (silenceSecond.length === 0) throw new Error('TTS playback export could not create skipped-segment silence');
-              return silenceSecond;
+              const audio = stripId3Tag(await synthesizeTtsVoicePreview({
+                settings: speech,
+                text: piece.text,
+                userId: parsed.userId,
+              }, voicePreview, hooks?.signal, TTS_SPEECH_LIMITS));
+              if (audio.length === 0) throw new Error('TTS playback export translation was empty');
+              await assembledFile.writeFile(audio);
+              const durationMs = Math.max(1, Math.round((audio.length * 8) / 128));
+              extraMsByOrdinal.set(piece.afterOrdinal, (extraMsByOrdinal.get(piece.afterOrdinal) ?? 0) + durationMs);
             }
-          }));
-          for (const chunk of chunks) await assembledFile.writeFile(chunk);
-          await reportProgress({
-            phase: 'assembling',
-            completedSegments: Math.min(index + AUDIO_PREFETCH_BATCH, plannedSegments.length),
-            plannedSegments: plannedSegments.length,
-            skippedSegments,
-          });
+          }
         }
       } finally { await assembledFile.close(); }
-      const chapters = buildExportChapters({ segments: plannedSegments, outline, chapterTitle, durationsByOrdinal, speed: parsed.speed });
+      const chapters = buildExportChapters({
+        segments: plannedSegments, outline, chapterTitle, durationsByOrdinal, speed: parsed.speed, extraMsByOrdinal,
+      });
       const needsFfmpeg = parsed.format === 'm4b' || speedNeedsTranscode(parsed.speed);
       await reportProgress({
         phase: needsFfmpeg ? 'transcoding' : 'uploading',
@@ -283,6 +325,7 @@ export function createTtsPlaybackExportHandler(input: JobHandlerContext) {
           speed: parsed.speed,
           format: parsed.format,
           ...(parsed.chapterIndex === undefined ? {} : { chapterIndex: parsed.chapterIndex }),
+          ...(bilingual ? { bilingual: true } : {}),
         }),
         sourceSessionId: parsed.sessionId,
         sourcePlanObjectKey: parsed.planObjectKey,

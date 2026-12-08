@@ -14,6 +14,8 @@ export type TtsDocumentAudioExportRequest = {
   action: TtsExportAction;
   chapterIndex?: number;
   includeProgress?: boolean;
+  /** Speak each listed translation after that paragraph. */
+  bilingual?: { target: 'en' | 'fr' | 'ar'; clips: { afterOrdinal: number; text: string }[] };
   /** The audiobook a stop or delete applies to. */
   audiobookId?: string;
 };
@@ -68,6 +70,7 @@ export function useTtsDocumentExport(input: UseTtsDocumentExportInput) {
       speed: options.speed,
       includeProgress: options.includeProgress,
       ...(options.chapterIndex === undefined ? {} : { chapter: options.chapterIndex }),
+      ...(options.bilingual ? { bilingual: options.bilingual } : {}),
     };
     switch (options.action) {
       case 'start':

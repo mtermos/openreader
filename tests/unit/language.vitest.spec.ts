@@ -4,6 +4,7 @@ import { resolve } from 'path';
 
 import {
   getTtsLanguageCompatibilityWarnings,
+  kokoroSupertonicLanguage,
   inferKokoroLanguageFromVoice,
   keepKokoroVoicesInOneLanguage,
   normalizeOptionalLanguageTag,
@@ -77,9 +78,7 @@ describe('multilingual language utilities', () => {
       model: 'kokoro',
       voice: 'af_sarah',
       documentLanguage: 'ar',
-    })).toEqual([
-      "Kokoro's built-in voice catalog does not include Arabic. Choose another model.",
-    ]);
+    })).toEqual([]);
 
     expect(getTtsLanguageCompatibilityWarnings({
       model: 'custom-unknown-model',
@@ -94,12 +93,12 @@ describe('multilingual language utilities', () => {
     expect(toBaseLanguageCode('zh-CN')).toBe('zh');
   });
 
-  test('warns against detected French even when Auto playback follows an English Kokoro voice', () => {
+  test('speaks French with Supertonic for an English Kokoro voice and leaves a French voice on the server', () => {
     const input = { configuredLanguage: 'auto', documentLanguage: 'fr', voice: 'af_heart' };
     expect(resolveTtsLanguage(input)).toBe('en-US');
-    expect(getTtsLanguageCompatibilityWarnings({ ...input, model: 'kokoro' })).toEqual([
-      'Selected Kokoro voice is American English, but the document is French. Select a French voice.',
-    ]);
+    expect(kokoroSupertonicLanguage({ model: 'kokoro', language: 'fr', voice: 'af_heart' })).toBe('fr');
+    expect(getTtsLanguageCompatibilityWarnings({ ...input, model: 'kokoro' })).toEqual([]);
+    expect(kokoroSupertonicLanguage({ model: 'kokoro', language: 'fr', voice: 'ff_siwis' })).toBeNull();
     expect(getTtsLanguageCompatibilityWarnings({ ...input, model: 'kokoro', voice: 'ff_siwis' })).toEqual([]);
   });
 
@@ -109,8 +108,11 @@ describe('multilingual language utilities', () => {
     })).toEqual([]);
     expect(getTtsLanguageCompatibilityWarnings({
       model: 'kokoro', configuredLanguage: 'fr', documentLanguage: 'tr', voice: 'af_heart',
+    })).toEqual([]);
+    expect(getTtsLanguageCompatibilityWarnings({
+      model: 'kokoro', configuredLanguage: 'es', documentLanguage: 'tr', voice: 'af_heart',
     })).toEqual([
-      'Selected Kokoro voice is American English, but the document is French. Select a French voice.',
+      'Selected Kokoro voice is American English, but the document is Spanish. Select a Spanish voice.',
     ]);
   });
 
@@ -122,11 +124,26 @@ describe('multilingual language utilities', () => {
 
   test('uses the narrower local Kokoro voice catalogue for warnings', () => {
     expect(getTtsLanguageCompatibilityWarnings({
-      model: 'kokoro-82m', providerType: 'kokoro-local', configuredLanguage: 'auto', documentLanguage: 'fr', voice: 'af_heart',
-    })).toEqual(["Local Kokoro's voice catalog does not include French. Choose another model."]);
+      model: 'kokoro-82m', providerType: 'kokoro-local', configuredLanguage: 'auto', documentLanguage: 'tr', voice: 'af_heart',
+    })).toEqual(["Local Kokoro's voice catalog does not include Turkish. Choose another model."]);
     expect(getTtsLanguageCompatibilityWarnings({
       model: 'kokoro-82m', providerType: 'kokoro-local', configuredLanguage: 'en', documentLanguage: 'fr', voice: 'af_heart',
     })).toEqual([]);
+  });
+
+  test('treats Arabic and French as speakable without changing the selected Kokoro voice', () => {
+    expect(getTtsLanguageCompatibilityWarnings({
+      model: 'kokoro-82m', providerType: 'kokoro-local', configuredLanguage: 'auto', documentLanguage: 'fr', voice: 'af_heart',
+    })).toEqual([]);
+    expect(getTtsLanguageCompatibilityWarnings({
+      model: 'kokoro-82m', providerType: 'kokoro-local', configuredLanguage: 'ar', documentLanguage: 'en', voice: 'am_adam',
+    })).toEqual([]);
+    expect(getTtsLanguageCompatibilityWarnings({
+      model: 'kokoro', providerType: 'custom-openai', configuredLanguage: 'fr', documentLanguage: 'fr', voice: 'af_heart',
+    })).toEqual([]);
+    expect(kokoroSupertonicLanguage({
+      model: 'kokoro', providerType: 'custom-openai', language: 'fr', voice: 'ff_siwis',
+    })).toBeNull();
   });
 
   test('accepts local Hindi voices and rejects an English voice for Hindi text', () => {

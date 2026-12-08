@@ -7,6 +7,7 @@ import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
 import { ReaderSidebarShell } from '@/components/reader/ReaderSidebarShell';
 import { useReaderHighlights } from '@/components/reader/ReaderHighlights';
 import { Button, IconButton, Input, SearchField } from '@/components/ui';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import { PencilIcon, SearchIcon } from '@/components/icons/Icons';
 import { TrashIcon } from '@/components/doclist/window/finderIcons';
 import { formatBookmarkAge, highlightText, highlightsToMarkdown } from '@/lib/client/reader/bookmarks';
@@ -48,13 +49,14 @@ export function ReaderNavigationSidebars({
   documentTitle: string;
   documentId: string;
 }) {
+  const { text } = useInterfaceLanguage();
   return (
     <>
       <ReaderSidebarShell
         isOpen={open === 'contents'}
         onClose={onClose}
-        ariaLabel="Contents"
-        title="Contents"
+        ariaLabel={text('contents')}
+        title={text('contents')}
         panelClassName="w-full sm:w-[24rem]"
         bodyClassName="flex-1 min-h-0 flex flex-col"
       >
@@ -63,8 +65,8 @@ export function ReaderNavigationSidebars({
       <ReaderSidebarShell
         isOpen={open === 'bookmarks'}
         onClose={onClose}
-        ariaLabel="Bookmarks"
-        title="Bookmarks"
+        ariaLabel={text('bookmarks')}
+        title={text('bookmarks')}
         panelClassName="w-full sm:w-[24rem]"
         bodyClassName="flex-1 overflow-y-auto px-2 py-2"
       >
@@ -73,8 +75,8 @@ export function ReaderNavigationSidebars({
       <ReaderSidebarShell
         isOpen={open === 'highlights'}
         onClose={onClose}
-        ariaLabel="Highlights"
-        title="Highlights"
+        ariaLabel={text('highlights')}
+        title={text('highlights')}
         panelClassName="w-full sm:w-[24rem]"
         bodyClassName="flex-1 min-h-0 flex flex-col"
       >
@@ -94,6 +96,7 @@ function ContentsList({
   onChoose: () => void;
 }) {
   const { playbackSegments, currentSentenceOrdinal, skipToOrdinal } = useTTS();
+  const { text } = useInterfaceLanguage();
   const chapters = useMemo(
     () => deriveChapters(playbackSegments, outline, documentTitle),
     [documentTitle, outline, playbackSegments],
@@ -108,7 +111,7 @@ function ContentsList({
     return <p className="px-2 py-4 text-xs text-soft">Contents appear once the document is prepared.</p>;
   }
   return (
-    <ol className="space-y-0.5" aria-label="Chapters">
+    <ol className="space-y-0.5" aria-label={text('chapters')}>
       {chapters.map((chapter, index) => {
         const isCurrent = index === currentIndex;
         return (
@@ -146,6 +149,7 @@ function ContentsPanel({
   onChoose: () => void;
 }) {
   const { playbackSegments, skipToOrdinal } = useTTS();
+  const { text } = useInterfaceLanguage();
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const trimmed = deferredQuery.trim();
@@ -164,8 +168,8 @@ function ContentsPanel({
     <>
       <div className="border-b border-line-soft px-4 py-3">
         <SearchField
-          aria-label="Find in book"
-          placeholder="Find in book"
+          aria-label={text('findInBook')}
+          placeholder={text('findInBook')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -188,7 +192,7 @@ function ContentsPanel({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {searching ? (
-          <ol className="space-y-0.5" aria-label="Search results">
+          <ol className="space-y-0.5" aria-label={text('searchResults')}>
             {results.map((result) => (
               <li key={result.id}>
                 <button
@@ -216,6 +220,7 @@ function ContentsPanel({
 function BookmarksPanel({ documentId }: { documentId: string }) {
   const { playbackSegments, skipToOrdinal } = useTTS();
   const { bookmarks, isLoading, isError, rename, remove } = useDocumentBookmarks(documentId);
+  const { text } = useInterfaceLanguage();
   // Ages are relative to when the panel opened; it remounts on every open.
   const [now] = useState(() => Date.now());
 
@@ -228,17 +233,17 @@ function BookmarksPanel({ documentId }: { documentId: string }) {
 
   if (isLoading) return <p className="px-2 py-4 text-xs text-soft">Loading bookmarks…</p>;
   if (isError && bookmarks.length === 0) {
-    return <p className="px-2 py-4 text-xs text-soft">Bookmarks could not be loaded.</p>;
+    return <p className="px-2 py-4 text-xs text-soft">{text('bookmarksFailed')}</p>;
   }
   if (bookmarks.length === 0) {
     return (
       <p className="px-2 py-4 text-xs leading-relaxed text-soft">
-        No bookmarks yet. Choose Save bookmark from the ⋯ menu to save this location. Bookmarks do not color the text.
+        {text('noBookmarks')}
       </p>
     );
   }
   return (
-    <ol className="space-y-0.5" aria-label="Bookmarks">
+    <ol className="space-y-0.5" aria-label={text('bookmarks')}>
       {bookmarks.map((bookmark) => (
         <BookmarkRow
           key={bookmark.id}
@@ -267,7 +272,8 @@ function BookmarkRow({
   onDelete: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const name = bookmark.label || bookmark.snippet || 'Bookmark';
+  const { text } = useInterfaceLanguage();
+  const name = bookmark.label || bookmark.snippet || text('bookmarks');
 
   const commit = () => {
     if (draft === null) return;
@@ -283,7 +289,7 @@ function BookmarkRow({
           <Input
             autoFocus
             controlSize="sm"
-            aria-label="Bookmark name"
+            aria-label={text('bookmarkName')}
             placeholder={bookmark.snippet}
             value={draft}
             maxLength={200}

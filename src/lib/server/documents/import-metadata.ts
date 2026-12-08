@@ -2,6 +2,7 @@ import path from 'node:path';
 import { normalizeOptionalLanguageTag } from '@openreader/tts/language';
 import type { DocumentType } from '@/types/documents';
 import { detectTextLanguage } from '@/lib/server/documents/text-language';
+import { offerReaderLanguage } from '@/lib/shared/reader-languages';
 import { ZipEntries } from '@/lib/server/documents/zip-entries';
 
 /**
@@ -216,14 +217,14 @@ export function readPdfMetadata(bytes: Buffer): ImportMetadata {
 function readTextLanguage(bytes: Buffer, name: string): string | null {
   const text = bytes.toString('utf8', 0, Math.min(bytes.length, TEXT_SAMPLE_MAX_BYTES));
   const isHtml = /\.x?html?$/iu.test(name) || /^\s*(?:<!doctype html|<html)/iu.test(text);
-  if (!isHtml) return detectTextLanguage(text);
+  if (!isHtml) return offerReaderLanguage(detectTextLanguage(text));
   const htmlTag = /<html\b([^>]*)>/iu.exec(text);
   const declared = htmlTag ? normalizeLanguage(attribute(htmlTag[1] ?? '', 'lang')) : null;
   if (declared) return declared;
   const body = text
     .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/giu, ' ')
     .replace(/<[^>]+>/gu, ' ');
-  return detectTextLanguage(decodeXmlEntities(body));
+  return offerReaderLanguage(detectTextLanguage(decodeXmlEntities(body)));
 }
 
 /**

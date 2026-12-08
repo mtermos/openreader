@@ -72,7 +72,7 @@ type ResolvedServerTTSRequest = {
  * `normalizeToMp3` accepts.
  */
 export type LocalTtsSynthesizer = (
-  request: { text: string; voice: string; speed: number; customization?: VoiceCustomization },
+  request: { text: string; voice: string; speed: number; language?: string; customization?: VoiceCustomization },
   signal: AbortSignal,
 ) => Promise<Buffer>;
 
@@ -680,6 +680,7 @@ function runLocalRequest(request: ResolvedServerTTSRequest, signal: AbortSignal)
     throw new Error('The local Kokoro provider runs only in the compute worker');
   }
   return localSynthesizer({ text: request.text, voice: request.voice, speed: request.speed,
+    ...(request.language ? { language: request.language } : {}),
     ...(request.voiceCustomization ? { customization: request.voiceCustomization } : {}) }, signal);
 }
 

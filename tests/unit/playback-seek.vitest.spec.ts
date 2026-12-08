@@ -159,6 +159,10 @@ describe('playback seek ownership', () => {
     expect(seek.mock.calls.map(([ordinal]) => ordinal)).toEqual([1, 2, 1]);
     expect(input.onExplicitNavigation).toHaveBeenCalledTimes(3);
     expect(input.setIsPlaying).not.toHaveBeenCalled();
+    selectedOrdinalRef.current = 2;
+    await act(async () => { navigation.repeatSentence(); });
+    expect(seek).toHaveBeenLastCalledWith(2);
+    expect(input.setIsPlaying).not.toHaveBeenCalled();
   });
 
   test('idle scrubbing selects an ungenerated target without creating a media wait', async () => {

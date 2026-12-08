@@ -25,12 +25,14 @@ export function buildExportFilename(input: {
   speed: number;
   format: 'mp3' | 'm4b';
   chapterIndex?: number;
+  bilingual?: boolean;
 }): string {
   const speedSuffix = speedNeedsTranscode(input.speed) ? `-${formatSpeedForFilename(input.speed)}x` : '';
   const chapterSuffix = input.chapterIndex === undefined
     ? ''
     : `-chapter-${String(input.chapterIndex + 1).padStart(3, '0')}`;
-  return `openreader-${input.documentId.slice(0, 12)}${chapterSuffix}${speedSuffix}.${input.format}`;
+  const bilingualSuffix = input.bilingual ? '-bilingual' : '';
+  return `openreader-${input.documentId.slice(0, 12)}${chapterSuffix}${bilingualSuffix}${speedSuffix}.${input.format}`;
 }
 
 export function stripId3Tag(bytes: Buffer): Buffer {
@@ -69,6 +71,8 @@ export function buildExportChapters(input: {
   /** A single-chapter download keeps its name from the complete plan. */
   chapterTitle?: string | null;
   speed: number;
+  /** Translation audio appended after an ordinal, in the same timeline as the source. */
+  extraMsByOrdinal?: ReadonlyMap<number, number>;
 }): ExportChapter[] {
   const speed = Math.max(0.5, Math.min(3, Number.isFinite(input.speed) ? input.speed : 1));
   const chapters: ExportChapter[] = [];
@@ -77,6 +81,7 @@ export function buildExportChapters(input: {
     const startMs = cursorMs;
     for (const ordinal of group.ordinals) {
       cursorMs += Math.max(1, Math.floor(input.durationsByOrdinal.get(ordinal) ?? 1000));
+      cursorMs += Math.max(0, Math.floor(input.extraMsByOrdinal?.get(ordinal) ?? 0));
     }
     chapters.push({
       title: input.chapterTitle ?? group.title,

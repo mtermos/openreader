@@ -95,6 +95,7 @@ export async function putDocumentProgress(
       segmentKey: payload.segmentKey,
       segmentOrdinal: payload.segmentOrdinal,
       progress: payload.progress ?? null,
+      ...(payload.cachedRemainingMs !== undefined ? { cachedRemainingMs: payload.cachedRemainingMs } : {}),
       clientUpdatedAtMs: payload.clientUpdatedAtMs ?? Date.now(),
     }),
     signal: payload.signal,

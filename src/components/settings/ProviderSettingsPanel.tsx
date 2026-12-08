@@ -14,6 +14,8 @@ import toast from 'react-hot-toast';
 import { ChatBubbleIcon, CubeIcon, ServerStackIcon, SpeedometerIcon } from '@/components/icons/Icons';
 import { Button, InlineButton, Input, RangeInput, RowIcon, SaveBar, Section, Select, SelectOptionDetail, SettingRow, Textarea } from '@/components/ui';
 import { ProviderSelect } from '@/components/providers/ProviderSelect';
+import { ModelPlacementButtons } from '@/components/settings/ModelPlacementButtons';
+import { TranslationModelSettings } from '@/components/settings/TranslationModelSettings';
 import { SELECTION_PREVIEW_KEY, VoicePicker, VoicePreviewButton, type VoicePickerPreview } from '@/components/player/VoicePicker';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useRuntimeConfig } from '@/contexts/RuntimeConfigContext';
@@ -393,6 +395,17 @@ export function ProviderSettingsPanel({
               }}
             />
 
+            <ModelPlacementButtons
+              allowAnyModel={runtimeConfig.showAllProviderModels}
+              model={finalModel}
+              providerRef={viewModel.selectedProviderRef}
+              providerType={effectiveProviderType}
+              providers={sharedProviders}
+              onChoose={(choice) => {
+                chooseProviderModel({ providerRef: choice.slug, providerType: choice.providerType, model: choice.model });
+                setCustomModelInput(choice.model);
+              }}
+            />
             {viewModel.supportsCustomModel && viewModel.selectedModelId === 'custom' && (
               <Input
                 type="text"
@@ -507,6 +520,7 @@ export function ProviderSettingsPanel({
         <MaxSegmentLengthControl value={localMaxSegmentLength} onChange={setLocalMaxSegmentLength} />
       </AdvancedSettings>
 
+      <TranslationModelSettings />
       {dirty || saving ? (
         <SaveBar
           saving={saving}

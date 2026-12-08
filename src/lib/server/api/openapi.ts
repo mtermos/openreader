@@ -102,6 +102,10 @@ const audiobookBody = object({ provider: { ...string, maxLength: 200, descriptio
   retrySkipped: { ...boolean, description: 'Retry skipped segments of a whole book.' }, includeProgress: { ...boolean, default: true },
   settings: { ...ref('PlaybackSettings'), description: 'Advanced explicit settings used by the web app. Omit to use saved preferences.' },
   planning: object({ maxBlockLength: integer, language: string, skipBlockKinds: array(enumeration(...PARSED_PDF_BLOCK_KINDS)) }, []), planObjectKey: string,
+  bilingual: { ...object({
+    target: enumeration('en', 'fr', 'ar'),
+    clips: array(object({ afterOrdinal: { ...integer, minimum: 0 }, text: { ...string, maxLength: 400 } }, ['afterOrdinal', 'text'])),
+  }, ['target', 'clips']), description: 'Speak each listed translation after that paragraph. Omit for the original audiobook.' },
 }, []);
 
 /** The implemented v1 library and audiobook contract. */
@@ -192,6 +196,7 @@ export const publicApiSpec = {
         segmentKey: { ...string, minLength: 1, maxLength: 512 },
         segmentOrdinal: { ...integer, minimum: 0, maximum: 2_147_483_647 },
         progress: { ...nullableNumber, description: 'Optional document fraction; finite values are clamped to 0–1.' },
+        cachedRemainingMs: { type: ['integer', 'null'], minimum: 0, maximum: 2_147_483_647, description: 'Optional. Exact cached narration still ahead of the cursor, in milliseconds. Omit to keep the stored value; null clears it.' },
         clientUpdatedAtMs: { ...integer, minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: 'Optional client Unix time in milliseconds, at most five minutes ahead of server time. Older positions cannot replace newer ones.' },
       }, ['segmentKey', 'segmentOrdinal'])), description: 'Updates the saved resume point. It does not seek or control a live reader.' }),
     },
@@ -389,6 +394,7 @@ export const publicApiSpec = {
       DocumentMetadata: object({ id: docId, name: string, size: integer, lastModified: number, type: enumeration('pdf', 'epub', 'docx', 'html'),
         scope: enumeration('user'), folderId: string, recentlyOpenedAt: number, contentVersion: string, author: string, language: string,
         readingProgress: object({ fraction: nullableNumber, updatedAtMs: number }),
+        listeningRemainingMs: { ...integer, minimum: 1, description: 'Exact cached narration still ahead of the saved cursor, in milliseconds. Absent when none is cached.' },
       }, ['id', 'name', 'size', 'lastModified', 'type']),
       Document: { allOf: [ref('DocumentMetadata'), object({ status: { ...enumeration('not_started', 'processing', 'ready', 'failed', 'unknown'), description: 'not_started: a PDF has not been parsed yet and reading or generating will start it. unknown: the compute worker could not be reached; retry.' }, operationId: nullableString, error: nullableString,
         webUrl: { type: 'string', format: 'uri' }, fileUrl: string })] },
@@ -417,7 +423,7 @@ export const publicApiSpec = {
         label: nullableString, snippet: string, createdAtMs: integer, updatedAtMs: integer,
       }),
       DocumentProgress: object({ documentId: docId, segmentKey: nullableString, segmentOrdinal: integer,
-        progress: nullableNumber, clientUpdatedAtMs: integer, updatedAtMs: integer }),
+        progress: nullableNumber, cachedRemainingMs: { type: ['integer', 'null'], minimum: 0 }, clientUpdatedAtMs: integer, updatedAtMs: integer }),
       DocumentVoiceOverride: object({
         scope: enumeration('document'), providerRef: string, ttsModel: string, voice: string, voiceSpeed: number,
       }, ['providerRef', 'ttsModel']),
@@ -433,7 +439,9 @@ export const publicApiSpec = {
           ['enabled', 'allowed', 'currentCount', 'limit', 'remainingChars', 'resetTimeMs', 'userType']) }),
       PlaybackSettings: object({ providerRef: string, providerType: string, ttsModel: string, voice: string, nativeSpeed: number,
         ttsInstructions: string, ttsModelOptions: { ...string, maxLength: 16384 }, language: string,
-        speechText: object({ citations: boolean, brackets: enumeration(...BRACKETED_TEXT_MODES) }),
+        speechText: object({ citations: boolean, brackets: enumeration(...BRACKETED_TEXT_MODES),
+          pronunciations: array(object({ phrase: { ...string, maxLength: 80 }, spoken: { ...string, maxLength: 80 } })) },
+          ['citations', 'brackets']),
         voiceCustomization: object({ pieceCharacterLimit: { type: ['integer', 'null'], minimum: 50, maximum: 450 },
           piecePauseMilliseconds: { type: ['integer', 'null'], minimum: 0, maximum: 2000 }, blockPauseMilliseconds: { type: ['integer', 'null'], minimum: 0, maximum: 2000 } }, []),
       }, ['providerRef', 'providerType', 'ttsModel', 'voice', 'nativeSpeed']),

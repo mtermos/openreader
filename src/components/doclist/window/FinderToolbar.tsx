@@ -35,6 +35,8 @@ import {
 } from '@/components/ui';
 import { useState, type ReactNode } from 'react';
 import { formatDocumentSize } from '@/components/doclist/formatSize';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { interfaceItemCount } from '@/lib/shared/interface-language';
 
 interface FinderToolbarProps {
   viewMode: ViewMode;
@@ -57,27 +59,6 @@ interface FinderToolbarProps {
   /** App-level content rendered at the far left (brand/logo). */
   leftSlot?: ReactNode;
 }
-
-const VIEW_BUTTONS: Array<{ value: ViewMode; label: string; Icon: typeof IconsViewIcon }> = [
-  { value: 'icons', label: 'Icons', Icon: IconsViewIcon },
-  { value: 'list', label: 'List', Icon: ListViewIcon },
-  { value: 'gallery', label: 'Gallery', Icon: GalleryViewIcon },
-];
-
-const SORT_OPTIONS: Array<{ value: SortBy; label: string; asc: string; desc: string }> = [
-  { value: 'name', label: 'Name', asc: 'A → Z', desc: 'Z → A' },
-  { value: 'type', label: 'Kind', asc: 'A → Z', desc: 'Z → A' },
-  { value: 'date', label: 'Modified', asc: 'Oldest', desc: 'Newest' },
-  { value: 'size', label: 'Size', asc: 'Smallest', desc: 'Largest' },
-  { value: 'author', label: 'Author', asc: 'A → Z', desc: 'Z → A' },
-  { value: 'opened', label: 'Opened', asc: 'Oldest', desc: 'Newest' },
-];
-
-const STATUS_OPTIONS: Array<{ value: ReadingStatusFilter; label: string }> = [
-  { value: 'any', label: 'Any status' },
-  { value: 'reading', label: 'In progress' },
-  { value: 'unread', label: 'Not started' },
-];
 
 const ICON_SIZES: Array<{ value: IconSize; label: string }> = [
   { value: 'sm', label: 'S' },
@@ -116,10 +97,29 @@ export function FinderToolbar({
   leftSlot,
 }: FinderToolbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
-  const currentSort = SORT_OPTIONS.find((o) => o.value === sortBy) ?? SORT_OPTIONS[0];
-  const currentStatus = STATUS_OPTIONS.find((o) => o.value === statusFilter) ?? STATUS_OPTIONS[0];
+  const { language, text } = useInterfaceLanguage();
+  const viewButtons: Array<{ value: ViewMode; label: string; Icon: typeof IconsViewIcon }> = [
+    { value: 'icons', label: text('icons'), Icon: IconsViewIcon },
+    { value: 'list', label: text('list'), Icon: ListViewIcon },
+    { value: 'gallery', label: text('gallery'), Icon: GalleryViewIcon },
+  ];
+  const sortOptions: Array<{ value: SortBy; label: string; asc: string; desc: string }> = [
+    { value: 'name', label: text('name'), asc: text('az'), desc: text('za') },
+    { value: 'type', label: text('kind'), asc: text('az'), desc: text('za') },
+    { value: 'date', label: text('modified'), asc: text('oldest'), desc: text('newest') },
+    { value: 'size', label: text('size'), asc: text('smallest'), desc: text('largest') },
+    { value: 'author', label: text('author'), asc: text('az'), desc: text('za') },
+    { value: 'opened', label: text('opened'), asc: text('oldest'), desc: text('newest') },
+  ];
+  const statusOptions: Array<{ value: ReadingStatusFilter; label: string }> = [
+    { value: 'any', label: text('anyStatus') },
+    { value: 'reading', label: text('inProgress') },
+    { value: 'unread', label: text('notStarted') },
+  ];
+  const currentSort = sortOptions.find((o) => o.value === sortBy) ?? sortOptions[0];
+  const currentStatus = statusOptions.find((o) => o.value === statusFilter) ?? statusOptions[0];
   const directionLabel = sortDirection === 'asc' ? currentSort.asc : currentSort.desc;
-  const CurrentViewIcon = VIEW_BUTTONS.find((b) => b.value === viewMode)?.Icon ?? IconsViewIcon;
+  const CurrentViewIcon = viewButtons.find((b) => b.value === viewMode)?.Icon ?? IconsViewIcon;
   const closeSearch = () => {
     onQueryChange('');
     setSearchOpen(false);
@@ -134,12 +134,12 @@ export function FinderToolbar({
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-            placeholder="Search"
-            aria-label="Search documents"
+            placeholder={text('search')}
+            aria-label={text('searchDocuments')}
             className="flex-1 py-1.5"
             icon={<SearchIcon className="w-3.5 h-3.5" />}
           />
-          <ToolbarButton onClick={closeSearch}>Cancel</ToolbarButton>
+          <ToolbarButton onClick={closeSearch}>{text('cancel')}</ToolbarButton>
         </div>
       )}
       <div className={cn('items-center gap-1.5 sm:gap-2', searchOpen ? 'hidden sm:contents' : 'contents')}>
@@ -155,7 +155,7 @@ export function FinderToolbar({
             active={isSidebarOpen}
             className="shrink-0"
             aria-pressed={isSidebarOpen}
-            aria-label="Toggle sidebar"
+            aria-label={text('toggleSidebar')}
           >
             <HamburgerIcon className="w-4 h-4" />
           </ToolbarButton>
@@ -163,7 +163,7 @@ export function FinderToolbar({
 
         <div className="hidden sm:contents">
         <ToolbarGroup>
-          {VIEW_BUTTONS.map(({ value, label, Icon }) => {
+          {viewButtons.map(({ value, label, Icon }) => {
             const active = viewMode === value;
             const isIconsToggle = value === 'icons';
             return (
@@ -171,12 +171,12 @@ export function FinderToolbar({
                 key={value}
                 className={isIconsToggle ? 'relative group/icons inline-flex items-center' : 'inline-flex items-center'}
               >
-                <Tooltip label={`${label} view`}>
+                <Tooltip label={label}>
                   <ToolbarSegment
                     onClick={() => onViewModeChange(value)}
                     active={active}
                     aria-pressed={active}
-                    aria-label={`${label} view`}
+                    aria-label={label}
                     className="w-7"
                   >
                     <Icon className="w-4 h-4" />
@@ -195,7 +195,7 @@ export function FinderToolbar({
                             onClick={() => onIconSizeChange(sizeValue)}
                             active={sizeActive}
                             aria-pressed={sizeActive}
-                            aria-label={`Icon size ${sizeLabel}`}
+                            aria-label={`${text('iconSize')} ${sizeLabel}`}
                             className="min-w-[26px] px-1.5 font-semibold tracking-wide"
                           >
                             {sizeLabel}
@@ -212,7 +212,7 @@ export function FinderToolbar({
 
         {showSortControls && (
           <div className="flex items-center gap-1 shrink-0">
-            <Tooltip label="Reverse sort order">
+            <Tooltip label={text('reverseSort')}>
               <ToolbarButton
                 onClick={onSortDirectionToggle}
                 aria-label={`${directionLabel}, reverse sort order`}
@@ -222,14 +222,14 @@ export function FinderToolbar({
               </ToolbarButton>
             </Tooltip>
             <Listbox value={sortBy} onChange={onSortByChange}>
-              <Tooltip label="Sort by">
+              <Tooltip label={text('sortBy')}>
                 <SharedListboxButton tone="toolbar" className="gap-1 min-w-[86px] justify-between">
                   <span>{currentSort.label}</span>
                   <ChevronUpDownIcon className="h-3 w-3 opacity-60" />
                 </SharedListboxButton>
               </Tooltip>
               <SharedListboxOptions anchor="bottom end" tone="compact">
-                {SORT_OPTIONS.map((opt) => (
+                {sortOptions.map((opt) => (
                   <SharedListboxOption
                     key={opt.value}
                     value={opt.value}
@@ -243,10 +243,10 @@ export function FinderToolbar({
           </div>
         )}
         <Listbox value={statusFilter} onChange={onStatusFilterChange}>
-          <Tooltip label="Filter by reading status">
+          <Tooltip label={text('filterByStatus')}>
             <SharedListboxButton
               tone="toolbar"
-              aria-label={`Reading status: ${currentStatus.label}`}
+              aria-label={`${text('readingStatus')}: ${currentStatus.label}`}
               className="shrink-0 gap-1 min-w-[96px] justify-between"
             >
               <span className="flex items-center gap-1.5">
@@ -259,7 +259,7 @@ export function FinderToolbar({
             </SharedListboxButton>
           </Tooltip>
           <SharedListboxOptions anchor="bottom end" tone="compact">
-            {STATUS_OPTIONS.map((opt) => (
+            {statusOptions.map((opt) => (
               <SharedListboxOption key={opt.value} value={opt.value} tone="compact">
                 {opt.label}
               </SharedListboxOption>
@@ -273,11 +273,11 @@ export function FinderToolbar({
         <span
           role="status"
           aria-live="polite"
-          aria-label={`${itemCount} item${itemCount === 1 ? '' : 's'}, ${formatDocumentSize(totalSize)}`}
+          aria-label={`${interfaceItemCount(language, itemCount)}, ${formatDocumentSize(totalSize)}`}
           className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-soft"
         >
           <span className="sm:hidden">{itemCount}</span>
-          <span className="hidden sm:inline">{itemCount} item{itemCount === 1 ? '' : 's'}</span>
+          <span className="hidden sm:inline">{interfaceItemCount(language, itemCount)}</span>
           <span className="mx-1 text-faint">•</span>
           {formatDocumentSize(totalSize)}
         </span>
@@ -285,36 +285,36 @@ export function FinderToolbar({
         <SearchField
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Search"
-          aria-label="Search documents"
+          placeholder={text('search')}
+          aria-label={text('searchDocuments')}
           className="hidden w-[160px] md:w-[200px] sm:flex"
           icon={<SearchIcon className="w-3.5 h-3.5" />}
         />
 
         {/* Phones: search and view/sort tuck behind two icon buttons. */}
         <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
-          <ToolbarButton onClick={() => setSearchOpen(true)} aria-label="Search">
+          <ToolbarButton onClick={() => setSearchOpen(true)} aria-label={text('search')}>
             <SearchIcon className="w-4 h-4" />
           </ToolbarButton>
           <PopoverRoot className="relative">
-            <PopoverTrigger className={toolbarButtonStyles()} aria-label="View, sort, and filter options">
+            <PopoverTrigger className={toolbarButtonStyles()} aria-label={text('viewOptions')}>
               <CurrentViewIcon className="w-4 h-4" />
-              <ChevronUpDownIcon className="ml-1 h-3 w-3 opacity-60" />
+              <ChevronUpDownIcon className="ms-1 h-3 w-3 opacity-60" />
             </PopoverTrigger>
             <PopoverSurface anchor="bottom end" className="w-[min(20rem,calc(100vw-1rem))] space-y-3">
-              <MobileOption label="View">
+              <MobileOption label={text('view')}>
                 <SegmentedControl
-                  ariaLabel="View mode"
+                  ariaLabel={text('view')}
                   value={viewMode}
                   onChange={onViewModeChange}
                   className="grid-cols-3"
-                  options={VIEW_BUTTONS.map(({ value, label }) => ({ value, label }))}
+                  options={viewButtons.map(({ value, label }) => ({ value, label }))}
                 />
               </MobileOption>
               {viewMode === 'icons' && (
-                <MobileOption label="Icon size">
+                <MobileOption label={text('iconSize')}>
                   <SegmentedControl
-                    ariaLabel="Icon size"
+                    ariaLabel={text('iconSize')}
                     value={iconSize}
                     onChange={onIconSizeChange}
                     className="grid-cols-4"
@@ -324,18 +324,18 @@ export function FinderToolbar({
               )}
               {showSortControls && (
                 <>
-                  <MobileOption label="Sort by">
+                  <MobileOption label={text('sortBy')}>
                     <SegmentedControl
-                      ariaLabel="Sort by"
+                      ariaLabel={text('sortBy')}
                       value={sortBy}
                       onChange={onSortByChange}
                       className="grid-cols-3"
-                      options={SORT_OPTIONS.map(({ value, label }) => ({ value, label }))}
+                      options={sortOptions.map(({ value, label }) => ({ value, label }))}
                     />
                   </MobileOption>
-                  <MobileOption label="Order">
+                  <MobileOption label={text('order')}>
                     <SegmentedControl
-                      ariaLabel="Sort order"
+                      ariaLabel={text('order')}
                       value={sortDirection}
                       onChange={(dir) => dir !== sortDirection && onSortDirectionToggle()}
                       className="grid-cols-2"
@@ -347,15 +347,15 @@ export function FinderToolbar({
                   </MobileOption>
                 </>
               )}
-              <MobileOption label="Status">
+              <MobileOption label={text('status')}>
                 <SegmentedControl
-                  ariaLabel="Reading status"
+                  ariaLabel={text('readingStatus')}
                   value={statusFilter}
                   onChange={onStatusFilterChange}
                   className="grid-cols-3"
-                  options={STATUS_OPTIONS.map(({ value, label }) => ({
+                  options={statusOptions.map(({ value, label }) => ({
                     value,
-                    label: value === 'any' ? 'Any' : label,
+                    label: value === 'any' ? text('anyShort') : label,
                   }))}
                 />
               </MobileOption>

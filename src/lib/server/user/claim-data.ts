@@ -29,6 +29,7 @@ type UserDocumentProgressRow = {
   segmentKey: string | null;
   segmentOrdinal: number;
   progress: number | null;
+  cachedRemainingMs: number | null;
   clientUpdatedAtMs: number;
   createdAt: number;
   updatedAt: number;
@@ -232,6 +233,7 @@ async function transferUserProgress(
           segmentKey: row.segmentKey,
           segmentOrdinal: row.segmentOrdinal,
           progress: row.progress,
+          cachedRemainingMs: row.cachedRemainingMs,
           clientUpdatedAtMs: row.clientUpdatedAtMs,
           updatedAt: row.updatedAt,
         },

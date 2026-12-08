@@ -94,7 +94,7 @@ beforeEach(() => {
   state.sqlite.exec(`
     create table documents (id text, user_id text, name text, type text, size integer, last_modified integer, file_path text, folder_id text,
       recently_opened_at integer, author text, language text, created_at integer, primary key(id,user_id));
-    create table user_document_progress (user_id text, document_id text, progress real, updated_at integer);
+    create table user_document_progress (user_id text, document_id text, progress real, updated_at integer, cached_remaining_ms integer);
     create table user_folders (id text, user_id text, name text, position integer, created_at integer, updated_at integer);
   `);
   state.db = drizzle(state.sqlite);
@@ -120,10 +120,11 @@ test('filters before paging, searches author and title, and summarizes the calle
   insert(ids[2], 'owner', 'Chapter 1.txt');
   insert(ids[3], 'other', 'Chapter 0.pdf', 'pdf');
   state.sqlite.prepare("update documents set author='Émily Brontë', folder_id='shelf' where type='pdf'").run();
-  state.sqlite.prepare('insert into user_document_progress values (?,?,?,?)').run('owner', ids[1], 0, 1);
+  state.sqlite.prepare('insert into user_document_progress (user_id, document_id, progress, updated_at, cached_remaining_ms) values (?,?,?,?,?)').run('owner', ids[1], 0, 1, 90_000);
   const options = 'type=pdf&folderId=shelf&search=library&q=CHAPTER+bronte&sort=name&limit=1';
   const first = await (await list(request('/api/v1/documents?' + options + '&summary=true'))).json();
   expect(first.data.map((doc: { id: string }) => doc.id)).toEqual([ids[1]]);
+  expect(first.data[0].listeningRemainingMs).toBe(90_000);
   expect(first.summary).toEqual({ total: 2, bytes: 2, byType: { pdf: 2, html: 1 }, byFolder: { shelf: 2 } });
   const next = await (await list(request('/api/v1/documents?' + options + '&cursor=' + first.nextCursor))).json();
   expect(next.data.map((doc: { id: string }) => doc.id)).toEqual([ids[0]]);

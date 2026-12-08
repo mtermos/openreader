@@ -1,0 +1,1 @@
+ALTER TABLE "user_document_progress" ADD COLUMN "cached_remaining_ms" integer;

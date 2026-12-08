@@ -11,6 +11,14 @@ import type { EpubDocumentState } from '@/app/(app)/epub/[id]/useEpubDocument';
 import { hardenEpubSection } from '@/lib/client/epub/epub-section-hardening';
 import { unlockPageAudioOnGesture } from '@/lib/client/tts/page-audio';
 import { relayEpubKeyDown } from '@/hooks/audio/usePlaybackKeyboardControls';
+import { readerLanguageIsArabic, readerLanguageIsFrench } from '@/lib/shared/reader-languages';
+import { attachArabicVowelMarks } from '@/hooks/useArabicVowelMarks';
+import { attachFalseFriends } from '@/lib/client/false-friends';
+import { attachGlossaryHover } from '@/lib/client/glossary-hover';
+import { attachKnowledgeMarks } from '@/lib/client/knowledge-marks';
+import { useConfig } from '@/contexts/ConfigContext';
+import { entriesForBook } from '@/lib/shared/study-languages';
+import { Button } from '@/components/ui';
 
 interface EPUBViewerProps {
   className?: string;
@@ -49,6 +57,8 @@ function EpubRenditionHost({
   onToc: (toc: NavItem[]) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const { resolvedLanguage } = useTTS();
+  const arabic = readerLanguageIsArabic(resolvedLanguage);
   const reportToc = useEffectEvent(onToc);
   const reportRendition = useEffectEvent(onRendition);
   const reportError = useEffectEvent((error: Error) => onError?.(error));
@@ -72,6 +82,7 @@ function EpubRenditionHost({
           width: '100%',
           height: '100%',
           allowScriptedContent: true,
+          ...(arabic ? { direction: 'rtl' as const } : {}),
         });
         rendition.hooks.content.register((contents: Contents) => { unlockPageAudioOnGesture(contents.document); });
         rendition.on('keydown', relayEpubKeyDown);
@@ -100,7 +111,7 @@ function EpubRenditionHost({
         // Already closed renditions are safe to discard.
       }
     };
-  }, [data]);
+  }, [arabic, data]);
 
   return <div ref={hostRef} className="h-full w-full" />;
 }
@@ -127,6 +138,7 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
   const {
     registerLocationChangeHandler,
     followingNarration,
+    resolvedLanguage,
   } = useTTS();
   const {
     currentSegment,
@@ -135,13 +147,100 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
   } = useTTSHighlight();
   const { presentation: { epubTheme, highlightWords: epubWordHighlightEnabled } } = useReaderAppearance();
   const [activeRendition, setActiveRendition] = useState<Rendition>();
+  const [shownVowelParagraphs, setShownVowelParagraphs] = useState<ReadonlySet<HTMLElement>>(() => new Set());
+  const [vowelParagraphTick, setVowelParagraphTick] = useState(0);
+  const vowelParagraphRef = useRef<HTMLElement | null>(null);
+  const vowelRevealRef = useRef({ paragraphIds: new Set<string>(), paragraphs: shownVowelParagraphs });
+  vowelRevealRef.current = { paragraphIds: vowelRevealRef.current.paragraphIds, paragraphs: shownVowelParagraphs };
   const { typography } = useReaderAppearance();
   useEPUBTheme(epubTheme, activeRendition, typography, () => {
     void refreshRenderedPlacement({ preservePlaybackCursor: true });
-  });
+  }, readerLanguageIsArabic(resolvedLanguage) ? 'rtl' : 'ltr');
   useEpubSavedHighlights({ renderedTextMapsRef, renderedTextRevision });
   const containerRef = useRef<HTMLDivElement>(null);
   const { isResizing, setIsResizing, dimensions } = useEPUBResize(containerRef);
+
+  const arabic = readerLanguageIsArabic(resolvedLanguage);
+  useEffect(() => {
+    if (!arabic || !activeRendition) return;
+    const unbinders = new Map<Document, () => void>();
+    const bind = (contents: Contents) => {
+      const root = contents?.document?.body;
+      const doc = contents?.document;
+      if (!doc || !root || unbinders.has(doc)) return;
+      unbinders.set(doc, attachArabicVowelMarks(root, () => vowelRevealRef.current, (paragraph) => {
+        if (vowelParagraphRef.current === paragraph) return;
+        vowelParagraphRef.current = paragraph;
+        setVowelParagraphTick((tick) => tick + 1);
+      }));
+    };
+    const current = activeRendition.getContents() as unknown as Contents | Contents[];
+    (Array.isArray(current) ? current : [current]).forEach(bind);
+    activeRendition.hooks.content.register(bind);
+    return () => {
+      activeRendition.hooks.content.deregister(bind);
+      unbinders.forEach((unbind) => unbind());
+    };
+  }, [activeRendition, arabic, shownVowelParagraphs]);
+  const french = readerLanguageIsFrench(resolvedLanguage);
+  const { studyLanguages, wordBank } = useConfig();
+  const studiedWords = entriesForBook(wordBank, studyLanguages, resolvedLanguage);
+  const glossaryRef = useRef({ language: resolvedLanguage, entries: studiedWords });
+  glossaryRef.current = { language: resolvedLanguage, entries: studiedWords };
+  useEffect(() => {
+    if (!french || !activeRendition) return;
+    const unbinders = new Map<Document, () => void>();
+    const bind = (contents: Contents) => {
+      const root = contents?.document?.body;
+      const doc = contents?.document;
+      if (!doc || !root || unbinders.has(doc)) return;
+      unbinders.set(doc, attachFalseFriends(root));
+    };
+    const current = activeRendition.getContents() as unknown as Contents | Contents[];
+    (Array.isArray(current) ? current : [current]).forEach(bind);
+    activeRendition.hooks.content.register(bind);
+    return () => {
+      activeRendition.hooks.content.deregister(bind);
+      unbinders.forEach((unbind) => unbind());
+    };
+  }, [activeRendition, french]);
+  useEffect(() => {
+    if (!activeRendition) return;
+    const unbinders = new Map<Document, () => void>();
+    const bind = (contents: Contents) => {
+      const root = contents?.document?.body;
+      const doc = contents?.document;
+      if (!doc || !root || unbinders.has(doc)) return;
+      unbinders.set(doc, attachGlossaryHover(root, () => glossaryRef.current));
+    };
+    const current = activeRendition.getContents() as unknown as Contents | Contents[];
+    (Array.isArray(current) ? current : [current]).forEach(bind);
+    activeRendition.hooks.content.register(bind);
+    return () => {
+      activeRendition.hooks.content.deregister(bind);
+      unbinders.forEach((unbind) => unbind());
+    };
+  }, [activeRendition]);
+  const knowledgeKey = `${resolvedLanguage}:${studiedWords.map((entry) => `${entry.id}:${entry.knowledge}`).join('|')}`;
+  useEffect(() => {
+    if (!activeRendition) return;
+    const unbinders = new Map<Document, () => void>();
+    const bind = (contents: Contents) => {
+      const root = contents?.document?.body;
+      const doc = contents?.document;
+      if (!doc || !root || unbinders.has(doc)) return;
+      unbinders.set(doc, attachKnowledgeMarks(root, studiedWords, resolvedLanguage));
+    };
+    const current = activeRendition.getContents() as unknown as Contents | Contents[];
+    (Array.isArray(current) ? current : [current]).forEach(bind);
+    activeRendition.hooks.content.register(bind);
+    return () => {
+      activeRendition.hooks.content.deregister(bind);
+      unbinders.forEach((unbind) => unbind());
+    };
+  }, [activeRendition, knowledgeKey, resolvedLanguage, studiedWords]);
+  const vowelParagraph = vowelParagraphTick >= 0 && vowelParagraphRef.current?.isConnected
+    ? vowelParagraphRef.current : null;
 
   const handleRendition = useCallback((rendition: Rendition) => {
     setActiveRendition(rendition);
@@ -259,6 +358,27 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
       data-placement-status={placementLifecycle.status}
       ref={containerRef}
     >
+      {arabic ? (
+        <div className="flex justify-end px-3 py-1" data-openreader-ui="">
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={vowelParagraph === null}
+            aria-pressed={vowelParagraph !== null && shownVowelParagraphs.has(vowelParagraph)}
+            onClick={() => {
+              if (!vowelParagraph) return;
+              setShownVowelParagraphs((current) => {
+                const next = new Set(current);
+                if (next.has(vowelParagraph)) next.delete(vowelParagraph);
+                else next.add(vowelParagraph);
+                return next;
+              });
+            }}
+          >
+            {vowelParagraph !== null && shownVowelParagraphs.has(vowelParagraph) ? 'Hide marks' : 'Show marks'}
+          </Button>
+        </div>
+      ) : null}
       <div className="flex-1 min-h-0">
         <EpubRenditionHost
           data={currDocData}

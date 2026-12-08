@@ -5,6 +5,8 @@ import { useConfig } from '@/contexts/ConfigContext';
 import { useCallback, useState } from 'react';
 import { PopoverRoot, PopoverSurface, PopoverTrigger, Tooltip } from '@/components/ui';
 import { formatPlaybackSpeed, PlaybackSpeedPanel } from './PlaybackSpeedPanel';
+import { useTTS } from '@/contexts/TTSContext';
+import { playbackLanguageLabel, playbackLanguageSpeed } from '@/lib/shared/language-playback-speed';
 
 export { MIN_SPEED, MAX_SPEED } from './PlaybackSpeedPanel';
 
@@ -19,26 +21,29 @@ export const SpeedControl = ({
   disabled?: boolean;
   setAudioPlayerSpeedAndRestart: (speed: number) => void;
 }) => {
-  const { audioPlayerSpeed } = useConfig();
-  const [localAudioSpeed, setLocalAudioSpeed] = useState(audioPlayerSpeed);
-  const [savedAudioSpeed, setSavedAudioSpeed] = useState(audioPlayerSpeed);
-  if (savedAudioSpeed !== audioPlayerSpeed) {
-    setSavedAudioSpeed(audioPlayerSpeed);
-    setLocalAudioSpeed(audioPlayerSpeed);
+  const { audioPlayerSpeed, languagePlaybackSpeeds } = useConfig();
+  const { resolvedLanguage } = useTTS();
+  const audioSpeed = playbackLanguageSpeed(languagePlaybackSpeeds, resolvedLanguage, audioPlayerSpeed);
+  const languageLabel = playbackLanguageLabel(resolvedLanguage);
+  const [localAudioSpeed, setLocalAudioSpeed] = useState(audioSpeed);
+  const [savedAudioSpeed, setSavedAudioSpeed] = useState(audioSpeed);
+  if (savedAudioSpeed !== audioSpeed) {
+    setSavedAudioSpeed(audioSpeed);
+    setLocalAudioSpeed(audioSpeed);
   }
 
   const handleAudioSpeedChangeComplete = useCallback((speed: number) => {
-    if (speed !== audioPlayerSpeed) {
+    if (speed !== audioSpeed) {
       setAudioPlayerSpeedAndRestart(speed);
     }
-  }, [audioPlayerSpeed, setAudioPlayerSpeedAndRestart]);
+  }, [audioSpeed, setAudioPlayerSpeedAndRestart]);
 
   return (
     <PopoverRoot className="relative">
-      <Tooltip label="Playback speed" side="top">
+      <Tooltip label={languageLabel ? `${languageLabel} playback speed` : 'Playback speed'} side="top">
       <PopoverTrigger
         disabled={disabled}
-        aria-label={`Playback speed ${formatPlaybackSpeed(localAudioSpeed)}`}
+        aria-label={`${languageLabel ? `${languageLabel} playback speed` : 'Playback speed'} ${formatPlaybackSpeed(localAudioSpeed)}`}
         className="space-x-0.5 px-1.5 py-0.5 text-xs sm:space-x-1 sm:px-2 sm:py-1 sm:text-sm disabled:cursor-wait disabled:opacity-60"
       >
         <SpeedometerIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
@@ -49,6 +54,7 @@ export const SpeedControl = ({
       <PopoverSurface anchor="top">
         <PlaybackSpeedPanel
           speed={localAudioSpeed}
+          title={languageLabel ? `${languageLabel} speed` : 'Playback speed'}
           onChange={setLocalAudioSpeed}
           onCommit={handleAudioSpeedChangeComplete}
         />

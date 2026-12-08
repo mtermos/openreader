@@ -26,6 +26,8 @@ import {
 } from 'react';
 import { useParams, usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import { playbackLanguageSpeed, spokenWordRate } from '@/lib/shared/language-playback-speed';
+import { entriesForBook } from '@/lib/shared/study-languages';
 
 import { useConfig } from '@/contexts/ConfigContext';
 import { useReaderVoice } from '@/hooks/audio/useReaderVoice';
@@ -116,6 +118,8 @@ interface TTSContextType extends Omit<TTSPlaybackState, 'currentSentence' | 'cur
   togglePlay: () => void;
   skipForward: () => void;
   skipBackward: () => void;
+  /** Seek to the start of the current sentence on the canonical timeline. */
+  repeatSentence: () => void;
   pause: () => void;
   stop: () => void;
   seekPlaybackTo: (seconds: number) => void;
@@ -157,6 +161,8 @@ interface TTSContextType extends Omit<TTSPlaybackState, 'currentSentence' | 'cur
   defaultPdfSkipBlockKinds: ParsedPdfBlockKind[] | null;
   /** Seek to a plan ordinal through the sentence-skip path; false if not in the plan. */
   skipToOrdinal: (ordinal: number) => boolean;
+  /** Increments when playback runs past the last sentence of the open document. */
+  playbackCompleted: number;
   playbackSegments: CanonicalTtsSegment[];
   registerLocationChangeHandler: (handler: EpubLocationChangeHandler | null) => void;  // EPUB-only: Handles chapter navigation
   setIsEPUB: (isEPUB: boolean) => void;
@@ -198,6 +204,9 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     isLoading: configIsLoading,
     voiceSpeed,
     audioPlayerSpeed,
+    languagePlaybackSpeeds,
+    wordBank,
+    studyLanguages,
     voice: configVoice,
     providerRef: configProviderRef,
     providerType: configProviderType,
@@ -401,7 +410,12 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     togglePlay: controllerTogglePlay,
   } = useTtsPlayback({
     audioContext: audioContext ?? null,
-    audioSpeed,
+    audioSpeed: spokenWordRate(
+      audioSpeed,
+      entriesForBook(wordBank, studyLanguages, resolvedLanguage),
+      resolvedLanguage,
+      currentWordIndex == null ? null : currentSentenceAlignment?.words[currentWordIndex]?.text ?? null,
+    ),
     canStartPlayback: isPlaying && (Boolean(sentences[currentIndex]) || Boolean(playbackAnchor?.hasContent || playbackAnchor?.text.trim())),
     isPlaying,
     isPlayingRef,
@@ -421,6 +435,8 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     controller: playbackController,
   });
 
+  const [playbackCompleted, setPlaybackCompleted] = useState(0);
+  const onPlaybackCompleted = useCallback(() => setPlaybackCompleted((value) => value + 1), []);
   const [explicitPlaybackNavigationRevision, setExplicitPlaybackNavigationRevision] = useState(0);
   const onExplicitNavigation = useCallback(() => setExplicitPlaybackNavigationRevision(value => value + 1), []);
   const seekPlaybackTo = useCallback((seconds: number) => {
@@ -443,6 +459,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     skipBackward,
     skipForward,
     skipToOrdinal,
+    repeatSentence,
   } = useTtsDocumentNavigation({
     activeReaderType,
     isPlaying,
@@ -467,15 +484,16 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     setPlaybackAnchor,
     setSelectedOrdinal,
     syncPlaybackLocator,
+    onPlaybackCompleted,
   });
 
-  // Each completed config load re-applies the saved speed, replacing any local
-  // speed change. This syncs from the config store after it settles.
+  // Each completed config load re-applies the saved speed for the language
+  // being spoken. The rate stays on the same audio element.
   useEffect(() => {
     if (configIsLoading) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAudioSpeed(audioPlayerSpeed);
-  }, [configIsLoading, audioPlayerSpeed]);
+    setAudioSpeed(playbackLanguageSpeed(languagePlaybackSpeeds, resolvedLanguage, audioPlayerSpeed));
+  }, [audioPlayerSpeed, configIsLoading, languagePlaybackSpeeds, resolvedLanguage]);
 
   /**
    * Stops the current audio playback and resets all state
@@ -609,6 +627,8 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     updateConfigKey,
     updateConfig,
     reacquirePlaybackPlan,
+    languagePlaybackSpeeds,
+    spokenLanguage: resolvedLanguage,
   });
   usePlanLayoutRecovery({ recoveryRef: planLayoutRecoveryRef, isPlayingRef, playbackPlanRef, playbackIntentRef,
     playbackPlanKey: playbackPlan?.planObjectKey ?? null, clearSegmentCaches, setIsPlaying });
@@ -649,6 +669,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     togglePlay,
     skipForward,
     skipBackward,
+    repeatSentence,
     stop,
     pause,
     seekPlaybackTo,
@@ -674,7 +695,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     clearSegmentCaches,
     playbackPlanPayload: playbackPlanRequest?.payload ?? null,
     defaultPdfSkipBlockKinds,
-    skipToOrdinal, playbackSegments,
+    skipToOrdinal, playbackSegments, playbackCompleted,
     registerLocationChangeHandler,
     setIsEPUB,
     activeReaderType,
@@ -706,6 +727,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     togglePlay,
     skipForward,
     skipBackward,
+    repeatSentence,
     stop,
     pause,
     seekPlaybackTo,
@@ -728,7 +750,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     resolvedLanguage,
     clearSegmentCaches,
     playbackPlanRequest,
-    skipToOrdinal, playbackSegments,
+    skipToOrdinal, playbackSegments, playbackCompleted,
     registerLocationChangeHandler,
     setIsEPUB,
     activeReaderType,

@@ -22,6 +22,8 @@ import { ReaderHighlightsProvider } from '@/components/reader/ReaderHighlights';
 import { ReaderNavigationSidebars, isReaderNavigationPanel, type ReaderNavigationPanel } from '@/components/reader/ReaderNavigationSidebars';
 import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
 import { ReadingProgress } from '@/components/reader/ReaderNavigator';
+import { ContinueInFolder } from '@/components/reader/ContinueInFolder';
+import { StudyWordList } from '@/components/reader/StudyWordList';
 
 export default function HTMLPage() {
   const { id } = useParams();
@@ -134,6 +136,12 @@ function HtmlReader({
             aria-hidden={!rendererReady}
             style={{ paddingLeft: `${Math.round(maxPadPx * ((100 - padPct) / 100))}px`, paddingRight: `${Math.round(maxPadPx * ((100 - padPct) / 100))}px` }}
           >
+            {currDocData ? (
+              <StudyWordList
+                source={currDocData}
+                documentLanguage={language !== 'auto' ? language : payload.document.language}
+              />
+            ) : null}
             <HTMLViewer
               className="h-full"
               blocks={blocks}
@@ -154,8 +162,9 @@ function HtmlReader({
         />
       )}
       {rendererReady && (
-        <TTSPlayer isPlaybackReady={isPlaybackReady} hasReadableContent={sentences.length > 0} documentTitle={currDocName || payload.document.name} onOpenVoicePanel={() => setActiveSidebar('voice')} navigator={<ReadingProgress />} />
+        <TTSPlayer isPlaybackReady={isPlaybackReady} hasReadableContent={sentences.length > 0} documentTitle={currDocName || payload.document.name} outline={payload.plan.outline ?? []} onOpenVoicePanel={() => setActiveSidebar('voice')} navigator={<ReadingProgress />} />
       )}
+      <ContinueInFolder documentId={routeDocumentId} folderId={payload.document.folderId} />
       <VoiceSidebar
         isOpen={activeSidebar === 'voice'}
         onClose={() => setActiveSidebar((prev) => (prev === 'voice' ? null : prev))}

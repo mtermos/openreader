@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
       { word: 'world.', start: 0.45, end: 0.9 },
     ],
   })),
+  prepareSupertonic: vi.fn(async () => undefined),
+  synthesizeSupertonic: vi.fn(async () => Buffer.from('supertonic-wav')),
   normalizeToMp3: vi.fn(async () => Buffer.from('kokoro-mp3')),
   runAlignment: vi.fn(),
 }));
@@ -28,6 +30,10 @@ vi.mock('@openreader/tts/segments', async (importOriginal) => ({
 vi.mock('../../src/inference/kokoro/engine', () => ({
   prepareKokoro: mocks.prepareKokoro,
   synthesizeKokoro: mocks.synthesizeKokoro,
+}));
+vi.mock('../../src/inference/supertonic/engine', () => ({
+  prepareSupertonic: mocks.prepareSupertonic,
+  synthesizeSupertonic: mocks.synthesizeSupertonic,
 }));
 vi.mock('../../src/inference/runtime', () => ({ runWhisperAlignmentFromAudioBuffer: mocks.runAlignment }));
 vi.mock('../../src/jobs/tts-credential-broker', () => ({
@@ -86,6 +92,8 @@ describe('local Kokoro segment timing', () => {
       onModelDownloadProgress,
     );
     expect(mocks.prepareKokoro).toHaveBeenCalledWith(onModelDownloadProgress, 'af_heart');
+    expect(mocks.prepareSupertonic).not.toHaveBeenCalled();
+    expect(mocks.synthesizeSupertonic).not.toHaveBeenCalled();
     expect(mocks.prepareKokoro.mock.invocationCallOrder[0]).toBeLessThan(mocks.synthesizeKokoro.mock.invocationCallOrder[0]!);
     expect(mocks.generateTTSBuffer).not.toHaveBeenCalled();
     expect(putAudioObject).toHaveBeenCalledWith(expect.any(String), Buffer.from('kokoro-mp3'));
@@ -105,5 +113,40 @@ describe('local Kokoro segment timing', () => {
     const words = completed!.alignment!.words;
     expect(words[0]!.startSec).toBeCloseTo(0.05 + MP3_ENCODER_DELAY_SEC);
     expect(words[1]!.endSec).toBeCloseTo(0.9 + MP3_ENCODER_DELAY_SEC);
+  });
+
+  test('speaks local French with Supertonic and leaves word timing to Whisper', async () => {
+    let sidecar: TtsPlaybackSegmentMetadata | null = null;
+    mocks.runAlignment.mockResolvedValue({ alignments: [] });
+    const { generateExplicitTtsPlaybackSegments } = await import('../../src/jobs/playback/segment-generation');
+    await generateExplicitTtsPlaybackSegments({
+      request: {
+        sessionId: 'session-1', userId: 'user-1', storageUserId: 'user-1', documentId: 'document-1',
+        documentVersion: 1, readerType: 'html', settingsHash: 'settings-1', planObjectKey: 'plan-key',
+        generationExtent: 'window', planning: {},
+        settingsJson: { providerRef: 'kokoro-local', providerType: 'kokoro-local', ttsModel: 'kokoro-82m',
+          voice: 'am_adam', nativeSpeed: 0.9, ttsInstructions: '', language: 'fr' },
+      },
+      sessionInstanceId: 'instance-1', s3Prefix: 'openreader',
+      segments: [{ ordinal: 1, text: 'Bonjour.', locator: { readerType: 'html', location: '1' } }],
+      putAudioObject: vi.fn(async () => undefined), audioObjectExists: vi.fn(async () => false),
+      playbackStorage: { artifacts: {
+        readSegmentMetadata: async () => sidecar,
+        putSegmentMetadata: async (metadata: TtsPlaybackSegmentMetadata) => {
+          sidecar = metadata;
+          return 'sidecar';
+        },
+        getScopeEpoch: async () => 0,
+      } } as unknown as TtsPlaybackStorage,
+      synthesisTimeoutMs: 30_000,
+    });
+
+    expect(mocks.synthesizeKokoro).not.toHaveBeenCalled();
+    expect(mocks.synthesizeSupertonic).toHaveBeenCalledWith(
+      { text: 'Bonjour.', language: 'fr', voice: 'am_adam', speed: 0.9 },
+      expect.any(AbortSignal),
+      undefined,
+    );
+    expect(mocks.runAlignment).toHaveBeenCalled();
   });
 });

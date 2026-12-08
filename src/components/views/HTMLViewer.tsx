@@ -10,6 +10,13 @@ import { ImageIcon } from '@/components/icons/Icons';
 import { Button } from '@/components/ui';
 import toast from 'react-hot-toast';
 import { READER_FONT_FAMILIES } from '@/lib/shared/reader-appearance';
+import { readerLanguageIsArabic, readerLanguageIsFrench } from '@/lib/shared/reader-languages';
+import { entriesForBook } from '@/lib/shared/study-languages';
+import { useFalseFriends } from '@/hooks/useFalseFriends';
+import { useGlossaryHover } from '@/hooks/useGlossaryHover';
+import { useKnowledgeMarks } from '@/hooks/useKnowledgeMarks';
+import { textHasArabicVowelMarks } from '@/lib/shared/arabic-vowel-marks';
+import { useArabicVowelMarks } from '@/hooks/useArabicVowelMarks';
 import type { HtmlBlock } from '@openreader/tts/html-blocks';
 import {
   clearHtmlSentenceHighlight,
@@ -37,6 +44,8 @@ import type { ReaderType } from '@/types/user-state';
  * where every character stays literal.
  */
 export type TextBlockFormat = 'markdown' | 'text';
+
+const EMPTY_VOWEL_PARAGRAPHS = new Set<HTMLElement>();
 
 // Fetching an image from another origin tells its host the document was
 // opened, so those stay hidden until the reader loads them for this document or
@@ -128,7 +137,8 @@ export function HTMLViewer({
 
   const readySegmentRef = useRef<string | null>(null);
 
-  const { loadRemoteImages, updateConfig } = useConfig();
+  const { loadRemoteImages, studyLanguages, updateConfig, wordBank } = useConfig();
+  const studiedWords = entriesForBook(wordBank, studyLanguages, resolvedLanguage);
   // The block list loaded for this document, once its images were allowed.
   const [imagesAllowedFor, setImagesAllowedFor] = useState<readonly HtmlBlock[] | null>(null);
   const showImages = format === 'markdown' && (loadRemoteImages || imagesAllowedFor === blocks);
@@ -303,6 +313,16 @@ export function HTMLViewer({
   // Rendered once per block list: highlight and word updates re-render this
   // component often and must not re-render a whole book.
   const { typography } = useReaderAppearance();
+  const arabic = readerLanguageIsArabic(resolvedLanguage);
+  const [shownVowelParagraphs, setShownVowelParagraphs] = useState<ReadonlySet<string>>(() => new Set());
+  const vowelReveal = useMemo(() => ({
+    paragraphIds: shownVowelParagraphs,
+    paragraphs: EMPTY_VOWEL_PARAGRAPHS,
+  }), [shownVowelParagraphs]);
+  useArabicVowelMarks(arabic, contentRef, vowelReveal);
+  useFalseFriends(readerLanguageIsFrench(resolvedLanguage), contentRef);
+  useGlossaryHover(contentRef, resolvedLanguage, studiedWords);
+  useKnowledgeMarks(contentRef, resolvedLanguage, studiedWords);
   const renderedBlocks = useMemo(() => (
     <div key={`${blockListId(blocks)}:${showImages}`}>
       {blocks.map((block) => (
@@ -312,6 +332,28 @@ export function HTMLViewer({
           data-block-kind={block.kind}
           className="openreader-html-block"
         >
+          {arabic && textHasArabicVowelMarks(block.plainText) ? (
+            <Button
+              data-openreader-ui=""
+              size="xs"
+              variant="ghost"
+              className="mb-1"
+              aria-pressed={shownVowelParagraphs.has(block.anchorId)}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setShownVowelParagraphs((current) => {
+                  const next = new Set(current);
+                  if (next.has(block.anchorId)) next.delete(block.anchorId);
+                  else next.add(block.anchorId);
+                  return next;
+                });
+              }}
+            >
+              {shownVowelParagraphs.has(block.anchorId) ? 'Hide marks' : 'Show marks'}
+            </Button>
+          ) : null}
           {format === 'markdown' ? (
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={showImages ? REMOTE_IMAGES : HIDDEN_IMAGES}>{block.raw}</ReactMarkdown>
           ) : (
@@ -320,7 +362,7 @@ export function HTMLViewer({
         </div>
       ))}
     </div>
-  ), [blocks, format, showImages]);
+  ), [arabic, blocks, format, showImages, shownVowelParagraphs]);
   useLayoutEffect(() => {
     setHasHiddenImages(Boolean(contentRef.current?.querySelector('[data-hidden-image]')));
   }, [renderedBlocks]);
@@ -354,6 +396,8 @@ export function HTMLViewer({
         <div
           ref={contentRef}
           className="html-container prose prose-base px-4 py-4 mx-auto"
+          dir={arabic ? 'rtl' : 'ltr'}
+          lang={arabic ? 'ar' : undefined}
           style={{
             maxWidth: 'none', width: `${typography.readingWidth}%`, minWidth: 'min(100%, 20rem)',
             fontFamily: READER_FONT_FAMILIES[typography.fontFamily] || undefined,
@@ -362,7 +406,7 @@ export function HTMLViewer({
             // always the chosen value, as the appearance preview draws it.
             lineHeight: typography.lineMultiplier,
             letterSpacing: typography.letterSpacing ? `${typography.letterSpacing}em` : undefined,
-            textAlign: typography.alignment === 'default' ? undefined : typography.alignment,
+            textAlign: typography.alignment === 'default' ? (arabic ? 'start' : undefined) : typography.alignment,
             '--reader-paragraph-spacing': `${typography.paragraphSpacing}em`,
           } as React.CSSProperties}
         >

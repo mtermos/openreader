@@ -1,0 +1,177 @@
+import { offerReaderLanguage, READER_LANGUAGES } from '@/lib/shared/reader-languages';
+
+export const WORD_BANK_LIMIT = 400;
+
+export type WordBankLanguage = 'en' | 'fr' | 'ar';
+export type WordKnowledge = 'new' | 'learning' | 'mastered';
+
+export type WordBankPlace = {
+  documentId: string;
+  readerType: 'pdf' | 'epub' | 'html';
+  segmentKey: string;
+};
+
+export type WordBankEntry = {
+  id: string;
+  sourceLanguage: WordBankLanguage;
+  targetLanguage: WordBankLanguage;
+  word: string;
+  translation: string;
+  sentence: string;
+  score: number;
+  reviewOn: string | null;
+  knowledge: WordKnowledge;
+  place: WordBankPlace | null;
+};
+
+const LANGUAGES = new Set<string>(READER_LANGUAGES.map((language) => language.value));
+const KNOWLEDGE = new Set<WordKnowledge>(['new', 'learning', 'mastered']);
+
+function language(value: unknown): WordBankLanguage | null {
+  return typeof value === 'string' && LANGUAGES.has(value) ? value as WordBankLanguage : null;
+}
+
+function fold(word: string): string {
+  return word.normalize('NFC').toLocaleLowerCase('fr').normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+function reviewDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== (month ?? 1) - 1 || date.getUTCDate() !== day) return null;
+  return value;
+}
+
+function entryFrom(value: unknown): WordBankEntry | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const sourceLanguage = language(record.sourceLanguage);
+  const targetLanguage = language(record.targetLanguage);
+  const word = typeof record.word === 'string' ? record.word.trim().slice(0, 80) : '';
+  const translation = typeof record.translation === 'string' ? record.translation.trim().slice(0, 120) : '';
+  const id = typeof record.id === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(record.id) ? record.id : '';
+  if (!id || !sourceLanguage || !targetLanguage || sourceLanguage === targetLanguage || !word || !translation) return null;
+  const knowledge = typeof record.knowledge === 'string' && KNOWLEDGE.has(record.knowledge as WordKnowledge)
+    ? record.knowledge as WordKnowledge
+    : 'new';
+  const score = typeof record.score === 'number' && Number.isFinite(record.score)
+    ? Math.min(100, Math.max(0, Math.round(record.score)))
+    : 0;
+  return {
+    id,
+    sourceLanguage,
+    targetLanguage,
+    word,
+    translation,
+    sentence: typeof record.sentence === 'string' ? record.sentence.trim().slice(0, 400) : '',
+    score,
+    reviewOn: reviewDate(record.reviewOn),
+    knowledge,
+    place: wordPlace(record.place),
+  };
+}
+
+function wordPlace(value: unknown): WordBankPlace | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const documentId = typeof record.documentId === 'string' && /^[a-f0-9]{64}$/i.test(record.documentId)
+    ? record.documentId.toLowerCase()
+    : '';
+  const readerType = record.readerType === 'pdf' || record.readerType === 'epub' || record.readerType === 'html'
+    ? record.readerType
+    : null;
+  const segmentKey = typeof record.segmentKey === 'string' ? record.segmentKey.trim() : '';
+  if (!documentId || !readerType || !segmentKey || segmentKey.length > 512) return null;
+  return { documentId, readerType, segmentKey };
+}
+
+/** The reader URL that opens this sentence and plays it. */
+export function wordPlacePath(place: WordBankPlace): string {
+  return `/${place.readerType}/${place.documentId}?at=${encodeURIComponent(place.segmentKey)}&hear=1`;
+}
+
+/** The first word of spoken text, keeping French apostrophes and Arabic letters. */
+export function wordFromSpeech(text: string): string {
+  return text.match(/[\p{L}\p{M}][\p{L}\p{M}\p{N}'’-]*/u)?.[0]?.slice(0, 80) ?? '';
+}
+
+/** The saved copy of this word for one language pair. */
+export function savedWordMatch(
+  entries: readonly WordBankEntry[],
+  sourceLanguage: string,
+  targetLanguage: string,
+  word: string,
+): WordBankEntry | null {
+  const key = fold(word);
+  return entries.find((entry) => entry.sourceLanguage === sourceLanguage && entry.targetLanguage === targetLanguage && fold(entry.word) === key) ?? null;
+}
+
+/** Saved words for this account. The same word in one language pair is kept once. */
+export function normalizeWordBank(value: unknown): WordBankEntry[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const entries: WordBankEntry[] = [];
+  for (const item of value) {
+    const entry = entryFrom(item);
+    if (!entry) continue;
+    const key = `${entry.sourceLanguage}:${entry.targetLanguage}:${fold(entry.word)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    entries.push(entry);
+    if (entries.length >= WORD_BANK_LIMIT) break;
+  }
+  return entries;
+}
+
+export type GlossaryGloss = {
+  word: string;
+  translations: Array<{ language: WordBankLanguage; translation: string }>;
+  sentence: string;
+};
+
+const KNOWLEDGE_RANK: Record<WordKnowledge, number> = { new: 0, learning: 1, mastered: 2 };
+
+/** The least-settled saved knowledge for a word in the book's language. */
+export function knowledgeForWord(
+  entries: readonly WordBankEntry[],
+  word: string,
+  sourceLanguage: string | null | undefined,
+): WordKnowledge | null {
+  const source = offerReaderLanguage(sourceLanguage);
+  if (!source) return null;
+  const key = fold(word);
+  let best: WordKnowledge | null = null;
+  for (const entry of entries) {
+    if (entry.sourceLanguage !== source || fold(entry.word) !== key) continue;
+    if (!best || KNOWLEDGE_RANK[entry.knowledge] < KNOWLEDGE_RANK[best]) best = entry.knowledge;
+  }
+  return best;
+}
+
+/** The saved translation for a word in the book's language, including its sentence. */
+export function glossaryGloss(
+  entries: readonly WordBankEntry[],
+  word: string,
+  sourceLanguage: string | null | undefined,
+): GlossaryGloss | null {
+  const source = offerReaderLanguage(sourceLanguage);
+  if (!source) return null;
+  const key = fold(word);
+  const matches = entries.filter((entry) => entry.sourceLanguage === source && fold(entry.word) === key);
+  if (matches.length === 0) return null;
+  return {
+    word: matches[0]?.word ?? word,
+    translations: matches.map((entry) => ({ language: entry.targetLanguage, translation: entry.translation })),
+    sentence: matches.find((entry) => entry.sentence)?.sentence ?? '',
+  };
+}
+
+/** A text file of the bank: word, translation, and sentence. */
+export function wordBankText(entries: readonly WordBankEntry[]): string {
+  const lines = ['word\ttranslation\tsentence'];
+  for (const entry of entries) {
+    lines.push([entry.word, entry.translation, entry.sentence].map((field) => field.replace(/[\t\r\n]+/g, ' ')).join('\t'));
+  }
+  return `${lines.join('\n')}\n`;
+}

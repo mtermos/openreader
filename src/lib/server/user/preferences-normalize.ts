@@ -1,4 +1,13 @@
 import { SYNCED_PREFERENCE_KEYS, type SyncedPreferencesPatch } from '@/types/user-state';
+import { normalizeLanguagePlaybackSpeeds } from '@/lib/shared/language-playback-speed';
+import { normalizeWordBank } from '@/lib/shared/word-bank';
+import { normalizeWordReview } from '@/lib/shared/word-review';
+import { normalizeSectionQuizzes } from '@/lib/shared/passage-quiz';
+import { normalizeEditionPairs } from '@/lib/shared/edition-pair';
+import { normalizeStudyLanguages } from '@/lib/shared/study-languages';
+import { normalizeSentenceTranslations } from '@/lib/shared/sentence-translation';
+import { normalizeTranslationModel } from '@/lib/shared/translation-model';
+import { normalizeInterfaceLanguage } from '@/lib/shared/interface-language';
 import { isBuiltInTtsProviderId, isTtsProviderType, type TtsProviderId } from '@openreader/tts/provider-catalog';
 import { resolveProviderDefaults } from '@openreader/tts/provider-policy';
 import { normalizeFavoriteVoices } from '@/lib/shared/voice-favorites';
@@ -134,6 +143,35 @@ export function sanitizePreferencesPatch(
         break;
       case 'voiceSpeed':
       case 'audioPlayerSpeed':
+        if (Number.isFinite(value)) out[key] = Number(value);
+        break;
+      case 'languagePlaybackSpeeds':
+        out[key] = normalizeLanguagePlaybackSpeeds(value);
+        break;
+      case 'wordBank':
+        out[key] = normalizeWordBank(value);
+        break;
+      case 'wordReview':
+        out[key] = normalizeWordReview(value);
+        break;
+      case 'sectionQuizzes':
+        out[key] = normalizeSectionQuizzes(value);
+        break;
+      case 'editionPairs':
+        out[key] = normalizeEditionPairs(value);
+        break;
+      case 'studyLanguages':
+        out[key] = normalizeStudyLanguages(value);
+        break;
+      case 'sentenceTranslations':
+        out[key] = normalizeSentenceTranslations(value);
+        break;
+      case 'translationModel':
+        out[key] = normalizeTranslationModel(value);
+        break;
+      case 'interfaceLanguage':
+        out[key] = normalizeInterfaceLanguage(value);
+        break;
       case 'ttsSegmentMaxBlockLength':
       case 'headerMargin':
       case 'footerMargin':

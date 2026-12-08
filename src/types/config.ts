@@ -7,6 +7,15 @@ import type { TtsProviderType } from '@openreader/tts/provider-catalog';
 import type { FavoriteVoice } from '@/lib/shared/voice-favorites';
 import type { ReaderSharingDefault } from '@/lib/shared/reader-sharing';
 import { DEFAULT_TYPOGRAPHY, DEFAULT_HIGHLIGHT_APPEARANCE, type ReaderTypography, type HighlightAppearance } from '@/lib/shared/reader-appearance';
+import type { LanguagePlaybackSpeeds } from '@/lib/shared/language-playback-speed';
+import type { WordBankEntry } from '@/lib/shared/word-bank';
+import type { WordReviewState } from '@/lib/shared/word-review';
+import type { SectionQuiz } from '@/lib/shared/passage-quiz';
+import type { EditionPair } from '@/lib/shared/edition-pair';
+import type { StudyLanguages } from '@/lib/shared/study-languages';
+import type { SentenceTranslation } from '@/lib/shared/sentence-translation';
+import type { TranslationModel } from '@/lib/shared/translation-model';
+import type { InterfaceLanguage } from '@/lib/shared/interface-language';
 
 export type ViewType = 'single' | 'dual' | 'scroll';
 
@@ -25,6 +34,24 @@ export interface AppConfigValues {
   viewType: ViewType;
   voiceSpeed: number;
   audioPlayerSpeed: number;
+  /** Playback rate for English, French, and Arabic. An unset language uses audioPlayerSpeed. */
+  languagePlaybackSpeeds: LanguagePlaybackSpeeds;
+  /** Saved words, scores, and review dates for this account. */
+  wordBank: WordBankEntry[];
+  /** Days in a row with a word review, and the last day that counted. */
+  wordReview: WordReviewState;
+  /** Score and streak for a quizzed chapter, highlight, or passage. */
+  sectionQuizzes: SectionQuiz[];
+  /** Books linked as two editions, so a chapter can open in the other copy. */
+  editionPairs: EditionPair[];
+  /** The language being read and the languages its words are learned in. */
+  studyLanguages: StudyLanguages;
+  /** A selected sentence and the translation saved with it. */
+  sentenceTranslations: SentenceTranslation[];
+  /** One translation model, running on this machine or with a provider API key. */
+  translationModel: TranslationModel;
+  /** Menus, buttons, settings, and the library. A book's language is separate. */
+  interfaceLanguage: InterfaceLanguage;
   voice: string;
   epubTheme: boolean;
   /** Space, arrow and speed keys control playback in readers. */
@@ -79,6 +106,15 @@ export function getAppConfigDefaults(): AppConfigValues {
     viewType: 'single',
     voiceSpeed: 1,
     audioPlayerSpeed: 1,
+    languagePlaybackSpeeds: {},
+    wordBank: [],
+    wordReview: { streak: 0, lastDay: null },
+    sectionQuizzes: [],
+    editionPairs: [],
+    studyLanguages: { source: 'fr', targets: ['en'] },
+    sentenceTranslations: [],
+    translationModel: { placement: 'local', model: '', providerRef: '', baseUrl: '' },
+    interfaceLanguage: 'en',
     voice: '',
     epubTheme: false,
     playbackShortcuts: true,

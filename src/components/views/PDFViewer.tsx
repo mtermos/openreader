@@ -28,6 +28,12 @@ import {
 import { pdfLocatorPage } from '@/lib/client/tts/playback-selection';
 import { locateAlignmentWordSpans } from '@/lib/client/highlight-token-alignment';
 import { pdfPageCharEdges } from '@/lib/client/pdf/glyph-edges';
+import { readerLanguageIsFrench } from '@/lib/shared/reader-languages';
+import { useFalseFriends } from '@/hooks/useFalseFriends';
+import { useGlossaryHover } from '@/hooks/useGlossaryHover';
+import { useKnowledgeMarks } from '@/hooks/useKnowledgeMarks';
+import { useConfig } from '@/contexts/ConfigContext';
+import { entriesForBook } from '@/lib/shared/study-languages';
 
 interface PDFViewerProps {
   zoomLevel: number;
@@ -94,6 +100,11 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     currentSentenceAlignment,
     currentSegment,
   } = useTTSHighlight();
+  useFalseFriends(readerLanguageIsFrench(resolvedLanguage), containerRef);
+  const { studyLanguages, wordBank } = useConfig();
+  const studiedWords = entriesForBook(wordBank, studyLanguages, resolvedLanguage);
+  useGlossaryHover(containerRef, resolvedLanguage, studiedWords);
+  useKnowledgeMarks(containerRef, resolvedLanguage, studiedWords);
 
   const {
     highlightPattern,

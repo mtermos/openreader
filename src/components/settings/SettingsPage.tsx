@@ -22,18 +22,22 @@ import { useAuthSession } from '@/hooks/useAuthSession';
 import { normalizeVersion } from '@/lib/shared/changelog';
 import { AboutSettingsPanel } from './AboutSettingsPanel';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
+import { WordBankSettingsPanel } from './WordBankSettingsPanel';
 import { ConnectedAppsSettingsPanel } from './ConnectedAppsSettingsPanel';
 import { StorageSettingsPanel } from './StorageSettingsPanel';
 import { CustomizeSettingsPanel } from './CustomizeSettingsPanel';
 import { ProviderSettingsPanel } from './ProviderSettingsPanel';
 import { settingsNavGroups, visibleSettingsSections, type SettingsSectionId } from './settings-sections';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { settingsGroupText, settingsSectionText } from '@/lib/shared/interface-language';
 
 function CloseSettingsLink() {
+  const { text } = useInterfaceLanguage();
   return (
-    <Tooltip label="Close settings">
+    <Tooltip label={text('closeSettings')}>
     <Link
       href="/app"
-      aria-label="Close settings"
+      aria-label={text('closeSettings')}
       className="inline-flex h-7 w-7 items-center justify-center rounded-md text-soft transition-colors duration-base hover:bg-accent-wash hover:text-accent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
     >
       <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -54,6 +58,8 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
     (session?.user as unknown as { isAdmin?: boolean } | undefined)?.isAdmin,
   );
   const { installProfile, enableTtsProvidersTab } = runtimeConfig;
+  const { language, direction, text } = useInterfaceLanguage();
+  const sectionLabel = (id: SettingsSectionId, field: 'label' | 'short') => settingsSectionText(language, id, installProfile, field);
   const navGroups = useMemo(
     () => settingsNavGroups(installProfile, visibleSettingsSections({ installProfile, isAdmin, enableTtsProvidersTab })),
     [enableTtsProvidersTab, installProfile, isAdmin],
@@ -69,21 +75,21 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
   };
 
   return (
-    <div data-testid="settings-page" className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface-sunken">
+    <div data-testid="settings-page" lang={language} dir={direction} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface-sunken">
       <Toolbar className="shrink-0">
         <div className="flex min-w-0 items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon.svg" alt="" className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <h1 className="truncate text-sm font-bold tracking-tight text-foreground">Settings</h1>
+          <h1 className="truncate text-sm font-bold tracking-tight text-foreground">{text('settings')}</h1>
         </div>
         <div className="min-w-0 flex-1" />
         <button
           type="button"
           onClick={openChangelog}
-          aria-label="Changelog"
+          aria-label={text('changelog')}
           className="h-7 rounded-md px-2 text-xs font-medium text-soft transition-colors hover:bg-accent-wash hover:text-accent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent md:hidden"
         >
-          Changelog
+          {text('changelog')}
         </button>
         <DesktopUpdateToolbarButton className="md:hidden" />
         <CloseSettingsLink />
@@ -95,18 +101,19 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
             <SidebarNav className="p-2">
               {navGroups.map((group, index) => (
                 <Fragment key={group.label}>
-                  <SidebarNavGroup isFirst={index === 0}>{group.label}</SidebarNavGroup>
+                  <SidebarNavGroup isFirst={index === 0}>{settingsGroupText(language, group.label)}</SidebarNavGroup>
                   {group.sections.map((section) => {
                     const Icon = section.icon;
+                    const label = sectionLabel(section.id, 'label');
                     return (
                       <SidebarNavItem
                         key={section.id}
                         compact
                         active={activeSection === section.id}
                         onClick={() => selectSection(section.id)}
-                        aria-label={section.label}
+                        aria-label={label}
                         icon={<Icon className="h-3.5 w-3.5" />}
-                        label={section.label}
+                        label={label}
                       />
                     );
                   })}
@@ -120,9 +127,9 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
               <SidebarNavItem
                 compact
                 onClick={openChangelog}
-                aria-label="Changelog"
+                aria-label={text('changelog')}
                 icon={<InfoIcon className="h-3.5 w-3.5" />}
-                label={displayVersion ? `Changelog · v${displayVersion}` : 'Changelog'}
+                label={displayVersion ? `${text('changelog')} · v${displayVersion}` : text('changelog')}
               />
               <DesktopUpdateNavItem />
               {/* The notice describes a hosted instance; desktop has no operator. */}
@@ -130,9 +137,9 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
                 <SidebarNavItem
                   compact
                   onClick={() => showPrivacyModal()}
-                  aria-label="Privacy"
+                  aria-label={text('privacy')}
                   icon={<DocumentIcon className="h-3.5 w-3.5" />}
-                  label="Privacy"
+                  label={text('privacy')}
                 />
               ) : null}
             </SidebarNav>
@@ -146,16 +153,17 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
           >
             <div className="flex min-w-max gap-1">
               {navGroups.map((group, index) => [
-                <span key={group.label} className={`${index === 0 ? '' : 'ml-2 '}flex h-8 items-center px-1 text-[10px] font-bold uppercase tracking-[0.12em] text-faint`}>{group.label}</span>,
+                <span key={group.label} className={`${index === 0 ? '' : 'ms-2 '}flex h-8 items-center px-1 text-[10px] font-bold uppercase tracking-[0.12em] text-faint`}>{settingsGroupText(language, group.label)}</span>,
                 ...group.sections.map((section) => {
                   const Icon = section.icon;
                   const active = section.id === activeSection;
+                  const label = sectionLabel(section.id, 'label');
                   return (
                     <button
                       key={section.id}
                       type="button"
                       onClick={() => selectSection(section.id)}
-                      aria-label={section.label}
+                      aria-label={label}
                       aria-current={active ? 'page' : undefined}
                       className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors duration-base focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent ${
                         active
@@ -164,7 +172,7 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
-                      {section.shortLabel}
+                      {sectionLabel(section.id, 'short')}
                     </button>
                   );
                 }),
@@ -172,17 +180,18 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
             </div>
           </nav>
 
-          <section id="main-content" tabIndex={-1} aria-label={currentSection?.label ?? 'Settings'} className="relative min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
+          <section id="main-content" tabIndex={-1} aria-label={currentSection ? sectionLabel(currentSection.id, 'label') : text('settings')} className="relative min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
             {currentSection ? (
               <div className={`mx-auto w-full p-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-5 lg:p-8 ${currentSection.group === 'admin' ? 'max-w-6xl' : 'max-w-4xl'}`}>
                 <h2 className="mb-4 text-lg font-semibold tracking-tight text-foreground sm:mb-5">
-                  {currentSection.label}
+                  {sectionLabel(currentSection.id, 'label')}
                 </h2>
 
                 <div>
                   {runtimeConfig.enableTtsProvidersTab && activeSection === 'api' ? <ProviderSettingsPanel active /> : null}
                   {activeSection === 'customize' ? <CustomizeSettingsPanel /> : null}
                   {activeSection === 'account' ? <AccountSettingsPanel /> : null}
+                  {activeSection === 'words' ? <WordBankSettingsPanel /> : null}
                   {activeSection === 'connected-apps' ? <ConnectedAppsSettingsPanel /> : null}
                   {activeSection === 'storage' ? <StorageSettingsPanel /> : null}
                   {activeSection === 'about' ? <AboutSettingsPanel /> : null}

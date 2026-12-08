@@ -9,6 +9,7 @@ import { formatDocumentSize } from '@/components/doclist/formatSize';
 import { ButtonLink } from '@/components/ui';
 import { DocumentActionsMenu } from '../DocumentActionsMenu';
 import { readingPercent } from '../ReadingProgressBar';
+import { formatListeningRemaining } from '@/lib/shared/listening-time';
 import type { DocumentActions } from '../document-actions';
 import { SelectCheck } from '../SelectCheck';
 import { useDocumentSelection } from '../dnd/DocumentSelectionContext';
@@ -259,6 +260,12 @@ export function GalleryView({
               <dd className="text-foreground text-right tabular-nums">{formatDocumentSize(activeDoc.size)}</dd>
               <dt className="text-soft">Progress</dt>
               <dd className="text-foreground text-right tabular-nums">{formatProgress(activeDoc)}</dd>
+              {formatListeningRemaining(activeDoc.listeningRemainingMs) ? (
+                <>
+                  <dt className="text-soft">Listening</dt>
+                  <dd className="text-foreground text-right tabular-nums">{formatListeningRemaining(activeDoc.listeningRemainingMs)}</dd>
+                </>
+              ) : null}
               <dt className="text-soft">Last opened</dt>
               <dd className="text-foreground text-right">{formatDateTime(activeDoc.recentlyOpenedAt)}</dd>
               <dt className="text-soft">Last modified</dt>

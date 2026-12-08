@@ -12,6 +12,7 @@ export const TTS_VOICE_PREVIEW_TARGET_CHARS = 200;
 
 const SAMPLE_BY_BASE_LANGUAGE: Record<string, string> = {
   en: 'Every story finds its own voice, and this is how I would read yours.',
+  ar: 'لكل قصة صوتها، وهكذا أقرأ قصتك.',
   es: 'Cada historia encuentra su propia voz, y así es como leería la tuya.',
   fr: 'Chaque histoire trouve sa propre voix, et voici comment je lirais la vôtre.',
   de: 'Jede Geschichte findet ihre eigene Stimme, und so würde ich Ihre vorlesen.',

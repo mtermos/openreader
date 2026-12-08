@@ -15,6 +15,7 @@ import { resolveUserDocumentScope } from '@/lib/server/tts/segments-auth';
 import { mergeDocumentSettings } from '@/lib/shared/document-settings';
 import { DEFAULT_DOCUMENT_SETTINGS } from '@/types/document-settings';
 import type { ParsedPdfDocument } from '@/types/parsed-pdf';
+import { normalizeBilingualExport, type BilingualExport } from '@openreader/tts/bilingual-export';
 
 /** Authorizes a v1 audiobook request for one document. */
 export async function resolveAudiobookCaller(
@@ -54,6 +55,7 @@ export type AudiobookBody = {
   format: 'mp3' | 'm4b';
   speed: number;
   chapterIndex: number | null;
+  bilingual?: BilingualExport;
 };
 
 /** Reads the fields every audiobook body shares. */
@@ -74,12 +76,19 @@ export function parseAudiobookBody(value: unknown): AudiobookBody | Response {
   if (chapter !== undefined && chapter !== null && !(typeof chapter === 'number' && Number.isInteger(chapter) && chapter >= 0)) {
     return apiErrorResponse(400, 'REQUEST_INVALID', 'chapter must be a non-negative integer.');
   }
+  let bilingual: BilingualExport | undefined;
+  if (record.bilingual !== undefined) {
+    const parsed = normalizeBilingualExport(record.bilingual);
+    if (!parsed) return apiErrorResponse(400, 'REQUEST_INVALID', 'bilingual must name a target language and the paragraphs to speak after.');
+    bilingual = parsed;
+  }
   return {
     record,
     format: record.format ?? 'mp3',
     // Speed is part of the request identity, so near-equal values must not multiply requests.
     speed: Math.round(speed * 100) / 100,
     chapterIndex: typeof chapter === 'number' ? chapter : null,
+    ...(bilingual ? { bilingual } : {}),
   };
 }
 
@@ -94,8 +103,8 @@ export async function resolveAudiobookIntent(
   body: AudiobookBody,
   options: { observeOnly?: boolean } = {},
 ): Promise<AudiobookIntent | Response> {
-  const { record, format, speed, chapterIndex } = body;
-  const base = { format, speed, chapterIndex };
+  const { record, format, speed, chapterIndex, bilingual } = body;
+  const base = { format, speed, chapterIndex, ...(bilingual ? { bilingual } : {}) };
   if (record.settings !== undefined) {
     const parsed = parseTtsPlaybackRequestBody({
       documentId,

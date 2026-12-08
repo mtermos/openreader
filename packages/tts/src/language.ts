@@ -135,6 +135,32 @@ export function getLanguageDisplayName(language: string): string {
   }
 }
 
+/**
+ * Kokoro speech that this install speaks with Supertonic 3 instead.
+ * Local Kokoro has no Arabic voice and no French phonemizer. A Kokoro server
+ * has no Arabic voice either. It still speaks French itself when the selected
+ * voice is already French, such as `ff_siwis`. Any other voice speaks French
+ * with Supertonic, so the reader does not have to change voices.
+ */
+export function kokoroSupertonicLanguage(input: {
+  model?: string | null;
+  providerType?: string | null;
+  language?: string | null;
+  voice?: string | null;
+}): 'ar' | 'fr' | null {
+  if (!isKokoroModel(input.model || '')) return null;
+  const canonical = normalizeOptionalLanguageTag(input.language);
+  if (!canonical) return null;
+  const base = toBaseLanguageCode(canonical);
+  if (base !== 'ar' && base !== 'fr') return null;
+  if (input.providerType === 'kokoro-local') return base;
+  if (base === 'ar') return 'ar';
+  // A Kokoro server still speaks French when the selected voice is French.
+  const voiceLanguage = inferKokoroLanguageFromVoice(input.voice);
+  if (voiceLanguage && toBaseLanguageCode(voiceLanguage) === 'fr') return null;
+  return 'fr';
+}
+
 /** Compare Kokoro voices with the document, independently of playback inference. */
 export function getTtsLanguageCompatibilityWarnings(input: {
   model?: string | null;
@@ -153,6 +179,14 @@ export function getTtsLanguageCompatibilityWarnings(input: {
   if (!documentLanguage) return [];
   const documentBaseLanguage = toBaseLanguageCode(documentLanguage);
   if (!documentBaseLanguage || documentBaseLanguage === 'und') return [];
+  // Arabic has no Kokoro voice. Local Kokoro also has no French phonemizer.
+  // Those books are spoken by Supertonic 3, so the Kokoro catalogue is not the limit.
+  if (kokoroSupertonicLanguage({
+    model: input.model,
+    providerType: input.providerType,
+    language: documentLanguage,
+    voice: input.voice,
+  })) return [];
   const localKokoro = input.providerType === 'kokoro-local';
   const supportedLanguages = localKokoro
     ? KOKORO_LOCAL_VOICES.flatMap(getKokoroVoiceLanguages)

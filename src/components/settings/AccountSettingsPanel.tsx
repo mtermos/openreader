@@ -6,7 +6,10 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DownloadIcon, LogoutIcon, RefreshIcon, SpeedometerIcon, TrashIcon } from '@/components/icons/Icons';
-import { Button, ChoiceTile } from '@/components/ui';
+import { Button, ChoiceTile, SegmentedControl } from '@/components/ui';
+import { useConfig } from '@/contexts/ConfigContext';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import type { InterfaceLanguage } from '@/lib/shared/interface-language';
 import { formatCharCount, useAuthConfig, useAuthRateLimit } from '@/contexts/AuthRateLimitContext';
 import { useRuntimeConfig } from '@/contexts/RuntimeConfigContext';
 import { useAuthSession } from '@/hooks/useAuthSession';
@@ -14,6 +17,28 @@ import { useOnboardingState } from '@/hooks/useOnboardingState';
 import { getAuthClient } from '@/lib/client/auth-client';
 import { useAccountExport } from './useAccountExport';
 import { AccountSecurityPanel } from './AccountSecurityPanel';
+
+function MenuLanguage() {
+  const { interfaceLanguage, updateConfigKey } = useConfig();
+  const { text } = useInterfaceLanguage();
+  return (
+    <section className="rounded-lg border border-line bg-background p-4">
+      <h4 className="text-sm font-medium text-foreground">{text('menus')}</h4>
+      <p className="mt-0.5 text-xs text-soft">{text('interfaceLanguageHint')}</p>
+      <SegmentedControl<InterfaceLanguage>
+        ariaLabel={text('menus')}
+        value={interfaceLanguage}
+        onChange={(value) => void updateConfigKey('interfaceLanguage', value)}
+        options={[
+          { value: 'en', label: 'English' },
+          { value: 'fr', label: 'Français' },
+          { value: 'ar', label: 'العربية' },
+        ]}
+        className="mt-3 grid-cols-3"
+      />
+    </section>
+  );
+}
 
 function TtsUsageCard() {
   const {
@@ -165,6 +190,7 @@ export function AccountSettingsPanel() {
   if (runtimeConfig.installProfile === 'desktop') {
     return (
       <div className="space-y-2">
+        <MenuLanguage />
         <AccountSecurityPanel nameOnly />
         <ExportDataTile />
       </div>
@@ -174,6 +200,7 @@ export function AccountSettingsPanel() {
   return (
     <>
       <div className="space-y-2">
+        <MenuLanguage />
         {session?.user && !session.user.isAnonymous ? <AccountSecurityPanel /> : (
           <div className="rounded-lg bg-background border border-line p-4 space-y-2">
             <h4 className="text-sm font-medium text-foreground">

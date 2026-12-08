@@ -179,9 +179,11 @@ describe('PDF metadata', () => {
 });
 
 describe('extractImportMetadata', () => {
-  test.each(['notes.txt', 'notes.md', 'page.html'])('detects Turkish on import for %s', (name) => {
-    const body = name.endsWith('.html') ? `<html><body><p>${PARAGRAPHS.tr}</p></body></html>` : PARAGRAPHS.tr;
-    expect(extractImportMetadata({ type: 'html', name, body: Buffer.from(body) }).language).toBe('tr');
+  test.each(['notes.txt', 'notes.md', 'page.html'])('detects French and does not offer Turkish for %s', (name) => {
+    const french = name.endsWith('.html') ? `<html><body><p>${PARAGRAPHS.fr}</p></body></html>` : PARAGRAPHS.fr;
+    const turkish = name.endsWith('.html') ? `<html><body><p>${PARAGRAPHS.tr}</p></body></html>` : PARAGRAPHS.tr;
+    expect(extractImportMetadata({ type: 'html', name, body: Buffer.from(french) }).language).toBe('fr');
+    expect(extractImportMetadata({ type: 'html', name, body: Buffer.from(turkish) }).language).toBeNull();
   });
   test('prefers explicit hints over embedded metadata', () => {
     expect(extractImportMetadata({
@@ -202,7 +204,12 @@ describe('extractImportMetadata', () => {
       type: 'html',
       name: 'notes.md',
       body: Buffer.from(`# Notes\n\n${PARAGRAPHS.de}`),
-    })).toEqual({ author: null, language: 'de' });
+    })).toEqual({ author: null, language: null });
+    expect(extractImportMetadata({
+      type: 'html',
+      name: 'notes.md',
+      body: Buffer.from(`# Notes\n\n${PARAGRAPHS.fr}`),
+    })).toEqual({ author: null, language: 'fr' });
   });
 
   test('keeps a hinted language and never throws on unreadable bodies', () => {

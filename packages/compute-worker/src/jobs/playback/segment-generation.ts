@@ -13,7 +13,9 @@ import {
   probeAudioDurationMsFromBuffer,
 } from '@openreader/tts/segments';
 import { getUpstreamRetryAfterSeconds, getUpstreamStatus } from '@openreader/tts/upstream-response';
+import { kokoroSupertonicLanguage } from '@openreader/tts/language';
 import { prepareKokoro, synthesizeKokoro } from '../../inference/kokoro/engine';
+import { prepareSupertonic, synthesizeSupertonic } from '../../inference/supertonic/engine';
 import { runWhisperAlignmentFromAudioBuffer } from '../../inference/runtime';
 import { mapWordsToSentenceOffsets } from '../../inference/whisper/timestamps';
 import { DOCUMENT_SEGMENT_TIMEOUT_FLOOR_MS, getComputeTimeoutConfig, withTimeout } from '../../infrastructure/config';
@@ -280,7 +282,22 @@ export async function generateExplicitTtsPlaybackSegments(input: {
     throw new Error('TTS playback storage is required for segment generation');
   }
   const playbackStorage = input.playbackStorage;
-  if (requestCreds.providerType === 'kokoro-local' && normalized.some((segment) => segment.text.trim())) {
+  const supertonicLanguage = kokoroSupertonicLanguage({
+    model: effectiveSettings.ttsModel,
+    providerType: requestCreds.providerType,
+    language: effectiveSettings.language,
+    voice: effectiveSettings.voice,
+  });
+  if (supertonicLanguage && normalized.some((segment) => segment.text.trim())) {
+    // Arabic, and French that this Kokoro voice cannot pronounce, are spoken
+    // by Supertonic. Download it before a segment's synthesis timeout starts.
+    try {
+      await abortable(prepareSupertonic(input.onModelDownloadProgress, effectiveSettings.voice, input.signal), input.signal);
+    } catch (error) {
+      if (input.signal?.aborted) return;
+      throw error;
+    }
+  } else if (requestCreds.providerType === 'kokoro-local' && normalized.some((segment) => segment.text.trim())) {
     // The first local request downloads and verifies ~336 MB. Do that here,
     // reporting progress, rather than inside a segment's synthesis timeout.
     // The shared download keeps going if this run is cancelled.
@@ -351,6 +368,23 @@ export async function generateExplicitTtsPlaybackSegments(input: {
       const size = frames.slice(0, 2).reduce((sum, length) => sum + length, 0);
       return { audioBuffer: silence.subarray(0, size),
         alignment: { sentenceIndex: segment.original.ordinal, sentence: segment.sourceText, words: [] } };
+    }
+    if (supertonicLanguage) {
+      const startedAt = Date.now();
+      const wav = await synthesizeSupertonic({
+        text: segment.text,
+        language: supertonicLanguage,
+        voice: effectiveSettings.voice,
+        speed: effectiveSettings.nativeSpeed,
+      }, signal, input.onModelDownloadProgress);
+      const audioBuffer = await normalizeToMp3(wav, signal, {
+        provider: requestCreds.providerType,
+        model: effectiveSettings.ttsModel,
+        textLength: segment.text.length,
+        providerMs: Date.now() - startedAt,
+      });
+      // One duration for the chunk: Whisper fills word timing afterwards.
+      return { audioBuffer, alignment: null };
     }
     if (requestCreds.providerType === 'kokoro-local') {
       const startedAt = Date.now();

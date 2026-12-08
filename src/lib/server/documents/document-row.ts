@@ -16,6 +16,7 @@ export type StoredDocumentRow = {
 export type StoredProgressSummary = {
   progress: number | null;
   updatedAt: number | null;
+  cachedRemainingMs?: number | null;
 } | null;
 
 function normalizeDocumentType(rawType: unknown, name: string): DocumentType {
@@ -45,5 +46,8 @@ export function toBaseDocument(row: StoredDocumentRow, progress: StoredProgressS
         updatedAtMs: Number(progress.updatedAt ?? 0),
       },
     } : {}),
+    ...(progress && typeof progress.cachedRemainingMs === 'number' && progress.cachedRemainingMs > 0
+      ? { listeningRemainingMs: Math.round(progress.cachedRemainingMs) }
+      : {}),
   };
 }

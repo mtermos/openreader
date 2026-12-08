@@ -8,6 +8,7 @@ import type { DocumentListDocument, IconSize } from '@/types/documents';
 import { DocumentPreview } from '@/components/doclist/DocumentPreview';
 import { DocumentActionsMenu } from '../DocumentActionsMenu';
 import { ReadingProgressBar } from '../ReadingProgressBar';
+import { formatListeningRemaining } from '@/lib/shared/listening-time';
 import type { DocumentActions } from '../document-actions';
 import { SelectCheck } from '../SelectCheck';
 import { useDocumentSelection } from '../dnd/DocumentSelectionContext';
@@ -149,6 +150,8 @@ export function DocumentTile({
     }
   };
 
+  const listeningLeft = formatListeningRemaining(doc.listeningRemainingMs);
+
   return (
     <div
       ref={setRefs}
@@ -178,6 +181,9 @@ export function DocumentTile({
         <DocumentPreview doc={doc} />
       </Link>
       <ReadingProgressBar doc={doc} />
+      {listeningLeft ? (
+        <p className="px-2 pt-1 text-[10px] leading-none text-soft tabular-nums">{listeningLeft}</p>
+      ) : null}
       <SelectCheck
         checked={isSelected}
         selectionActive={selection.selectionSize > 0}

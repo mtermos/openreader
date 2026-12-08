@@ -2,11 +2,11 @@ import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 import type { Contents, Rendition } from 'epubjs';
 import { DEFAULT_TYPOGRAPHY, READER_FONT_FAMILIES, type ReaderTypography } from '@/lib/shared/reader-appearance';
 
-export const useEPUBTheme = (epubTheme: boolean, rendition: Rendition | undefined, typography: ReaderTypography = DEFAULT_TYPOGRAPHY, onReflow?: () => void) => {
-  const typographyKey = JSON.stringify(typography);
+export const useEPUBTheme = (epubTheme: boolean, rendition: Rendition | undefined, typography: ReaderTypography = DEFAULT_TYPOGRAPHY, onReflow?: () => void, direction: 'ltr' | 'rtl' = 'ltr') => {
+  const typographyKey = `${direction}:${JSON.stringify(typography)}`;
   const reflow = useEffectEvent(() => onReflow?.());
   const applyToDocument = useCallback((doc: Document) => {
-    const value = JSON.parse(typographyKey) as ReaderTypography;
+    const value = JSON.parse(typographyKey.slice(typographyKey.indexOf(':') + 1)) as ReaderTypography;
     const colors = getComputedStyle(document.documentElement);
     const rules: string[] = [];
     if (epubTheme) rules.push(`body {color:${colors.getPropertyValue('--foreground')} !important;background:${colors.getPropertyValue('--base')} !important;}`);
@@ -16,11 +16,12 @@ export const useEPUBTheme = (epubTheme: boolean, rendition: Rendition | undefine
     if (value.paragraphSpacing !== 1) rules.push(`p {margin-block:${value.paragraphSpacing}em !important;}`);
     if (value.letterSpacing !== 0) rules.push(`body, p, li {letter-spacing:${value.letterSpacing}em !important;}`);
     if (value.alignment !== 'default') rules.push(`body, p {text-align:${value.alignment} !important;}`);
+    if (direction === 'rtl' && value.alignment === 'default') rules.push('html, body {direction:rtl !important;}');
     let style = doc.getElementById('openreader-appearance');
     if (!style) { style = doc.createElement('style'); style.id = 'openreader-appearance'; doc.head.appendChild(style); }
     // Replacing one owned sheet restores publisher rules on reset.
     if (style.textContent !== rules.join('\n')) style.textContent = rules.join('\n');
-  }, [epubTheme, typographyKey]);
+  }, [direction, epubTheme, typographyKey]);
   const updateTheme = useCallback(() => {
     if (!rendition?.book?.isOpen) return;
     for (const contents of rendition.getContents() as unknown as Contents[]) applyToDocument(contents.document);

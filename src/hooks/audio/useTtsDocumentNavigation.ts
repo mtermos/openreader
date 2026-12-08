@@ -61,6 +61,8 @@ type UseTtsDocumentNavigationInput = {
   setPlaybackAnchor: (anchor: PlaybackAnchor | null) => void;
   setSelectedOrdinal: (ordinal: number | null) => void;
   syncPlaybackLocator: (locator: TTSSegmentLocator | null) => void;
+  /** The playing document ran past its last sentence. */
+  onPlaybackCompleted?: () => void;
 };
 
 export function useTtsDocumentNavigation(input: UseTtsDocumentNavigationInput) {
@@ -88,6 +90,7 @@ export function useTtsDocumentNavigation(input: UseTtsDocumentNavigationInput) {
     setPlaybackAnchor,
     setSelectedOrdinal,
     syncPlaybackLocator,
+    onPlaybackCompleted,
   } = input;
 
   useEffect(() => {
@@ -114,12 +117,14 @@ export function useTtsDocumentNavigation(input: UseTtsDocumentNavigationInput) {
       return;
     }
     setIsPlaying(false);
+    if (!backwards && currentIndex >= 0) onPlaybackCompleted?.();
   }, [
     playbackSegmentsRef,
     selectedOrdinalRef,
     selectPlaybackSegment,
     sentences.length,
     setIsPlaying,
+    onPlaybackCompleted,
   ]);
   useEffect(() => {
     advanceRef.current = advance;
@@ -325,9 +330,17 @@ export function useTtsDocumentNavigation(input: UseTtsDocumentNavigationInput) {
     if (previous) skipToOrdinal(previous.ordinal);
   }, [playbackSegmentsRef, selectedOrdinalRef, skipToOrdinal]);
 
+  /** Replay the sentence already selected. Same seek as skip, same session. */
+  const repeatSentence = useCallback(() => {
+    const ordinal = selectedOrdinalRef.current;
+    if (ordinal === null) return;
+    skipToOrdinal(ordinal);
+  }, [selectedOrdinalRef, skipToOrdinal]);
+
   return {
     pause,
     reconcileEpubRenderedAnchor,
+    repeatSentence,
     resolveEpubPlanLocator,
     setDocumentPlaybackAnchor,
     skipBackward,

@@ -34,6 +34,7 @@ vi.mock('@/lib/server/storage/s3', () => ({
 vi.mock('@/lib/server/reader/playback', () => ({ resolveReaderPlaybackPlan: mocks.playback }));
 
 const turkish = readFileSync('tests/files/turkish-sample.txt', 'utf8');
+const french = 'La vieille maison se trouvait au bout du chemin, et le soir la lumière de ses fenêtres tombait sur le jardin. C’est là qu’elle avait passé la plus grande partie de son enfance, à lire près du feu pendant que le vent passait dans les arbres. Quand elle est revenue bien des années plus tard, les pièces étaient plus petites que dans son souvenir, mais l’odeur des livres était la même.';
 const request = new NextRequest('http://localhost/api/documents/book/reader-bootstrap');
 
 function parsed(texts: string[]): ParsedPdfDocument {
@@ -59,7 +60,7 @@ function rows(language: string | null = null, type = 'pdf') {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.pdf.mockResolvedValue({ artifact: { objectKey: 'parsed/book.json' }, operation: null });
-  mocks.object.mockResolvedValue({ Body: { transformToString: async () => JSON.stringify(parsed([turkish])) } });
+  mocks.object.mockResolvedValue({ Body: { transformToString: async () => JSON.stringify(parsed([french])) } });
   mocks.recordReplacement.mockResolvedValue(true);
   mocks.playback.mockResolvedValue({ plan: {}, request: {}, loadInitialTimeline: () => Promise.resolve({}) });
   mocks.set.mockReturnValue({ where: async () => undefined });
@@ -127,9 +128,9 @@ describe('document language in reader bootstrap', () => {
   test('detects a PDF without metadata before planning, returns it, and persists it', async () => {
     rows();
     const result = await resolveReaderBootstrapState(request, 'book');
-    expect(mocks.playback.mock.calls[0]?.[5]).toBe('tr');
-    expect(result).toMatchObject({ result: { status: 'ready', payload: { document: { language: 'tr' } } } });
-    expect(mocks.set).toHaveBeenCalledWith({ recentlyOpenedAt: expect.any(Number), language: 'tr' });
+    expect(mocks.playback.mock.calls[0]?.[5]).toBe('fr');
+    expect(result).toMatchObject({ result: { status: 'ready', payload: { document: { language: 'fr' } } } });
+    expect(mocks.set).toHaveBeenCalledWith({ recentlyOpenedAt: expect.any(Number), language: 'fr' });
 
     rows('tr');
     mocks.object.mockResolvedValueOnce({ Body: { transformToString: async () => JSON.stringify(parsed(['unknown'])) } });
@@ -143,7 +144,7 @@ describe('document language in reader bootstrap', () => {
     const scope = await mocks.scope();
     await expect(resolveOwnedReaderPreparation(request, 'book', scope))
       .resolves.toMatchObject({ readyPlan: { plan: {} } });
-    expect(mocks.set).toHaveBeenCalledExactlyOnceWith({ language: 'tr' });
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith({ language: 'fr' });
   });
 
   test.each(['de-DE', 'en-GB'])('preserves existing PDF metadata %s instead of guessing Turkish', async (language) => {
@@ -158,6 +159,15 @@ describe('document language in reader bootstrap', () => {
     rows('tr-TR', type);
     await resolveReaderBootstrapState(request, 'book');
     expect(mocks.playback.mock.calls[0]?.[5]).toBe('tr-TR');
+  });
+
+  test('leaves Turkish detection unset because the reader offers English, French, and Arabic', async () => {
+    rows();
+    mocks.object.mockResolvedValueOnce({ Body: { transformToString: async () => JSON.stringify(parsed([turkish])) } });
+    const result = await resolveReaderBootstrapState(request, 'book');
+    expect(mocks.playback.mock.calls[0]?.[5]).toBeNull();
+    expect(mocks.set.mock.calls[0]?.[0]).not.toHaveProperty('language');
+    expect(result).toMatchObject({ result: { status: 'ready' } });
   });
 
   test('leaves an unknown PDF unset so it can be detected on a later open', async () => {

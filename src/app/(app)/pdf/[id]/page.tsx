@@ -22,6 +22,7 @@ import { PlanTextReader } from '@/components/views/HTMLViewer';
 import { PageJumpControl, ReaderPager } from '@/components/reader/ReaderNavigator';
 import { ReaderHighlightsProvider } from '@/components/reader/ReaderHighlights';
 import { ReaderNavigationSidebars, isReaderNavigationPanel, type ReaderNavigationPanel } from '@/components/reader/ReaderNavigationSidebars';
+import { ContinueInFolder } from '@/components/reader/ContinueInFolder';
 import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
 import { PdfLayoutUpdateNotice } from '@/components/reader/PdfLayoutUpdateNotice';
 
@@ -164,7 +165,7 @@ function PdfReader({
         />
       )}
       <div className="shrink-0" inert={!rendererReady}>
-        <TTSPlayer isPlaybackReady={rendererReady && isPlaybackReady} documentTitle={currDocName || payload.document.name} onOpenVoicePanel={() => setActiveSidebar('voice')}
+        <TTSPlayer isPlaybackReady={rendererReady && isPlaybackReady} documentTitle={currDocName || payload.document.name} outline={payload.plan.outline ?? []} onOpenVoicePanel={() => setActiveSidebar('voice')}
           navigator={currDocPages ? (
             <ReaderPager
               unit="page"
@@ -182,6 +183,7 @@ function PdfReader({
             />
           ) : null}
         />
+        <ContinueInFolder documentId={routeDocumentId} folderId={payload.document.folderId} />
       </div>
       <VoiceSidebar
         pdf

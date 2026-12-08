@@ -79,6 +79,7 @@ export type AudiobookRequestPayload = Pick<TtsPlaybackPlanPayload, 'settings' | 
   chapter?: number;
   includeProgress?: boolean;
   retrySkipped?: boolean;
+  bilingual?: { target: 'en' | 'fr' | 'ar'; clips: { afterOrdinal: number; text: string }[] };
 };
 
 /** A failed export request, keeping the server's code and retry hint. */

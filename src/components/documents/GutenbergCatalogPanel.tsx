@@ -9,26 +9,18 @@ import {
   type GutenbergBook,
 } from '@/lib/client/api/documents';
 import { Button, SearchField, Select, type SelectOption } from '@/components/ui';
+import { READER_LANGUAGES } from '@/lib/shared/reader-languages';
 import { EPUBIcon, RefreshIcon } from '@/components/icons/Icons';
 import { StorageLimitMessage } from '@/components/StorageLimitMessage';
 
 type ImportState = 'importing' | 'added';
 
-/** The same languages the iOS app offers, which between them cover nearly all
- * of the catalog. English is the default there too: unfiltered, the popular
- * list opens on a mix most readers cannot read. */
-const LANGUAGE_CODES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'sv', 'zh', 'ja'] as const;
-
+/** English is the default: unfiltered, the popular list opens on a mix most
+ * readers cannot read. */
 function languageOptions(): SelectOption[] {
-  let names: Intl.DisplayNames | null = null;
-  try {
-    names = new Intl.DisplayNames(undefined, { type: 'language' });
-  } catch {
-    names = null;
-  }
   return [
     { value: '', label: 'All languages' },
-    ...LANGUAGE_CODES.map((code) => ({ value: code, label: names?.of(code) ?? code })),
+    ...READER_LANGUAGES,
   ];
 }
 

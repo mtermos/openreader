@@ -5,6 +5,15 @@ export const SYNCED_PREFERENCE_KEYS = [
   'viewType',
   'voiceSpeed',
   'audioPlayerSpeed',
+  'languagePlaybackSpeeds',
+  'wordBank',
+  'wordReview',
+  'sectionQuizzes',
+  'editionPairs',
+  'studyLanguages',
+  'sentenceTranslations',
+  'translationModel',
+  'interfaceLanguage',
   'voice',
   'epubTheme',
   'playbackShortcuts',
@@ -49,6 +58,8 @@ export type DocumentProgressRecord = ReadingPosition & {
   documentId: string;
   /** Fraction of the plan before the cursor, for library display. */
   progress: number | null;
+  /** Exact cached narration still ahead of the cursor. Null when unknown. */
+  cachedRemainingMs: number | null;
   clientUpdatedAtMs: number;
   updatedAtMs: number;
 };
@@ -58,6 +69,8 @@ export type DocumentProgressPayload = {
   segmentKey: string;
   segmentOrdinal: number;
   progress?: number | null;
+  /** Omit to keep the stored value. Null clears it. */
+  cachedRemainingMs?: number | null;
   clientUpdatedAtMs?: number;
 };
 

@@ -28,6 +28,7 @@ test('changing only native speed preserves the saved book voice and leaves accou
     // Preserve an omitted field even if it happens to equal the current fallback.
     defaultVoice: 'adrian', defaultVoiceSpeed: 1, updateConfigKey: vi.fn(), updateConfig: vi.fn(),
     reacquirePlaybackPlan: vi.fn(async () => undefined),
+    languagePlaybackSpeeds: {}, spokenLanguage: 'en',
   };
   let controls!: ReturnType<typeof useTtsPlaybackSettings>;
   function Probe() { controls = useTtsPlaybackSettings(input); return null; }

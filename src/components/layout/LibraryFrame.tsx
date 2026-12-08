@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/components/ui/cn';
 import { DrawerFrame } from '@/components/ui';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 const NARROW_QUERY = '(max-width: 767px)';
 
@@ -38,9 +39,10 @@ export function LibraryFrame({
   className?: string;
 }) {
   const isNarrow = useIsNarrow();
+  const { language, direction } = useInterfaceLanguage();
 
   return (
-    <div className={cn('flex h-full w-full flex-col overflow-hidden bg-surface-sunken', className)}>
+    <div lang={language} dir={direction} className={cn('flex h-full w-full flex-col overflow-hidden bg-surface-sunken', className)}>
       {toolbar}
       {banner}
       <div className="flex flex-1 min-h-0">
@@ -65,9 +67,10 @@ function LibrarySidebarDrawer({
   onClose?: () => void;
   children: ReactNode;
 }) {
+  const { direction } = useInterfaceLanguage();
   return (
     <div className="md:hidden">
-      <DrawerFrame open={open} onClose={onClose ?? (() => undefined)} side="left" className="w-[80vw] max-w-[280px]">
+      <DrawerFrame open={open} onClose={onClose ?? (() => undefined)} side={direction === 'rtl' ? 'right' : 'left'} className="w-[80vw] max-w-[280px]">
         {children}
       </DrawerFrame>
     </div>

@@ -38,7 +38,7 @@ Follow `downloadUrl`, or give a person `webDownloadUrl`, a page that starts the 
 </Step>
 </Steps>
 
-Repeating a request with the same document version, settings, format, speed and chapter reuses the same audiobook.
+Repeating a request with the same document version, settings, format, speed, chapter and translation track reuses the same audiobook.
 
 ## Options
 
@@ -51,6 +51,7 @@ Repeating a request with the same document version, settings, format, speed and 
 | `voice` | A voice of that provider and model, including `clone:` voices |
 | `retrySkipped` | `true` retries skipped whole-book segments |
 | `chapter` | A zero-based chapter to assemble from settled audio. Starts no generation, and cannot be stopped. |
+| `bilingual` | Optional. `target` is `en`, `fr`, or `ar`. `clips` is up to 120 `{ afterOrdinal, text }` translations, each at most 400 characters. Each clip is spoken after that paragraph, using the book's voice with the target language. Omit it for the original audiobook. |
 
 Saved voices and options apply only to the saved provider and model; any other choice starts from that provider's defaults. The saved voice speed applies to any model that has one.
 

@@ -7,6 +7,7 @@ import { PDFIcon, EPUBIcon, FileIcon, DotsHorizontalIcon } from '@/components/ic
 import { FolderIcon, HomeIcon, ClockIcon, FolderPlusIcon } from './finderIcons';
 import { DND_DOCUMENT, type DocumentDragItem } from '../dnd/dndTypes';
 import { IconButton, MenuActionItem, MenuItemsSurface, MenuRoot, MenuTransition, MenuTrigger, Sidebar as SidebarShell, SidebarNav, SidebarNavGroup, SidebarNavItem } from '@/components/ui';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 interface FinderSidebarProps {
   filter: SidebarFilter;
@@ -112,6 +113,7 @@ export function FinderSidebar({
   onRowAction,
 }: FinderSidebarProps) {
   const startRef = useRef<{ x: number; w: number } | null>(null);
+  const { direction, text } = useInterfaceLanguage();
 
   const onResizeStart = (e: React.PointerEvent) => {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -120,7 +122,8 @@ export function FinderSidebar({
   const onResizeMove = (e: React.PointerEvent) => {
     if (!startRef.current) return;
     const delta = e.clientX - startRef.current.x;
-    const next = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, startRef.current.w + delta));
+    const signed = direction === 'rtl' ? -delta : delta;
+    const next = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, startRef.current.w + signed));
     onWidthChange(next);
   };
   const onResizeEnd = (e: React.PointerEvent) => {
@@ -140,7 +143,7 @@ export function FinderSidebar({
               {topSlot}
             </div>
           )}
-          <SidebarNavGroup isFirst={!!topSlot}>Library</SidebarNavGroup>
+          <SidebarNavGroup isFirst={!!topSlot}>{text('library')}</SidebarNavGroup>
           <SidebarNavItem
             compact
             active={filter === 'all'}
@@ -149,7 +152,7 @@ export function FinderSidebar({
               onRowAction?.();
             }}
             icon={<HomeIcon className="w-3.5 h-3.5" />}
-            label="All Documents"
+            label={text('allDocuments')}
             count={counts.all}
           />
           <SidebarNavItem
@@ -160,10 +163,10 @@ export function FinderSidebar({
               onRowAction?.();
             }}
             icon={<ClockIcon className="w-3.5 h-3.5" />}
-            label="Recently Opened"
+            label={text('recentlyOpened')}
           />
 
-          <SidebarNavGroup>Kinds</SidebarNavGroup>
+          <SidebarNavGroup>{text('kinds')}</SidebarNavGroup>
           <SidebarNavItem
             compact
             active={filter === 'pdf'}
@@ -205,8 +208,8 @@ export function FinderSidebar({
                   as={IconButton}
                   size="xs"
                   className="h-3.5 w-5"
-                  title="Folder actions"
-                  aria-label="Folder actions"
+                  title={text('folderActions')}
+                  aria-label={text('folderActions')}
                 >
                   <DotsHorizontalIcon className="w-4 h-2.5" />
                 </MenuTrigger>
@@ -222,7 +225,7 @@ export function FinderSidebar({
                       }}
                     >
                       <FolderPlusIcon className="h-4 w-4" />
-                      New Folder
+                      {text('newFolder')}
                     </MenuActionItem>
                     <MenuActionItem
                       disabled={folders.length === 0}
@@ -234,17 +237,17 @@ export function FinderSidebar({
                       <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
                       </svg>
-                      Remove All Folders
+                      {text('removeAllFolders')}
                     </MenuActionItem>
                   </MenuItemsSurface>
                 </MenuTransition>
               </MenuRoot>
             )}
           >
-            Folders
+            {text('folders')}
           </SidebarNavGroup>
           {folders.length === 0 ? (
-            <p className="px-2 py-1 text-[11px] text-soft">No folders yet</p>
+            <p className="px-2 py-1 text-[11px] text-soft">{text('noFolders')}</p>
           ) : (
             folders.map((folder) => (
               <FolderRow
@@ -277,7 +280,7 @@ export function FinderSidebar({
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize sidebar"
+        aria-label={text('resizeSidebar')}
         tabIndex={0}
         aria-valuemin={MIN_WIDTH}
         aria-valuemax={MAX_WIDTH}
@@ -297,7 +300,7 @@ export function FinderSidebar({
         onPointerMove={onResizeMove}
         onPointerUp={onResizeEnd}
         onPointerCancel={onResizeEnd}
-        className="hidden md:block absolute top-0 right-0 h-full w-1 cursor-col-resize hover:bg-accent-wash active:bg-accent transition-colors duration-base ease-standard"
+        className="hidden md:block absolute top-0 end-0 h-full w-1 cursor-col-resize hover:bg-accent-wash active:bg-accent transition-colors duration-base ease-standard"
       />
     </SidebarShell>
   );

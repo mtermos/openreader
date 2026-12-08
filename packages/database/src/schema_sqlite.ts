@@ -188,6 +188,8 @@ export const userDocumentProgress = sqliteTable('user_document_progress', {
   segmentKey: text('segment_key'),
   segmentOrdinal: integer('segment_ordinal').notNull().default(0),
   progress: real('progress'),
+  /** Exact cached narration still ahead of the cursor, in milliseconds. */
+  cachedRemainingMs: integer('cached_remaining_ms'),
   clientUpdatedAtMs: integer('client_updated_at_ms').notNull().default(0),
   createdAt: integer('created_at').default(SQLITE_NOW_MS),
   updatedAt: integer('updated_at').default(SQLITE_NOW_MS),

@@ -192,6 +192,29 @@ export async function listDocuments(options?: { ids?: string[]; signal?: AbortSi
   return documents;
 }
 
+/** Documents in one folder, in the library's name order. An empty folder is the library root. */
+export async function listSiblingDocuments(folderId: string | null, signal?: AbortSignal): Promise<BaseDocument[]> {
+  const documents: BaseDocument[] = [];
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams({
+      limit: '200',
+      sort: 'name',
+      direction: 'asc',
+      type: 'pdf,epub,html',
+      folderId: folderId ?? '',
+    });
+    if (cursor) params.set('cursor', cursor);
+    const res = await fetch(`/api/v1/documents?${params}`, { signal });
+    if (!res.ok) throw await parseApiError(res, 'Failed to list documents');
+    const page = await res.json() as { data: BaseDocument[]; nextCursor: string | null };
+    documents.push(...page.data);
+    if (page.nextCursor && page.nextCursor === cursor) throw new Error('Document pagination did not advance.');
+    cursor = page.nextCursor;
+  } while (cursor);
+  return documents;
+}
+
 /** The PDF layout snapshot a layout redo returns. */
 export type PdfLayoutRedoSnapshot = {
   parseStatus?: string;

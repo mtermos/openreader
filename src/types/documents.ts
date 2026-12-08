@@ -19,6 +19,8 @@ export interface BaseDocument {
    * never been opened far enough to save progress ("unread").
    */
   readingProgress?: DocumentReadingProgress;
+  /** Exact cached narration still ahead of the saved cursor, in milliseconds. */
+  listeningRemainingMs?: number;
 }
 
 export interface DocumentReadingProgress {

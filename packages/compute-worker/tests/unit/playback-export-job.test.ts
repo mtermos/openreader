@@ -5,13 +5,18 @@ import type { ArtifactStorage } from '../../src/infrastructure/storage';
 import { listMemoryChildPrefixes } from '../fixtures/memory-storage';
 import { createTtsPlaybackExportHandler, deleteSupersededExportOutputs } from '../../src/jobs/playback/export-job';
 
-const { getCbrSilenceSecond } = vi.hoisted(() => ({
+const { getCbrSilenceSecond, synthesizeTtsVoicePreview } = vi.hoisted(() => ({
   getCbrSilenceSecond: vi.fn(async () => Buffer.from('pause')),
+  synthesizeTtsVoicePreview: vi.fn(async () => Buffer.from('hello')),
 }));
 
 vi.mock('../../src/storage/audio-usage', () => ({ createDocumentAudioReporter: () => ({ measure: async () => undefined }) }));
 
 vi.mock('@openreader/tts/audio-format', () => ({ getCbrSilenceSecond }));
+vi.mock('../../src/jobs/playback/voice-preview', () => ({
+  synthesizeTtsVoicePreview,
+  TTS_SPEECH_LIMITS: { maxTextChars: 2000, maxAudioBytes: 1024, timeoutMs: 1000 },
+}));
 
 class MemoryStorage implements ArtifactStorage {
   async putFile(key: string, path: string): Promise<void> {
@@ -144,6 +149,63 @@ describe('TTS playback export job', () => {
     expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({
       completedSegments: 3, plannedSegments: 3, skippedSegments: 1,
     }));
+  });
+
+  test('speaks a saved translation after the paragraph, in the target language', async () => {
+    const storage = new MemoryStorage();
+    storage.objects.set(request.planObjectKey, Buffer.from(JSON.stringify({
+      schemaVersion: 1,
+      segments: [
+        { ordinal: 0, text: 'One.', locator: { readerType: 'epub', spineIndex: 0 } },
+        { ordinal: 1, text: 'Two.', locator: { readerType: 'epub', spineIndex: 0 } },
+      ],
+    })));
+    storage.objects.set('audio/0', Buffer.from('one'));
+    storage.objects.set('audio/1', Buffer.from('two'));
+    const sidecars = new Map([
+      [0, sidecar(0, 'completed', 'audio/0')],
+      [1, sidecar(1, 'completed', 'audio/1')],
+    ]);
+    const voicePreview = { resolveCredentials: async () => ({}) };
+    const run = createTtsPlaybackExportHandler({
+      storage,
+      playbackStorage: {
+        sessions: { getSession: async () => ({
+          sessionId: request.sessionId,
+          storageUserId: request.storageUserId,
+          documentId: request.documentId,
+          status: 'succeeded',
+          planObjectKey: request.planObjectKey,
+        }) },
+        artifacts: { getScopeEpoch: async () => 0, readSegmentMetadata: async ({ ordinal }: { ordinal: number }) => sidecars.get(ordinal) ?? null },
+      },
+      s3Prefix: 'test',
+      voicePreview,
+    } as never);
+    const bilingualRequest = {
+      ...request,
+      settingsJson: {
+        providerRef: 'local',
+        providerType: 'kokoro-local',
+        ttsModel: 'kokoro',
+        voice: 'ff_siwis',
+        nativeSpeed: 1,
+        language: 'fr',
+        bilingualExport: { target: 'en', clips: [{ afterOrdinal: 0, text: 'Hello' }] },
+      },
+    };
+
+    const result = await run(bilingualRequest, 0, {
+      onProgress: vi.fn(), opId: 'export', operationKey: 'export', attempt: 1,
+      signal: new AbortController().signal, assertActive: async () => {},
+    });
+
+    expect(storage.objects.get(result.artifact.objectKey)?.toString()).toBe('onehellotwo');
+    expect(result.artifact.dispositionFilename).toContain('-bilingual');
+    expect(synthesizeTtsVoicePreview).toHaveBeenCalledWith(expect.objectContaining({
+      text: 'Hello',
+      settings: expect.objectContaining({ language: 'en', voice: 'ff_siwis' }),
+    }), voicePreview, expect.any(AbortSignal), expect.anything());
   });
 
   test('does not publish a misleading all-silence audiobook', async () => {

@@ -97,6 +97,8 @@ describe('voice preview text', () => {
       .toMatch(/[ぁ-んァ-ン一-龯]/u);
     expect(buildVoicePreviewText({ currentSentence: '', documentLanguage: 'fr', voice: 'alloy' }))
       .toContain('histoire');
+    expect(buildVoicePreviewText({ currentSentence: '', documentLanguage: 'ar', voice: 'alloy' }))
+      .toContain('قصة');
     expect(buildVoicePreviewText({ currentSentence: 'Hello there.', documentLanguage: 'auto', voice: 'jf_alpha' }))
       .toBe('Hello there.');
   });

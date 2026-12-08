@@ -156,6 +156,23 @@ describe('TTS playback export assembly', () => {
     ]);
   });
 
+  test('moves later chapters by the translation spoken after a paragraph', () => {
+    const chapters = buildExportChapters({
+      segments: [
+        { ordinal: 0, text: 'One.', locator: { readerType: 'pdf', page: 1 } },
+        { ordinal: 1, text: 'Two.', locator: { readerType: 'pdf', page: 1 } },
+        { ordinal: 2, text: 'Three.', locator: { readerType: 'pdf', page: 2 } },
+      ],
+      durationsByOrdinal: new Map([[0, 1_000], [1, 1_000], [2, 2_000]]),
+      extraMsByOrdinal: new Map([[1, 500]]),
+      speed: 1,
+    });
+    expect(chapters).toEqual([
+      { title: 'Page 1', startMs: 0, endMs: 2_500 },
+      { title: 'Page 2', startMs: 2_500, endMs: 4_500 },
+    ]);
+  });
+
   test('normalizes filenames, content types, and leading ID3 tags', () => {
     expect(buildExportFilename({ documentId: 'abcdef1234567890', speed: 1.5, format: 'm4b' }))
       .toBe('openreader-abcdef123456-1.5x.m4b');

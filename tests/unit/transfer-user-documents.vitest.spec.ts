@@ -58,6 +58,7 @@ describe('transferUserDocuments', () => {
         segment_key TEXT,
         segment_ordinal INTEGER NOT NULL DEFAULT 0,
         progress REAL,
+        cached_remaining_ms INTEGER,
         client_updated_at_ms INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER,
         updated_at INTEGER,

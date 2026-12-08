@@ -17,18 +17,20 @@ export function PlaybackSpeedPanel({
   onChange,
   onCommit,
   disabled = false,
+  title = 'Playback speed',
 }: {
   speed: number;
   onChange: (speed: number) => void;
   onCommit?: (speed: number) => void;
   disabled?: boolean;
+  title?: string;
 }) {
   function commit(event: SyntheticEvent<HTMLInputElement>) {
     onCommit?.(event.currentTarget.valueAsNumber);
   }
   return (
     <div className={styles.panel}>
-      <div className={styles.title}>Playback speed</div>
+      <div className={styles.title}>{title}</div>
       <div className={styles.readings}>
         <span>{formatPlaybackSpeed(MIN_SPEED)}</span>
         <strong>{formatPlaybackSpeed(speed)}</strong>

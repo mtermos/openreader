@@ -37,6 +37,7 @@ import {
 import { nowTimestampMs } from '@/lib/shared/timestamps';
 import { toBaseDocument, type StoredDocumentRow } from '@/lib/server/documents/document-row';
 import { detectTextLanguage } from '@/lib/server/documents/text-language';
+import { offerReaderLanguage } from '@/lib/shared/reader-languages';
 import { resolvePdfOperationReadiness } from './bootstrap-progress';
 import { resolveReaderPlaybackPlan, type PreparedReaderPlan } from './playback';
 
@@ -193,7 +194,7 @@ export function detectParsedPdfLanguage(parsedDocument: ParsedPdfDocument): stri
     }
     if (remaining <= 0) break;
   }
-  return detectTextLanguage(samples.join(' '));
+  return offerReaderLanguage(detectTextLanguage(samples.join(' ')));
 }
 
 export async function resolveReaderBootstrapState(

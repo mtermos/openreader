@@ -44,7 +44,7 @@ export const PROVIDER_BRANDS: Record<TtsProviderId, ProviderBrand> = {
   },
   'kokoro-local': {
     name: 'Kokoro-82M',
-    summary: 'English, Spanish, Hindi, Italian and Brazilian Portuguese voices',
+    summary: 'English voices',
   },
 };
 

@@ -41,6 +41,8 @@ export function buildTtsPlaybackExportArtifactId(
     speed: number;
     /** Omitted for the whole book, so existing book artifact ids stay stable. */
     chapterIndex?: number;
+    /** Omitted unless the file speaks a translation after each paragraph. */
+    bilingualKey?: string;
   },
 ): string {
   const speed = Math.max(0.5, Math.min(3, Number.isFinite(input.speed) ? input.speed : 1));
@@ -53,6 +55,7 @@ export function buildTtsPlaybackExportArtifactId(
   if (input.chapterIndex !== undefined) {
     hash.update('\0chapter:').update(String(Math.max(0, Math.floor(input.chapterIndex))));
   }
+  if (input.bilingualKey) hash.update('\0bilingual:').update(input.bilingualKey);
   return hash.digest('hex');
 }
 

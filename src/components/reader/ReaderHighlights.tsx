@@ -18,6 +18,7 @@ import { highlightCoverage, type ResolvedHighlight, type HighlightRange } from '
 import { highlightBackground } from '@/lib/shared/reader-appearance';
 import { Button } from '@/components/ui';
 import { HighlighterIcon } from '@/components/icons/Icons';
+import { SentenceTranslationOffer } from '@/components/reader/SentenceTranslationOffer';
 
 /** A precise text selection resolved against the document plan. */
 export type ReaderSelection = HighlightRange & {
@@ -149,17 +150,19 @@ export function ReaderHighlightsProvider({
     <ReaderHighlightsContext.Provider value={value}>
       {children}
       {enabled && selection?.plan === playbackSegments ? (
-        <SelectionAction selection={selection} coverage={coverage} onActivate={(remove) => apply(selection, remove)} />
+        <SelectionAction documentId={documentId} selection={selection} coverage={coverage} onActivate={(remove) => apply(selection, remove)} />
       ) : null}
     </ReaderHighlightsContext.Provider>
   );
 }
 
 function SelectionAction({
+  documentId,
   selection,
   coverage,
   onActivate,
 }: {
+  documentId: string;
   selection: ReaderSelection;
   coverage: { covered: boolean; overlaps: boolean };
   onActivate: (remove: boolean) => void;
@@ -173,6 +176,7 @@ function SelectionAction({
       className="fixed z-40"
       style={{ left, top: above ? rect.top - 8 : rect.bottom + 8, transform: `translate(-50%, ${above ? '-100%' : '0'})` }}
     >
+      <div className="flex items-start gap-1">
       {!coverage.covered ? <Button
         size="sm"
         variant="secondary"
@@ -187,6 +191,8 @@ function SelectionAction({
       {coverage.overlaps ? <Button size="sm" variant="secondary" className="gap-1.5 shadow-md" onPointerDown={(event) => event.preventDefault()} onClick={() => onActivate(true)}>
         <HighlighterIcon aria-hidden="true" className="h-3.5 w-3.5" />Remove highlighting
       </Button> : null}
+      <SentenceTranslationOffer documentId={documentId} selection={selection} />
+      </div>
     </div>
   );
 }

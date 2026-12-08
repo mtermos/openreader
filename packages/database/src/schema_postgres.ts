@@ -190,6 +190,8 @@ export const userDocumentProgress = pgTable('user_document_progress', {
   segmentKey: text('segment_key'),
   segmentOrdinal: integer('segment_ordinal').notNull().default(0),
   progress: real('progress'),
+  /** Exact cached narration still ahead of the cursor, in milliseconds. */
+  cachedRemainingMs: integer('cached_remaining_ms'),
   clientUpdatedAtMs: bigint('client_updated_at_ms', { mode: 'number' }).notNull().default(0),
   createdAt: bigint('created_at', { mode: 'number' }).default(PG_NOW_MS),
   updatedAt: bigint('updated_at', { mode: 'number' }).default(PG_NOW_MS),

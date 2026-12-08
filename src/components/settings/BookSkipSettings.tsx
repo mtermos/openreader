@@ -7,6 +7,7 @@ import { Section } from '@/components/ui';
 import { normalizeSpeechText, type SpeechTextOptions } from '@openreader/tts/speech-text';
 import { SpeechTextControls } from './SpeechTextControls';
 import { PdfBlockKindControls } from './PdfBlockKindControls';
+import { PronunciationSettings } from './PronunciationSettings';
 
 /**
  * What this book leaves out of speech. Each change rebuilds the narration
@@ -28,7 +29,8 @@ export function BookSkipSettings({ pdf }: { pdf: boolean }) {
     setting: 'which PDF blocks are skipped', apply: () => { void setBookSpeechSettings({ pdf: blocks }); },
   });
 
-  return <Section title="Skip when reading aloud" variant="group">
+  return <>
+  <Section title="Skip when reading aloud" variant="group">
     <SpeechTextControls value={normalizeSpeechText({ ...speechText, ...bookSpeechText })}
       overrides={bookSpeechText} onChange={changeSpeechText} onReset={key => changeSpeechText({}, key)} />
     {/* Never the adopted plan's list: right after a reset it still holds the removed override. */}
@@ -36,5 +38,7 @@ export function BookSkipSettings({ pdf }: { pdf: boolean }) {
       onChange={skipBlockKinds => changeBlockKinds({ skipBlockKinds })}
       onReset={bookSpeechSettings.pdf?.skipBlockKinds !== undefined ? () => changeBlockKinds({}) : undefined} />}
     {planChangeDialog}
-  </Section>;
+  </Section>
+  <PronunciationSettings />
+  </>;
 }

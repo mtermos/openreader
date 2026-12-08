@@ -16,6 +16,15 @@ interface ConfigContextType {
   viewType: ViewType;
   voiceSpeed: number;
   audioPlayerSpeed: number;
+  languagePlaybackSpeeds: AppConfigValues['languagePlaybackSpeeds'];
+  wordBank: AppConfigValues['wordBank'];
+  wordReview: AppConfigValues['wordReview'];
+  sectionQuizzes: AppConfigValues['sectionQuizzes'];
+  editionPairs: AppConfigValues['editionPairs'];
+  studyLanguages: AppConfigValues['studyLanguages'];
+  sentenceTranslations: AppConfigValues['sentenceTranslations'];
+  translationModel: AppConfigValues['translationModel'];
+  interfaceLanguage: AppConfigValues['interfaceLanguage'];
   voice: string;
   epubTheme: boolean;
   playbackShortcuts: boolean;
@@ -100,6 +109,15 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       viewType: config.viewType,
       voiceSpeed: config.voiceSpeed,
       audioPlayerSpeed: config.audioPlayerSpeed,
+      languagePlaybackSpeeds: config.languagePlaybackSpeeds,
+      wordBank: config.wordBank,
+      wordReview: config.wordReview,
+      sectionQuizzes: config.sectionQuizzes,
+      editionPairs: config.editionPairs,
+      studyLanguages: config.studyLanguages,
+      sentenceTranslations: config.sentenceTranslations,
+      translationModel: config.translationModel,
+      interfaceLanguage: config.interfaceLanguage,
       voice: config.voice,
       epubTheme: config.epubTheme,
       playbackShortcuts: config.playbackShortcuts,

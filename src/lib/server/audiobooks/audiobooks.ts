@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, asc, eq, lt } from 'drizzle-orm';
+import { bilingualExportIdentity, normalizeBilingualExport, type BilingualExport } from '@openreader/tts/bilingual-export';
 import {
   buildTtsPlaybackCanonicalSessionId,
   buildTtsPlaybackExportArtifactId,
@@ -57,6 +58,8 @@ export type AudiobookIntent = {
    * needs this one.
    */
   planSettingsHash?: string;
+  /** Saved translations spoken after each paragraph. Absent for a normal audiobook. */
+  bilingual?: BilingualExport;
 };
 
 export type AudiobookCaller = {
@@ -135,6 +138,7 @@ function audiobookId(caller: AudiobookCaller, intent: AudiobookIntent, settingsH
       intent.format,
       intent.speed,
       intent.chapterIndex,
+      ...(intent.bilingual ? [bilingualExportIdentity(intent.bilingual)] : []),
     ]))
     .digest('hex')
     .slice(0, 32);
@@ -165,6 +169,7 @@ function toStoredRequest(intent: AudiobookIntent): string | object {
     skipBlockKinds: parsed.skipBlockKinds,
     generationOperationId: intent.generationOperationId,
     planSettingsHash: intent.planSettingsHash,
+    ...(intent.bilingual ? { bilingualExport: intent.bilingual } : {}),
   };
   return process.env.POSTGRES_URL ? stored : JSON.stringify(stored);
 }
@@ -183,6 +188,8 @@ function intentFromRow(row: Row): AudiobookIntent | null {
     ...(row.planObjectKey ? { planObjectKey: row.planObjectKey } : {}),
   });
   if (!parsed) return null;
+  const bilingual = stored.bilingualExport === undefined ? undefined : normalizeBilingualExport(stored.bilingualExport);
+  if (stored.bilingualExport !== undefined && !bilingual) return null;
   return {
     format: row.format === 'm4b' ? 'm4b' : 'mp3',
     speed: Number(row.speed),
@@ -190,6 +197,7 @@ function intentFromRow(row: Row): AudiobookIntent | null {
     parsed,
     ...(typeof stored.generationOperationId === 'string' ? { generationOperationId: stored.generationOperationId } : {}),
     ...(typeof stored.planSettingsHash === 'string' ? { planSettingsHash: stored.planSettingsHash } : {}),
+    ...(bilingual ? { bilingual } : {}),
   };
 }
 
@@ -401,6 +409,7 @@ async function advanceAudiobook(input: {
     format,
     speed,
     ...(chapterIndex === null ? {} : { chapterIndex }),
+    ...(intent.bilingual ? { bilingualKey: bilingualExportIdentity(intent.bilingual) } : {}),
   });
   input.onArtifactId?.(artifactId);
   const artifactScope = {
@@ -567,7 +576,7 @@ async function advanceAudiobook(input: {
           documentVersion: scope.documentVersion,
           readerType: scope.readerType,
           settingsHash,
-          settingsJson,
+          settingsJson: exportSettingsJson(settingsJson, intent.bilingual),
           planObjectKey,
           format,
           speed,
@@ -812,7 +821,16 @@ function storedArtifactId(caller: AudiobookCaller, intent: AudiobookIntent): str
     format: intent.format,
     speed: intent.speed,
     ...(intent.chapterIndex === null ? {} : { chapterIndex: intent.chapterIndex }),
+    ...(intent.bilingual ? { bilingualKey: bilingualExportIdentity(intent.bilingual) } : {}),
   });
+}
+
+/** The export job reads translations from settings. The plan hash stays the voice hash. */
+function exportSettingsJson(settingsJson: string, bilingual: BilingualExport | undefined): string {
+  if (!bilingual) return settingsJson;
+  const parsed = JSON.parse(settingsJson) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return settingsJson;
+  return JSON.stringify({ ...parsed, bilingualExport: bilingual });
 }
 
 async function deleteAudiobookUnlocked(caller: AudiobookCaller, id: string, documentId: string): Promise<boolean> {

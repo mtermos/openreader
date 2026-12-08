@@ -34,6 +34,32 @@ describe('speech-only text filtering', () => {
     expect(mapSpeechTextSegments([{ ordinal: 0, text }], { citations: false, brackets: 'parentheses' }, () => 'one').get(0)?.text).toBe('A [note] B.');
     expect(mapSpeechTextSegments([{ ordinal: 0, text }], { citations: false, brackets: 'both' }, () => 'one').get(0)?.text).toBe('A B.');
   });
+  test('a pronunciation replaces the spoken word and keeps the source highlight', () => {
+    const text = 'NASA launched the probe.';
+    const mapping = mapSpeechTextSegments([{ ordinal: 0, text }], {
+      citations: false, brackets: 'off', pronunciations: [{ phrase: 'NASA', spoken: 'nah sah' }],
+    }, () => 'one').get(0)!;
+    expect(mapping.text).toBe('nah sah launched the probe.');
+    expect(mapSpokenRange(mapping, 0, 7)).toEqual([0, 4]);
+    expect(mapSpeechTextSegments([{ ordinal: 0, text: 'The national lab.' }], {
+      citations: false, brackets: 'off', pronunciations: [{ phrase: 'NASA', spoken: 'nah sah' }],
+    }, () => 'one').size).toBe(0);
+  });
+
+  test('a longer phrase wins, and a pronunciation inside a skipped citation is not spoken', () => {
+    const text = 'See New York [NASA, 2024].';
+    const mapping = mapSpeechTextSegments([{ ordinal: 0, text }], {
+      citations: true,
+      brackets: 'off',
+      pronunciations: [
+        { phrase: 'York', spoken: 'york' },
+        { phrase: 'New York', spoken: 'new york city' },
+        { phrase: 'NASA', spoken: 'nah sah' },
+      ],
+    }, () => 'one').get(0)!;
+    expect(mapping.text).toBe('See new york city.');
+  });
+
   test('alignment and cache variants preserve released identity when disabled', () => {
     const source = 'The [the] the answer.';
     const mapping = mapSpeechTextSegments([{ ordinal: 0, text: source }], { citations: false, brackets: 'both' }, () => 'one').get(0)!;
@@ -42,5 +68,10 @@ describe('speech-only text filtering', () => {
     const settings = { providerRef: 'openai', providerType: 'openai' as const, ttsModel: 'tts-1', voice: 'alloy', nativeSpeed: 1 };
     expect(buildTtsSegmentSettingsHash({ ...settings, speechText: DEFAULT_SPEECH_TEXT })).toBe(buildTtsSegmentSettingsHash(settings));
     expect(buildTtsSegmentSettingsHash({ ...settings, speechText: { citations: true, brackets: 'off' } })).not.toBe(buildTtsSegmentSettingsHash(settings));
+    expect(buildTtsSegmentSettingsHash({ ...settings, speechText: { citations: true, brackets: 'off', pronunciations: [] } }))
+      .toBe(buildTtsSegmentSettingsHash({ ...settings, speechText: { citations: true, brackets: 'off' } }));
+    expect(buildTtsSegmentSettingsHash({
+      ...settings, speechText: { citations: false, brackets: 'off', pronunciations: [{ phrase: 'NASA', spoken: 'nah sah' }] },
+    })).not.toBe(buildTtsSegmentSettingsHash(settings));
   });
 });

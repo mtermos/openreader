@@ -29,6 +29,11 @@ import { StorageLimitMessage } from '@/components/StorageLimitMessage';
 import { CachedVoiceList, cachedVoiceChange } from '@/components/player/CachedVoiceList';
 import { useCachedVoices } from '@/hooks/audio/useCachedVoices';
 import { useSharedProviders } from '@/hooks/useSharedProviders';
+import { playbackLanguageLabel, playbackLanguageSpeed } from '@/lib/shared/language-playback-speed';
+import { bilingualExportClips, bilingualExportIdentity } from '@/lib/shared/bilingual-export';
+import { replayTargets } from '@/lib/shared/study-languages';
+import type { WordBankLanguage } from '@/lib/shared/word-bank';
+import { Checkbox } from '@/components/ui/checkbox';
 
 interface AudiobookExportModalProps {
   isOpen: boolean;
@@ -152,38 +157,60 @@ export function AudiobookExportModal({
     providerType,
     ttsModel,
     audioPlayerSpeed,
+    languagePlaybackSpeeds,
+    sentenceTranslations,
+    studyLanguages,
   } = useConfig();
   const {
     voice,
     voiceSpeed,
     documentLanguage,
     detectedDocumentLanguage,
+    resolvedLanguage,
     setAudioPlayerSpeedAndRestart,
     setBookVoiceAndRestart,
     isProcessing,
     resolveDocumentAudioExport,
     playbackPlanKey,
+    playbackSegments,
     clearSegmentCaches,
   } = useTTS();
   const cachedVoices = useCachedVoices(documentId, isOpen);
   const { providers } = useSharedProviders();
   const [exportFormat, setExportFormat] = useState<ExportFormat>('mp3');
-  const [localAudioPlayerSpeed, setLocalAudioPlayerSpeed] = useState(audioPlayerSpeed);
-  const [savedAudioPlayerSpeed, setSavedAudioPlayerSpeed] = useState(audioPlayerSpeed);
-  if (savedAudioPlayerSpeed !== audioPlayerSpeed) {
-    setSavedAudioPlayerSpeed(audioPlayerSpeed);
-    setLocalAudioPlayerSpeed(audioPlayerSpeed);
+  const spokenSpeed = playbackLanguageSpeed(languagePlaybackSpeeds, resolvedLanguage, audioPlayerSpeed);
+  const spokenLanguageLabel = playbackLanguageLabel(resolvedLanguage);
+  const [localAudioPlayerSpeed, setLocalAudioPlayerSpeed] = useState(spokenSpeed);
+  const [savedAudioPlayerSpeed, setSavedAudioPlayerSpeed] = useState(spokenSpeed);
+  if (savedAudioPlayerSpeed !== spokenSpeed) {
+    setSavedAudioPlayerSpeed(spokenSpeed);
+    setLocalAudioPlayerSpeed(spokenSpeed);
   }
+
+  const translationTargets = replayTargets(studyLanguages, resolvedLanguage);
+  const [bilingualTarget, setBilingualTarget] = useState<WordBankLanguage>(translationTargets[0] ?? 'en');
+  const translationTarget = translationTargets.includes(bilingualTarget) ? bilingualTarget : (translationTargets[0] ?? 'en');
+  const translationClips = useMemo(
+    () => bilingualExportClips(playbackSegments, sentenceTranslations, documentId, translationTarget),
+    [playbackSegments, sentenceTranslations, documentId, translationTarget],
+  );
+  const [speakTranslation, setSpeakTranslation] = useState(false);
+  const bilingualExport = speakTranslation && translationClips.length > 0
+    ? { target: translationTarget, clips: translationClips }
+    : undefined;
 
   const exportState = useAudiobookExport({
     documentId,
     isOpen,
     // A re-plan (such as after a PDF layout redo) resolves the export again.
     settingsKey: !isLoading && voice && playbackPlanKey
-      ? `${providerRef}|${ttsModel}|${voice}|${voiceSpeed}|${playbackPlanKey}` : null,
+      ? `${providerRef}|${ttsModel}|${voice}|${voiceSpeed}|${playbackPlanKey}|${bilingualExport ? bilingualExportIdentity(bilingualExport) : ''}` : null,
     format: exportFormat,
-    speed: audioPlayerSpeed,
-    resolve: resolveDocumentAudioExport,
+    speed: spokenSpeed,
+    resolve: (options, signal) => resolveDocumentAudioExport({
+      ...options,
+      ...(bilingualExport ? { bilingual: bilingualExport } : {}),
+    }, signal),
   });
   const {
     snapshot,
@@ -277,10 +304,10 @@ export function AudiobookExportModal({
       : null;
 
   const commitAudioPlayerSpeed = useCallback(() => {
-    if (localAudioPlayerSpeed !== audioPlayerSpeed) {
+    if (localAudioPlayerSpeed !== spokenSpeed) {
       setAudioPlayerSpeedAndRestart(localAudioPlayerSpeed);
     }
-  }, [audioPlayerSpeed, localAudioPlayerSpeed, setAudioPlayerSpeedAndRestart]);
+  }, [localAudioPlayerSpeed, setAudioPlayerSpeedAndRestart, spokenSpeed]);
 
   const handleDownload = useCallback(() => {
     if (snapshot?.downloadUrl) triggerDownload({ url: snapshot.downloadUrl, filename: snapshot.filename ?? '' });
@@ -375,6 +402,36 @@ export function AudiobookExportModal({
               </div>
             )}
 
+            {translationTargets.length > 0 && (
+              <SettingRow label="Translation">
+                <div className="flex items-center gap-2">
+                  {translationTargets.length > 1 && (
+                    <select
+                      aria-label="Translation language"
+                      className="rounded border border-line bg-surface px-2 py-1 text-sm"
+                      value={translationTarget}
+                      onChange={(event) => setBilingualTarget(event.target.value as WordBankLanguage)}
+                      disabled={isBuilding}
+                    >
+                      {translationTargets.map((language) => (
+                        <option key={language} value={language}>{playbackLanguageLabel(language)}</option>
+                      ))}
+                    </select>
+                  )}
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={speakTranslation && translationClips.length > 0}
+                      disabled={translationClips.length === 0 || isBuilding}
+                      onChange={(event) => setSpeakTranslation(event.target.checked)}
+                      aria-label={`Then speak each paragraph in ${playbackLanguageLabel(translationTarget) ?? 'the translation'}`}
+                      title={translationClips.length === 0 ? 'Save a translation for a paragraph first.' : undefined}
+                    />
+                    <span>Then {playbackLanguageLabel(translationTarget)}</span>
+                  </label>
+                </div>
+              </SettingRow>
+            )}
+
             <SettingRow label="Format">
               <SegmentedControl<ExportFormat>
                 value={exportFormat}
@@ -386,7 +443,7 @@ export function AudiobookExportModal({
             </SettingRow>
 
             <RangeField
-              label="Audiobook speed"
+              label={spokenLanguageLabel ? `${spokenLanguageLabel} audiobook speed` : 'Audiobook speed'}
               value={localAudioPlayerSpeed}
               min={0.5}
               max={3}

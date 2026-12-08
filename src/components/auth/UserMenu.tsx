@@ -8,6 +8,7 @@ import { getAuthClient } from '@/lib/client/auth-client';
 import { useRouter } from 'next/navigation';
 import { LogoutIcon, UserIcon } from '@/components/icons/Icons';
 import { ButtonLink, IconButton, SidebarNavLink, Tooltip } from '@/components/ui';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 type UserMenuVariant = 'toolbar' | 'sidebar';
 
@@ -23,6 +24,7 @@ export function UserMenu({
   const canSignUp = signupPolicy !== 'closed';
   const { data: session, isPending } = useAuthSession();
   const router = useRouter();
+  const { text } = useInterfaceLanguage();
 
   // Desktop has one owner: the shell would sign straight back in, the address is
   // a placeholder, and Settings already lists Profile, so there is no menu.
@@ -70,7 +72,7 @@ export function UserMenu({
     );
   }
 
-  const accountLabel = session.user.name || 'Account';
+  const accountLabel = session.user.name || text('account');
 
   if (variant === 'sidebar') {
     return (
@@ -79,17 +81,17 @@ export function UserMenu({
           href="/app/settings?section=account"
           compact
           className="min-w-0 flex-1 rounded-none border-0"
-          title="Account settings"
-          aria-label="Open account settings"
+          title={text('accountSettings')}
+          aria-label={text('accountSettings')}
           icon={<UserIcon className="h-3.5 w-3.5" />}
           label={accountLabel}
         />
-        <Tooltip label="Sign out">
+        <Tooltip label={text('signOut')}>
           <IconButton
             onClick={handleSignOut}
-            aria-label="Sign out"
+            aria-label={text('signOut')}
             size="xs"
-            className="h-auto w-8 self-stretch rounded-none border-l border-line-soft hover:bg-danger-wash hover:text-danger"
+            className="h-auto w-8 self-stretch rounded-none border-s border-line-soft hover:bg-danger-wash hover:text-danger"
           >
             <LogoutIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
           </IconButton>
@@ -100,10 +102,10 @@ export function UserMenu({
 
   return (
     <div className={`flex h-7 min-w-0 items-stretch overflow-hidden rounded-md border border-line bg-surface ${className}`}>
-      <Tooltip label="Account settings">
+      <Tooltip label={text('accountSettings')}>
       <Link
         href="/app/settings?section=account"
-        aria-label="Open account settings"
+        aria-label={text('accountSettings')}
         className="group flex min-w-0 items-center gap-1.5 px-2 text-[11px] font-medium text-foreground transition-colors duration-base hover:bg-accent-wash hover:text-accent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
       >
         <UserIcon className="h-3.5 w-3.5 shrink-0 text-soft transition-colors duration-base group-hover:text-accent" />
@@ -113,12 +115,12 @@ export function UserMenu({
       </Link>
       </Tooltip>
 
-      <Tooltip label="Sign out">
+      <Tooltip label={text('signOut')}>
         <IconButton
           onClick={handleSignOut}
-          aria-label="Sign out"
+          aria-label={text('signOut')}
           size="xs"
-          className="h-full w-7 rounded-none border-l border-line-soft hover:bg-danger-wash hover:text-danger"
+          className="h-full w-7 rounded-none border-s border-line-soft hover:bg-danger-wash hover:text-danger"
         >
           <LogoutIcon className="h-3.5 w-3.5" aria-hidden />
         </IconButton>

@@ -1,4 +1,7 @@
+'use client';
+
 import { DocumentList } from '@/components/doclist/DocumentList';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import type { UploadRequest } from '@/components/doclist/useDocumentListController';
 import { SettingsIcon } from '@/components/icons/Icons';
 import { SidebarNavLink } from '@/components/ui';
@@ -16,15 +19,16 @@ const Brand = () => (
 );
 
 export function HomeContent({ uploadTo }: { uploadTo?: UploadRequest } = {}) {
+  const { text } = useInterfaceLanguage();
   const appActions = (
     <div className="flex flex-col gap-0.5 w-full">
       <DesktopRestartToUpdateItem />
       <SidebarNavLink
         href="/app/settings"
         compact
-        aria-label="Settings"
+        aria-label={text('settings')}
         icon={<SettingsIcon className="h-3.5 w-3.5" />}
-        label="Settings"
+        label={text('settings')}
       />
       <UserMenu variant="sidebar" />
     </div>

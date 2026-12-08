@@ -7,6 +7,7 @@ import { queryKeys } from '@/lib/client/query-keys';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { type TtsProviderType } from '@openreader/tts/provider-catalog';
 import { resolveTtsProviderModelPolicy } from '@openreader/tts/provider-policy';
+import { keepReaderKokoroVoices } from '@/lib/shared/reader-languages';
 
 /**
  * Custom hook for managing TTS voices
@@ -23,11 +24,12 @@ export function useVoiceManagement(
   const { data: session, isPending: isSessionPending } = useAuthSession();
   const effectiveProviderRef = providerRef || 'openai';
   const effectiveModel = ttsModel || 'tts-1';
-  const fallbackVoices = useMemo(() => resolveTtsProviderModelPolicy({
+  const policy = useMemo(() => resolveTtsProviderModelPolicy({
     providerRef: providerRef || '',
     providerType,
     model: effectiveModel,
-  }).defaultVoices, [effectiveModel, providerRef, providerType]);
+  }), [effectiveModel, providerRef, providerType]);
+  const fallbackVoices = policy.defaultVoices;
   const query = useQuery({
     queryKey: queryKeys.ttsVoices(session?.user?.id ?? 'no-session', effectiveProviderRef, effectiveModel),
     queryFn: ({ signal }) => getVoices({
@@ -36,11 +38,12 @@ export function useVoiceManagement(
     }, signal),
     enabled: !isSessionPending,
   });
-  const availableVoices = query.isPending
+  const listedVoices = query.isPending
     ? []
     : query.data?.voices?.length
       ? query.data.voices
       : fallbackVoices;
+  const availableVoices = policy.isKokoroModel ? keepReaderKokoroVoices(listedVoices) : listedVoices;
   useEffect(() => {
     if (query.error) console.error('Error fetching voices:', query.error);
   }, [query.error]);

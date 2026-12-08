@@ -1,5 +1,9 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import { Button } from './button';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { interfaceSaveLabel, interfaceUnsavedChanges } from '@/lib/shared/interface-language';
 
 /**
  * The floating bar a settings panel shows while it has unsaved edits. It sticks
@@ -23,19 +27,20 @@ export function SaveBar({
   /** Extra actions placed before Discard. */
   children?: ReactNode;
 }) {
+  const { language, text } = useInterfaceLanguage();
   return (
     <div
       role="region"
-      aria-label="Unsaved changes"
+      aria-label={text('unsavedChanges')}
       className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-solid px-3 py-2 shadow-elev-3"
     >
       <p className="text-xs text-soft">
-        {count === undefined ? 'Unsaved changes' : `${count} unsaved change${count === 1 ? '' : 's'}`}
+        {interfaceUnsavedChanges(language, count)}
       </p>
       <div className="flex gap-2">
         {children}
         <Button onClick={onDiscard} disabled={saving} variant="secondary" size="sm">
-          Discard
+          {text('discard')}
         </Button>
         <Button
           onClick={onSave}
@@ -44,7 +49,7 @@ export function SaveBar({
           variant="primary"
           size="sm"
         >
-          {saving ? 'Saving…' : count === undefined ? 'Save' : `Save (${count})`}
+          {interfaceSaveLabel(language, saving, count)}
         </Button>
       </div>
     </div>
