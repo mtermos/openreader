@@ -10,6 +10,8 @@ import {
   type SleepTimer,
 } from '@/lib/client/tts/sleep-timer';
 import { chapterIndexForOrdinal, type ReaderChapter } from '@openreader/tts/chapters';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { interfaceMinutes } from '@/lib/shared/interface-language';
 
 const rowClass = 'flex w-full items-center rounded-md px-2 py-1.5 text-left text-xs text-foreground hover:bg-accent-wash hover:text-accent';
 
@@ -47,6 +49,8 @@ export function SleepTimerControl({
   }, [timer]);
 
   const view = sleepTimerView({ timer, nowMs, ordinal: currentOrdinal, playbackTimeMs, segments });
+  const { language, text } = useInterfaceLanguage();
+  const sleepLabel = view.active ? `${text('sleepTimer')} ${view.label}` : text('sleepTimer');
 
   useEffect(() => {
     if (!view.due) return;
@@ -58,10 +62,10 @@ export function SleepTimerControl({
     <PopoverRoot className="relative">
       {({ close }) => (
         <>
-          <Tooltip label={view.active ? `Sleep timer ${view.label}` : 'Sleep timer'} side="top">
+          <Tooltip label={sleepLabel} side="top">
             <PopoverTrigger
               disabled={disabled}
-              aria-label={view.active ? `Sleep timer ${view.label}` : 'Sleep timer'}
+              aria-label={sleepLabel}
               aria-pressed={view.active}
               className={cn(
                 'inline-flex items-center gap-1 px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm',
@@ -69,11 +73,11 @@ export function SleepTimerControl({
               )}
             >
               <ClockIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-              <span className="tabular-nums">{view.active ? view.label : 'Sleep'}</span>
+              <span className="tabular-nums">{view.active ? view.label : text('sleep')}</span>
             </PopoverTrigger>
           </Tooltip>
           <PopoverSurface anchor="top" className="w-44" flush>
-            <div className="p-1" role="group" aria-label="Sleep timer">
+            <div className="p-1" role="group" aria-label={text('sleepTimer')}>
               {SLEEP_TIMER_MINUTES.map((minutes) => (
                 <button
                   key={minutes}
@@ -86,7 +90,7 @@ export function SleepTimerControl({
                     close();
                   }}
                 >
-                  {minutes} minutes
+                  {interfaceMinutes(language, minutes)}
                 </button>
               ))}
               <button
@@ -99,11 +103,11 @@ export function SleepTimerControl({
                   close();
                 }}
               >
-                End of chapter
+                {text('endOfChapter')}
               </button>
               {view.active ? (
                 <button type="button" className={rowClass} onClick={() => { setTimer({ kind: 'off' }); close(); }}>
-                  Turn off
+                  {text('turnOff')}
                 </button>
               ) : null}
             </div>

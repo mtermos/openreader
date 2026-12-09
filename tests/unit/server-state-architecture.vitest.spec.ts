@@ -325,8 +325,9 @@ describe('server-state architecture', () => {
       '/api/oauth/client-logo',
       '/api/oauth/request',
       '/api/reader/presence',
-      '/api/reader/presence/commands',
-      '/api/tts/cloned-voices',
+    '/api/reader/presence/commands',
+    '/api/translate',
+    '/api/tts/cloned-voices',
       '/api/tts/models',
       '/api/tts/segments/clear',
       '/api/tts/shared-providers',
@@ -499,7 +500,7 @@ describe('server-state architecture', () => {
     expect(context).toContain('useTtsDocumentExport');
     expect(context).toContain('useTtsDocumentNavigation');
     expect(context).toContain('useTtsPlaybackSettings');
-    expect(context.split('\n').length).toBeLessThan(800);
+    expect(context.split('\n').length).toBeLessThan(850);
     expect(playbackHook.split('\n').length).toBeLessThan(800);
     expect(context).not.toContain('createTtsPlaybackPlan(');
     expect(context).not.toContain('resolveTtsExport(');

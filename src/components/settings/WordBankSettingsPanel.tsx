@@ -4,7 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useConfig } from '@/contexts/ConfigContext';
 import { READER_LANGUAGES } from '@/lib/shared/reader-languages';
-import { normalizeWordBank, wordBankText, wordPlacePath, type WordBankEntry, type WordBankLanguage, type WordKnowledge } from '@/lib/shared/word-bank';
+import { clozeWorksheet, normalizeWordBank, wordBankText, wordPlacePath, type WordBankEntry, type WordBankLanguage, type WordKnowledge } from '@/lib/shared/word-bank';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import { normalizeStudyLanguages, pairEntries } from '@/lib/shared/study-languages';
 import { WordReview } from './WordReview';
 
@@ -16,6 +17,7 @@ const fieldClass = 'w-full rounded-md border border-line-soft bg-surface px-2 py
  */
 export function WordBankSettingsPanel() {
   const { studyLanguages, wordBank, updateConfigKey } = useConfig();
+  const { text } = useInterfaceLanguage();
   const visibleWords = pairEntries(wordBank, studyLanguages);
   const [word, setWord] = useState('');
   const [translation, setTranslation] = useState('');
@@ -57,12 +59,12 @@ export function WordBankSettingsPanel() {
     save(next);
   };
 
-  const download = () => {
-    const blob = new Blob([wordBankText(wordBank)], { type: 'text/plain;charset=utf-8' });
+  const download = (kind: 'bank' | 'cloze') => {
+    const blob = new Blob([kind === 'cloze' ? clozeWorksheet(visibleWords) : wordBankText(wordBank)], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'word-bank.txt';
+    link.download = kind === 'cloze' ? 'cloze-sheet.txt' : 'word-bank.txt';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -161,9 +163,14 @@ export function WordBankSettingsPanel() {
       </form>
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium text-foreground">Saved words</h3>
-        <button type="button" className="text-sm text-accent disabled:opacity-40" disabled={wordBank.length === 0} onClick={download}>
-          Download word, translation, and sentence
-        </button>
+        <div className="flex flex-wrap justify-end gap-3">
+          <button type="button" className="text-sm text-accent disabled:opacity-40" disabled={visibleWords.length === 0} onClick={() => download('cloze')}>
+            {text('clozeSheet')}
+          </button>
+          <button type="button" className="text-sm text-accent disabled:opacity-40" disabled={wordBank.length === 0} onClick={() => download('bank')}>
+            Download word, translation, and sentence
+          </button>
+        </div>
       </div>
       {visibleWords.length === 0 ? <p className="text-sm text-soft">No saved words for this source and these targets.</p> : (
         <ul className="divide-y divide-line-soft rounded-lg border border-line bg-background">

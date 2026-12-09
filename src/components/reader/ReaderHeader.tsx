@@ -4,6 +4,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Header } from '@/components/Header';
 import { ButtonLink } from '@/components/ui';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 /** The reader's top bar. The way back to the library works in every reader state. */
 export function ReaderHeader({
@@ -15,14 +16,15 @@ export function ReaderHeader({
   right?: ReactNode;
   onBackToDocuments: (event: MouseEvent) => void;
 }) {
+  const { text } = useInterfaceLanguage();
   return (
     <Header
       left={
-        <ButtonLink href="/app" variant="secondary" size="sm" className="gap-2" aria-label="Back to documents" onClick={onBackToDocuments}>
-          <svg className="w-3 h-3" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24">
+        <ButtonLink href="/app" variant="secondary" size="sm" className="gap-2" aria-label={text('backToDocuments')} onClick={onBackToDocuments}>
+          <svg className="w-3 h-3 rtl:-scale-x-100" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
-          Documents
+          {text('documents')}
         </ButtonLink>
       }
       title={title}

@@ -48,6 +48,17 @@ const segment: CanonicalTtsSegment = {
 let root: Root;
 let container: HTMLElement;
 
+function readerConfig(preferences: Record<string, unknown>) {
+  return {
+    loadRemoteImages: false,
+    studyLanguages: { source: 'en', targets: ['fr'] },
+    wordBank: [],
+    interfaceLanguage: 'en',
+    updateConfig: vi.fn(),
+    ...preferences,
+  };
+}
+
 beforeEach(() => {
   const dom = parseHTML('<html><body><div id="root"></div><div id="text"><p>The <strong>quick</strong> brown fox</p><p>Next sentence</p></div></body></html>');
   vi.stubGlobal('window', dom.window);
@@ -56,6 +67,11 @@ beforeEach(() => {
   vi.stubGlobal('HTMLElement', dom.window.HTMLElement);
   vi.stubGlobal('NodeFilter', { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ef4444' }));
+  vi.stubGlobal('MutationObserver', class {
+    observe() {}
+    disconnect() {}
+    takeRecords() { return []; }
+  });
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ top: 0, bottom: 200 }) as DOMRect;
   dom.window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -125,7 +141,7 @@ describe('flowing text reader preferences', () => {
     let blocks: HtmlBlock[] = [{ index: 0, anchorId: 'first-block', kind: 'paragraph',
       raw: 'The **quick** brown fox', plainText: alignment.sentence }];
     for (const [segmentEnabled, wordEnabled] of [[true, true], [false, true], [false, false], [true, false], [true, true]]) {
-      reader.config.mockReturnValue({ htmlHighlightEnabled: segmentEnabled, htmlWordHighlightEnabled: wordEnabled });
+      reader.config.mockReturnValue(readerConfig({ htmlHighlightEnabled: segmentEnabled, htmlWordHighlightEnabled: wordEnabled }));
       await act(async () => root.render(createElement(HTMLViewer, { blocks, format: 'markdown', onReady, onError })));
       const rendered = document.getElementById('root')!;
       expect(Boolean(rendered.querySelector(`.${HTML_SENTENCE_CLASS}`))).toBe(segmentEnabled);
@@ -139,7 +155,7 @@ describe('flowing text reader preferences', () => {
   });
 
   test('word-only initial readiness reports a missing segment mapping', async () => {
-    reader.config.mockReturnValue({ htmlHighlightEnabled: false, htmlWordHighlightEnabled: true });
+    reader.config.mockReturnValue(readerConfig({ htmlHighlightEnabled: false, htmlWordHighlightEnabled: true }));
     const blocks: HtmlBlock[] = [{ index: 0, anchorId: 'first-block', kind: 'paragraph',
       raw: 'Entirely different content', plainText: 'Entirely different content' }];
     const onReady = vi.fn();
@@ -153,8 +169,8 @@ describe('flowing text reader preferences', () => {
     for (const format of ['text', 'markdown'] as const) {
       test.each([[false, false], [false, true], [true, false], [true, true]])(
         `${readerType} ${format}: segment %s and word %s`, async (segmentEnabled, wordEnabled) => {
-          reader.config.mockReturnValue({ [`${readerType}HighlightEnabled`]: segmentEnabled,
-            [`${readerType}WordHighlightEnabled`]: wordEnabled });
+          reader.config.mockReturnValue(readerConfig({ [`${readerType}HighlightEnabled`]: segmentEnabled,
+            [`${readerType}WordHighlightEnabled`]: wordEnabled }));
           const blocks: HtmlBlock[] = [{ index: 0, anchorId: 'first-block', kind: 'paragraph',
             raw: 'The **quick** brown fox', plainText: alignment.sentence }];
           const onReady = vi.fn();

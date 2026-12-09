@@ -3,7 +3,13 @@ import type { TTSSentenceAlignment, TTSSegmentLocator } from './types';
 export type BracketedTextMode = 'off' | 'square' | 'parentheses' | 'both';
 /** A written form and the words the voice should say instead. */
 export type Pronunciation = { phrase: string; spoken: string };
-export type SpeechTextOptions = { citations: boolean; brackets: BracketedTextMode; pronunciations?: Pronunciation[] };
+export type SpeechTextOptions = {
+  citations: boolean;
+  brackets: BracketedTextMode;
+  pronunciations?: Pronunciation[];
+  /** Speak an English, French, or Arabic quotation in its own language on this timeline. */
+  quotations?: boolean;
+};
 export const DEFAULT_SPEECH_TEXT: SpeechTextOptions = { citations: false, brackets: 'off' };
 export const BRACKETED_TEXT_MODES = ['off', 'square', 'parentheses', 'both'] as const;
 const MAX_PRONUNCIATIONS = 40;
@@ -41,6 +47,8 @@ export function normalizeSpeechText(value: unknown): SpeechTextOptions {
     brackets: BRACKETED_TEXT_MODES.includes(raw.brackets as BracketedTextMode)
       ? raw.brackets as BracketedTextMode : 'off',
     ...(pronunciations.length > 0 ? { pronunciations } : {}),
+    // Absent unless enabled, so existing audio keeps its cache key.
+    ...(raw.quotations === true ? { quotations: true } : {}),
   };
 }
 
@@ -51,11 +59,12 @@ export function normalizeSpeechTextOverride(value: unknown): Partial<SpeechTextO
     ...(typeof raw.citations === 'boolean' ? { citations: raw.citations } : {}),
     ...(BRACKETED_TEXT_MODES.includes(raw.brackets as BracketedTextMode) ? { brackets: raw.brackets as BracketedTextMode } : {}),
     ...(pronunciations.length > 0 ? { pronunciations } : {}),
+    ...(raw.quotations === true ? { quotations: true } : raw.quotations === false ? { quotations: false } : {}),
   };
 }
 
 export function speechTextEnabled(options: SpeechTextOptions): boolean {
-  return options.citations || options.brackets !== 'off' || (options.pronunciations?.length ?? 0) > 0;
+  return options.citations || options.brackets !== 'off' || (options.pronunciations?.length ?? 0) > 0 || options.quotations === true;
 }
 
 const WORD_CHAR = /[\p{L}\p{N}]/u;

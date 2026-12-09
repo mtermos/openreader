@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Tooltip, cn } from '@/components/ui';
 import { sentenceRepeatHold, type RepeatHoldSegment } from '@/lib/client/tts/sentence-repeat-hold';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 /**
  * After each spoken sentence, pause on the same timeline long enough to say
@@ -76,20 +77,21 @@ export function SentenceRepeatControl({
     if (timerRef.current !== null) clearTimeout(timerRef.current);
   }, []);
 
+  const { text } = useInterfaceLanguage();
   return (
-    <Tooltip label={holding ? 'Your turn to say the sentence' : 'Pause after each sentence so you can say it'} side="top">
+    <Tooltip label={holding ? text('yourTurnLabel') : text('sayItHint')} side="top">
       <button
         type="button"
         disabled={disabled}
         aria-pressed={enabled}
-        aria-label={holding ? 'Your turn to say the sentence' : 'Pause after each sentence'}
+        aria-label={holding ? text('yourTurnLabel') : text('sayItLabel')}
         className={cn(
           'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
           enabled ? 'text-accent' : 'text-soft',
         )}
         onClick={() => setEnabled((value) => !value)}
       >
-        {holding ? 'Your turn' : 'Say it'}
+        {holding ? text('yourTurn') : text('sayIt')}
       </button>
     </Tooltip>
   );

@@ -109,6 +109,58 @@ const MESSAGES = {
   bookmarksFailed: { en: 'Bookmarks could not be loaded.', fr: 'Les signets n’ont pas pu être chargés.', ar: 'تعذر تحميل العلامات.' },
   bookmarkName: { en: 'Bookmark name', fr: 'Nom du signet', ar: 'اسم العلامة' },
   readingStatus: { en: 'Reading status', fr: 'État de lecture', ar: 'حالة القراءة' },
+  documents: { en: 'Documents', fr: 'Documents', ar: 'المستندات' },
+  backToDocuments: { en: 'Back to documents', fr: 'Retour aux documents', ar: 'العودة إلى المستندات' },
+  play: { en: 'Play', fr: 'Lecture', ar: 'تشغيل' },
+  pause: { en: 'Pause', fr: 'Pause', ar: 'إيقاف مؤقت' },
+  cancelLoading: { en: 'Cancel playback loading', fr: 'Annuler la préparation', ar: 'إلغاء التجهيز' },
+  preparingAudio: { en: 'Preparing audio…', fr: 'Préparation du son…', ar: 'جارٍ تجهيز الصوت…' },
+  loadingAudio: { en: 'Loading audio…', fr: 'Chargement du son…', ar: 'جارٍ تحميل الصوت…' },
+  loading: { en: 'Loading', fr: 'Chargement', ar: 'جارٍ التحميل' },
+  playing: { en: 'Playing', fr: 'En lecture', ar: 'قيد التشغيل' },
+  paused: { en: 'Paused', fr: 'En pause', ar: 'متوقف مؤقتًا' },
+  repeatSentence: { en: 'Repeat sentence', fr: 'Répéter la phrase', ar: 'إعادة الجملة' },
+  skipBackward: { en: 'Skip backward', fr: 'Phrase précédente', ar: 'الجملة السابقة' },
+  skipForward: { en: 'Skip forward', fr: 'Phrase suivante', ar: 'الجملة التالية' },
+  playbackPosition: { en: 'Playback position', fr: 'Position de lecture', ar: 'موضع التشغيل' },
+  undoScrub: { en: 'Undo scrub', fr: 'Annuler le déplacement', ar: 'التراجع عن التمرير' },
+  undo: { en: 'Undo', fr: 'Annuler', ar: 'تراجع' },
+  undoScrubHint: { en: 'Return to where you were before scrubbing', fr: 'Revenir à l’endroit d’avant le déplacement', ar: 'العودة إلى الموضع قبل التمرير' },
+  noReadableText: { en: 'No readable text', fr: 'Aucun texte à lire', ar: 'لا نص للقراءة' },
+  sideBySide: { en: 'Side by side', fr: 'Côte à côte', ar: 'جنبًا إلى جنب' },
+  dictate: { en: 'Dictate', fr: 'Dicter', ar: 'إملاء' },
+  dictateLabel: { en: 'Dictate this sentence', fr: 'Dicter cette phrase', ar: 'إملاء هذه الجملة' },
+  dictateHint: { en: 'Hide the text and type the sentence you just heard', fr: 'Masquer le texte et taper la phrase entendue', ar: 'أخفِ النص واكتب الجملة التي سمعتها' },
+  rebuild: { en: 'Rebuild', fr: 'Recomposer', ar: 'إعادة التركيب' },
+  rebuildLabel: { en: 'Rebuild this sentence', fr: 'Recomposer cette phrase', ar: 'إعادة تركيب هذه الجملة' },
+  rebuildHint: { en: 'Put the words of this sentence back in order', fr: 'Remettre les mots de cette phrase dans l’ordre', ar: 'أعد كلمات هذه الجملة إلى ترتيبها' },
+  sayIt: { en: 'Say it', fr: 'À vous', ar: 'قلها' },
+  yourTurn: { en: 'Your turn', fr: 'À votre tour', ar: 'دورك' },
+  sayItLabel: { en: 'Pause after each sentence', fr: 'Pause après chaque phrase', ar: 'توقف بعد كل جملة' },
+  yourTurnLabel: { en: 'Your turn to say the sentence', fr: 'À vous de dire la phrase', ar: 'دورك لقول الجملة' },
+  sayItHint: { en: 'Pause after each sentence so you can say it', fr: 'Une pause après chaque phrase pour la dire', ar: 'توقف بعد كل جملة لتقولها' },
+  sleep: { en: 'Sleep', fr: 'Veille', ar: 'النوم' },
+  sleepTimer: { en: 'Sleep timer', fr: 'Minuteur', ar: 'مؤقت النوم' },
+  endOfChapter: { en: 'End of chapter', fr: 'Fin du chapitre', ar: 'نهاية الفصل' },
+  turnOff: { en: 'Turn off', fr: 'Arrêter', ar: 'إيقاف' },
+  saveWord: { en: 'Save word', fr: 'Enregistrer le mot', ar: 'حفظ الكلمة' },
+  savePhrase: { en: 'Save phrase', fr: 'Enregistrer l’expression', ar: 'حفظ العبارة' },
+  wordOrPhrase: { en: 'Word or phrase', fr: 'Mot ou expression', ar: 'كلمة أو عبارة' },
+  sameSense: { en: 'Same sense', fr: 'Même sens', ar: 'نفس المعنى' },
+  clozeSheet: { en: 'Download a cloze sheet', fr: 'Télécharger une fiche à trous', ar: 'تنزيل ورقة فراغات' },
+  minutes: { en: 'minutes', fr: 'minutes', ar: 'دقائق' },
+  minute: { en: 'minute', fr: 'minute', ar: 'دقيقة' },
+  readerSettings: { en: 'Reader Settings', fr: 'Réglages de lecture', ar: 'إعدادات القراءة' },
+  language: { en: 'Language', fr: 'Langue', ar: 'اللغة' },
+  automaticLanguage: { en: 'Automatic (voice or metadata)', fr: 'Automatique (voix ou métadonnées)', ar: 'تلقائي (الصوت أو البيانات)' },
+  detectedLanguage: { en: 'Detected', fr: 'Détecté', ar: 'المكتشفة' },
+  skipWhenReading: { en: 'Skip when reading aloud', fr: 'Ignorer à la lecture', ar: 'تخطي عند القراءة بصوت' },
+  citations: { en: 'Citations', fr: 'Citations', ar: 'الاستشهادات' },
+  skipCitations: { en: 'Skip citations', fr: 'Ignorer les citations', ar: 'تخطي الاستشهادات' },
+  bracketedText: { en: 'Bracketed text', fr: 'Texte entre parenthèses', ar: 'النص بين الأقواس' },
+  skipBracketed: { en: 'Skip bracketed text', fr: 'Ignorer le texte entre parenthèses', ar: 'تخطي النص بين الأقواس' },
+  quotations: { en: 'Quotations', fr: 'Citations entre guillemets', ar: 'الاقتباسات' },
+  speakQuotations: { en: 'Speak quotations in their own language', fr: 'Lire les citations dans leur langue', ar: 'قراءة الاقتباسات بلغتها' },
 } as const;
 
 export type InterfaceMessageKey = keyof typeof MESSAGES;
@@ -176,6 +228,22 @@ export function interfaceUnsavedChanges(language: InterfaceLanguage, count?: num
   if (language === 'fr') return count === 1 ? '1 modification non enregistrée' : `${count} modifications non enregistrées`;
   if (language === 'ar') return count === 1 ? 'تغيير واحد غير محفوظ' : `${count} تغييرات غير محفوظة`;
   return `${count} unsaved change${count === 1 ? '' : 's'}`;
+}
+
+export function interfaceListeningStreak(language: InterfaceLanguage, count: number): string {
+  if (language === 'fr') return count === 1 ? '1 jour d’écoute' : `${count} jours d’écoute`;
+  if (language === 'ar') return count === 1 ? 'يوم استماع واحد' : `${count} أيام استماع`;
+  return count === 1 ? '1 day listening streak' : `${count} day listening streak`;
+}
+
+export function interfaceMinutes(language: InterfaceLanguage, count: number): string {
+  if (language === 'ar') {
+    if (count === 1) return 'دقيقة واحدة';
+    if (count === 2) return 'دقيقتان';
+    return `${count} دقائق`;
+  }
+  if (language === 'fr') return count === 1 ? '1 minute' : `${count} minutes`;
+  return count === 1 ? '1 minute' : `${count} minutes`;
 }
 
 export function interfaceSaveLabel(language: InterfaceLanguage, saving: boolean, count?: number): string {

@@ -65,8 +65,10 @@ describe('settings ownership', () => {
     const route = source('src/app/(app)/app/settings/page.tsx');
 
     expect(userMenu).toContain('href="/app/settings?section=account"');
-    expect(userMenu).toContain('aria-label="Open account settings"');
-    expect(userMenu).toContain('aria-label="Sign out"');
+    expect(userMenu).toContain("text('accountSettings')");
+    expect(userMenu).toContain("text('signOut')");
+    expect(userMenu).toContain('aria-label={text(\'accountSettings\')}');
+    expect(userMenu).toContain('aria-label={text(\'signOut\')}');
     expect(userMenu).not.toContain('Disconnect account');
     expect(route).toContain('initialSection={section}');
   });

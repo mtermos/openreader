@@ -149,4 +149,48 @@ describe('local Kokoro segment timing', () => {
     );
     expect(mocks.runAlignment).toHaveBeenCalled();
   });
+
+  test('speaks a French quotation with Supertonic and keeps the English sentence on one timeline', async () => {
+    let sidecar: TtsPlaybackSegmentMetadata | null = null;
+    const writes: TtsPlaybackSegmentMetadata[] = [];
+    const putAudioObject = vi.fn(async () => undefined);
+    const { generateExplicitTtsPlaybackSegments } = await import('../../src/jobs/playback/segment-generation');
+    await generateExplicitTtsPlaybackSegments({
+      request: {
+        sessionId: 'session-1', userId: 'user-1', storageUserId: 'user-1', documentId: 'document-1',
+        documentVersion: 1, readerType: 'html', settingsHash: 'settings-1', planObjectKey: 'plan-key',
+        generationExtent: 'window', planning: {},
+        settingsJson: { providerRef: 'kokoro-local', providerType: 'kokoro-local', ttsModel: 'kokoro',
+          voice: 'af_heart', nativeSpeed: 1, ttsInstructions: '', language: 'en',
+          speechText: { citations: false, brackets: 'off', quotations: true } },
+      },
+      sessionInstanceId: 'instance-1', s3Prefix: 'openreader',
+      segments: [{ ordinal: 4, text: 'He said «bonjour le monde» today.', locator: { readerType: 'html', location: '1' } }],
+      putAudioObject, audioObjectExists: vi.fn(async () => false),
+      playbackStorage: { artifacts: {
+        readSegmentMetadata: async () => sidecar,
+        putSegmentMetadata: async (metadata: TtsPlaybackSegmentMetadata) => {
+          sidecar = metadata;
+          writes.push(metadata);
+          return 'sidecar';
+        },
+        getScopeEpoch: async () => 0,
+      } } as unknown as TtsPlaybackStorage,
+      synthesisTimeoutMs: 30_000,
+    });
+
+    expect(mocks.synthesizeKokoro).toHaveBeenCalledTimes(2);
+    expect(mocks.synthesizeSupertonic).toHaveBeenCalledWith(
+      { text: '«bonjour le monde»', language: 'fr', voice: 'af_heart', speed: 1 },
+      expect.any(AbortSignal),
+      undefined,
+    );
+    expect(mocks.prepareSupertonic).toHaveBeenCalled();
+    expect(mocks.runAlignment).not.toHaveBeenCalled();
+    const joined = Buffer.concat([Buffer.from('kokoro-mp3'), Buffer.from('kokoro-mp3'), Buffer.from('kokoro-mp3')]);
+    expect(putAudioObject).toHaveBeenCalledWith(expect.any(String), joined);
+    const completed = writes.find((write) => write.status === 'completed');
+    expect(completed?.alignment?.sentence).toBe('He said «bonjour le monde» today.');
+    expect(completed?.alignment?.words.length).toBeGreaterThan(1);
+  });
 });

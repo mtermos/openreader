@@ -25,6 +25,7 @@ interface ConfigContextType {
   sentenceTranslations: AppConfigValues['sentenceTranslations'];
   translationModel: AppConfigValues['translationModel'];
   interfaceLanguage: AppConfigValues['interfaceLanguage'];
+  listeningStreak: AppConfigValues['listeningStreak'];
   voice: string;
   epubTheme: boolean;
   playbackShortcuts: boolean;
@@ -118,6 +119,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       sentenceTranslations: config.sentenceTranslations,
       translationModel: config.translationModel,
       interfaceLanguage: config.interfaceLanguage,
+      listeningStreak: config.listeningStreak,
       voice: config.voice,
       epubTheme: config.epubTheme,
       playbackShortcuts: config.playbackShortcuts,

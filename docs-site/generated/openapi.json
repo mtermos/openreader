@@ -6251,6 +6251,10 @@
                     "spoken"
                   ]
                 }
+              },
+              "quotations": {
+                "type": "boolean",
+                "description": "Speak an English, French, or Arabic quotation in its own language. The sentence stays one segment of the same timeline."
               }
             },
             "required": [

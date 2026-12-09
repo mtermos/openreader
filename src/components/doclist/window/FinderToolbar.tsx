@@ -36,7 +36,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { formatDocumentSize } from '@/components/doclist/formatSize';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
-import { interfaceItemCount } from '@/lib/shared/interface-language';
+import { interfaceItemCount, interfaceListeningStreak } from '@/lib/shared/interface-language';
+import { useConfig } from '@/contexts/ConfigContext';
 
 interface FinderToolbarProps {
   viewMode: ViewMode;
@@ -98,6 +99,7 @@ export function FinderToolbar({
 }: FinderToolbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const { language, text } = useInterfaceLanguage();
+  const { listeningStreak } = useConfig();
   const viewButtons: Array<{ value: ViewMode; label: string; Icon: typeof IconsViewIcon }> = [
     { value: 'icons', label: text('icons'), Icon: IconsViewIcon },
     { value: 'list', label: text('list'), Icon: ListViewIcon },
@@ -280,6 +282,12 @@ export function FinderToolbar({
           <span className="hidden sm:inline">{interfaceItemCount(language, itemCount)}</span>
           <span className="mx-1 text-faint">•</span>
           {formatDocumentSize(totalSize)}
+          {listeningStreak.streak > 0 ? (
+            <>
+              <span className="mx-1 text-faint">•</span>
+              <span>{interfaceListeningStreak(language, listeningStreak.streak)}</span>
+            </>
+          ) : null}
         </span>
 
         <SearchField
