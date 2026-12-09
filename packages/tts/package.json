@@ -21,6 +21,7 @@
     "./provider-catalog": "./src/provider-catalog.ts",
     "./provider-policy": "./src/provider-policy.ts",
     "./language": "./src/language.ts",
+    "./quotation-languages": "./src/quotation-languages.ts",
     "./segment-plan": "./src/segment-plan.ts",
     "./pdf-sources": "./src/pdf-sources.ts",
     "./html-blocks": "./src/html-blocks.ts",

@@ -16,6 +16,7 @@ import type { StudyLanguages } from '@/lib/shared/study-languages';
 import type { SentenceTranslation } from '@/lib/shared/sentence-translation';
 import type { TranslationModel } from '@/lib/shared/translation-model';
 import type { InterfaceLanguage } from '@/lib/shared/interface-language';
+import type { ListeningStreak } from '@/lib/shared/listening-streak';
 
 export type ViewType = 'single' | 'dual' | 'scroll';
 
@@ -52,6 +53,8 @@ export interface AppConfigValues {
   translationModel: TranslationModel;
   /** Menus, buttons, settings, and the library. A book's language is separate. */
   interfaceLanguage: InterfaceLanguage;
+  /** Days in a row the reader was actually played. */
+  listeningStreak: ListeningStreak;
   voice: string;
   epubTheme: boolean;
   /** Space, arrow and speed keys control playback in readers. */
@@ -115,6 +118,7 @@ export function getAppConfigDefaults(): AppConfigValues {
     sentenceTranslations: [],
     translationModel: { placement: 'local', model: '', providerRef: '', baseUrl: '' },
     interfaceLanguage: 'en',
+    listeningStreak: { streak: 0, lastDay: null },
     voice: '',
     epubTheme: false,
     playbackShortcuts: true,

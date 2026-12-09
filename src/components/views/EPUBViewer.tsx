@@ -11,8 +11,11 @@ import type { EpubDocumentState } from '@/app/(app)/epub/[id]/useEpubDocument';
 import { hardenEpubSection } from '@/lib/client/epub/epub-section-hardening';
 import { unlockPageAudioOnGesture } from '@/lib/client/tts/page-audio';
 import { relayEpubKeyDown } from '@/hooks/audio/usePlaybackKeyboardControls';
-import { readerLanguageIsArabic, readerLanguageIsFrench } from '@/lib/shared/reader-languages';
+import { offerReaderLanguage, readerLanguageIsArabic, readerLanguageIsFrench } from '@/lib/shared/reader-languages';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { interfaceText } from '@/lib/shared/interface-language';
 import { attachArabicVowelMarks } from '@/hooks/useArabicVowelMarks';
+import { attachCognates } from '@/lib/client/cognates';
 import { attachFalseFriends } from '@/lib/client/false-friends';
 import { attachGlossaryHover } from '@/lib/client/glossary-hover';
 import { attachKnowledgeMarks } from '@/lib/client/knowledge-marks';
@@ -204,6 +207,26 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
       unbinders.forEach((unbind) => unbind());
     };
   }, [activeRendition, french]);
+  const { language: interfaceLanguage } = useInterfaceLanguage();
+  const cognateBooks = french || offerReaderLanguage(resolvedLanguage) === 'en';
+  const cognateLabel = interfaceText(interfaceLanguage, 'sameSense');
+  useEffect(() => {
+    if (!cognateBooks || !activeRendition) return;
+    const unbinders = new Map<Document, () => void>();
+    const bind = (contents: Contents) => {
+      const root = contents?.document?.body;
+      const doc = contents?.document;
+      if (!doc || !root || unbinders.has(doc)) return;
+      unbinders.set(doc, attachCognates(root, cognateLabel));
+    };
+    const current = activeRendition.getContents() as unknown as Contents | Contents[];
+    (Array.isArray(current) ? current : [current]).forEach(bind);
+    activeRendition.hooks.content.register(bind);
+    return () => {
+      activeRendition.hooks.content.deregister(bind);
+      unbinders.forEach((unbind) => unbind());
+    };
+  }, [activeRendition, cognateBooks, cognateLabel]);
   useEffect(() => {
     if (!activeRendition) return;
     const unbinders = new Map<Document, () => void>();

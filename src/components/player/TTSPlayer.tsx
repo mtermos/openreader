@@ -114,7 +114,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
   // until the replacement plan is adopted.
   const playbackReady = rendererPlaybackReady && playbackPlanReady;
   const { playbackShortcuts } = useConfig();
-  const { language: interfaceLanguage, direction: interfaceDirection } = useInterfaceLanguage();
+  const { language: interfaceLanguage, direction: interfaceDirection, text } = useInterfaceLanguage();
   const changeSpeed = useCallback((direction: number) => {
     const next = Math.min(MAX_SPEED, Math.max(MIN_SPEED, Math.round((audioSpeed + direction * 0.1) * 10) / 10));
     // At a bound the speed is unchanged; do not restart playback for nothing.
@@ -155,6 +155,16 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
   const shownSec = previewSec ?? playbackTimeSec;
   const canSeek = playbackDurationSec > 0 && Boolean(playbackSeekLayout);
   const playbackControl = resolvePlaybackControlPresentation(isPlaying, playbackPhase);
+  const playbackLabel = playbackControl.ariaLabel === 'Play'
+    ? text('play')
+    : playbackControl.ariaLabel === 'Pause'
+      ? text('pause')
+      : text('cancelLoading');
+  const playbackStatus = playbackControl.statusText === 'Preparing audio…'
+    ? text('preparingAudio')
+    : playbackControl.statusText === 'Loading audio…'
+      ? text('loadingAudio')
+      : null;
   const aheadBuffer = useMemo(
     () => measureTimelineAhead(playbackSeekLayout, playbackTimeSec, audioSpeed),
     [audioSpeed, playbackSeekLayout, playbackTimeSec],
@@ -247,7 +257,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
         />
         {/* Hidden active range slider overlay */}
         <input
-          aria-label="Playback position"
+          aria-label={text('playbackPosition')}
           aria-valuetext={`${formatPlaybackTime(shownSec)} of ${isTimelineEstimated(playbackSeekLayout) ? 'about ' : ''}${formatPlaybackTime(playbackDurationSec)}`}
           type="range"
           min={0}
@@ -305,11 +315,11 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
           </div>
         )}
         {scrubUndo && previewSec === null && (
-          <Tooltip label="Return to where you were before scrubbing" side="top">
+          <Tooltip label={text('undoScrubHint')} side="top">
           <button
             type="button"
             onClick={undoScrub}
-            aria-label="Undo scrub"
+            aria-label={text('undoScrub')}
             className={cn(
               'absolute bottom-full right-3 mb-2 inline-flex items-center gap-1 rounded-full border border-line-soft bg-surface-solid px-2.5 py-0.5 text-[11px] font-medium text-foreground shadow-elev-2 hover:border-accent-line hover:text-accent',
               // The chip floats over the page, so its hover wash is mixed into the surface;
@@ -323,7 +333,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
               <path d="M6 4 3 7l3 3" />
               <path d="M3 7h6.5a3.5 3.5 0 0 1 0 7H8" />
             </svg>
-            Undo
+            {text('undo')}
           </button>
           </Tooltip>
         )}
@@ -345,11 +355,11 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
 
         {/* Center: Primary playback controls */}
         <div className="col-start-2 row-start-2 flex items-center gap-2 sm:gap-1.5">
-          <Tooltip label="Repeat sentence" shortcut={playbackShortcuts ? 'R' : undefined} side="top">
+          <Tooltip label={text('repeatSentence')} shortcut={playbackShortcuts ? 'R' : undefined} side="top">
             <IconButton
               onClickCapture={playbackShortcuts ? releasePointerClickFocus : undefined}
               onClick={repeatSentence}
-              aria-label="Repeat sentence"
+              aria-label={text('repeatSentence')}
               aria-keyshortcuts={playbackShortcuts ? 'R' : undefined}
               disabled={!canRepeat}
               className="relative h-9 w-9 rounded-full sm:h-8 sm:w-8 sm:rounded-md"
@@ -357,11 +367,11 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
               <RefreshIcon className="w-5 h-5" />
             </IconButton>
           </Tooltip>
-          <Tooltip label="Skip backward" shortcut={playbackShortcuts ? '←' : undefined} side="top">
+          <Tooltip label={text('skipBackward')} shortcut={playbackShortcuts ? '←' : undefined} side="top">
             <IconButton
               onClickCapture={playbackShortcuts ? releasePointerClickFocus : undefined}
               onClick={skipBackward}
-              aria-label="Skip backward"
+              aria-label={text('skipBackward')}
               aria-keyshortcuts={playbackShortcuts ? 'ArrowLeft' : undefined}
               disabled={!canSkip}
               className="relative h-9 w-9 rounded-full sm:h-8 sm:w-8 sm:rounded-md"
@@ -373,10 +383,10 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
           {/* Loading is cancelable through this same control. Keep it focusable
               when cancellation flips intent back to Play, even if an older async
               render has not cleared its processing flag yet. */}
-          <Tooltip label={playbackControl.ariaLabel} shortcut={playbackShortcuts ? 'Space' : undefined} side="top">
+          <Tooltip label={playbackLabel} shortcut={playbackShortcuts ? 'Space' : undefined} side="top">
           <IconButton
             onClick={togglePlay}
-            aria-label={playbackControl.ariaLabel}
+            aria-label={playbackLabel}
             aria-keyshortcuts={playbackShortcuts ? 'Space' : undefined}
             aria-busy={playbackControl.isPending}
             disabled={!isPlaying && (!playbackReady || !hasReadableContent)}
@@ -389,11 +399,11 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
           </IconButton>
           </Tooltip>
 
-          <Tooltip label="Skip forward" shortcut={playbackShortcuts ? '→' : undefined} side="top">
+          <Tooltip label={text('skipForward')} shortcut={playbackShortcuts ? '→' : undefined} side="top">
             <IconButton
               onClickCapture={playbackShortcuts ? releasePointerClickFocus : undefined}
               onClick={skipForward}
-              aria-label="Skip forward"
+              aria-label={text('skipForward')}
               aria-keyshortcuts={playbackShortcuts ? 'ArrowRight' : undefined}
               disabled={!canSkip}
               className="relative h-9 w-9 rounded-full sm:h-8 sm:w-8 sm:rounded-md"
@@ -421,7 +431,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
           ) : null}
           {/* Announces state changes made from shortcuts; the visible line owns the detail. */}
           <span role="status" className="sr-only">
-            {hasReadableContent ? (playbackControl.isPending ? 'Loading' : playbackPhase === 'playing' && isPlaying ? 'Playing' : 'Paused') : null}
+            {hasReadableContent ? (playbackControl.isPending ? text('loading') : playbackPhase === 'playing' && isPlaying ? text('playing') : text('paused')) : null}
           </span>
           <div className="-order-1 shrink-0 sm:order-none">
             <HearWord />
@@ -435,36 +445,36 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
               )}
               onClick={() => setBilingualOpen((open) => !open)}
             >
-              Side by side
+              {text('sideBySide')}
             </button>
-            <Tooltip label="Hide the text and type the sentence you just heard" side="top">
+            <Tooltip label={text('dictateHint')} side="top">
               <button
                 type="button"
                 disabled={!canDictate && dictationText === null}
                 aria-pressed={dictationText !== null}
-                aria-label="Dictate this sentence"
+                aria-label={text('dictateLabel')}
                 className={cn(
                   'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
                   dictationText !== null ? 'text-accent' : 'text-soft',
                 )}
                 onClick={() => setDictationText((current) => current === null ? currentSentenceText : null)}
               >
-                Dictate
+                {text('dictate')}
               </button>
             </Tooltip>
-            <Tooltip label="Put the words of this sentence back in order" side="top">
+            <Tooltip label={text('rebuildHint')} side="top">
               <button
                 type="button"
                 disabled={!canRebuild && rebuildText === null}
                 aria-pressed={rebuildText !== null}
-                aria-label="Rebuild this sentence"
+                aria-label={text('rebuildLabel')}
                 className={cn(
                   'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
                   rebuildText !== null ? 'text-accent' : 'text-soft',
                 )}
                 onClick={() => setRebuildText((current) => current === null ? currentSentenceText : null)}
               >
-                Rebuild
+                {text('rebuild')}
               </button>
             </Tooltip>
             <SentenceRepeatControl
@@ -486,14 +496,14 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
               pause={pause}
             />
           </div>
-          <div className={cn('-order-1 min-w-0 truncate font-mono sm:order-none sm:shrink-0 text-[11px] tabular-nums text-soft select-none', hasReadableContent && playbackControl.statusText && 'hidden sm:block')}>
+          <div className={cn('-order-1 min-w-0 truncate font-mono sm:order-none sm:shrink-0 text-[11px] tabular-nums text-soft select-none', hasReadableContent && playbackStatus && 'hidden sm:block')}>
             {hasReadableContent
               ? `${formatPlaybackTime(shownSec)} / ${durationLabel}`
-              : 'No readable text'}
+              : text('noReadableText')}
           </div>
-          {hasReadableContent && playbackControl.statusText ? (
+          {hasReadableContent && playbackStatus ? (
             <div className="-order-1 shrink-0 whitespace-nowrap rounded-full bg-accent-wash px-1.5 py-0.5 text-[10px] font-medium text-accent sm:order-none">
-              {playbackControl.statusText}
+              {playbackStatus}
             </div>
           ) : aheadBuffer && isPlaying && (
             <div

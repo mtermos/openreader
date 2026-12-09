@@ -20,10 +20,11 @@ import type { PdfParseStatus } from '@/types/parsed-pdf';
 import type { ReaderBootstrapRestart } from '@/types/reader-bootstrap';
 import { getLanguageDisplayName, getTtsLanguageCompatibilityWarnings } from '@openreader/tts/language';
 import { READER_LANGUAGES } from '@/lib/shared/reader-languages';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 const DOCUMENT_LANGUAGE_OPTIONS = [
-  { value: 'auto', label: 'Automatic (voice or metadata)' },
-  ...READER_LANGUAGES,
+  { value: 'auto', labelKey: 'automaticLanguage' as const },
+  ...READER_LANGUAGES.map((language) => ({ value: language.value, label: language.label })),
 ];
 
 export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, language, detectedLanguage, onLanguageChange, pdf }: {
@@ -55,25 +56,29 @@ export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, la
     configuredLanguage: language,
     documentLanguage: detectedLanguage,
   });
-  const selectedLanguage = DOCUMENT_LANGUAGE_OPTIONS.find((option) => option.value === language)
-    ?? (language && language !== 'auto'
-      ? { value: language, label: getLanguageDisplayName(language) }
-      : DOCUMENT_LANGUAGE_OPTIONS[0]);
   const isPdfMode = !epub && !html && !!pdf;
   const { confirmPlanChange, planChangeDialog } = usePlanChangeConfirm();
+  const { text } = useInterfaceLanguage();
+  const languageOptions = DOCUMENT_LANGUAGE_OPTIONS.map((option) => (
+    'labelKey' in option ? { value: option.value, label: text(option.labelKey) } : option
+  ));
+  const selectedLanguage = languageOptions.find((option) => option.value === language)
+    ?? (language && language !== 'auto'
+      ? { value: language, label: getLanguageDisplayName(language) }
+      : languageOptions[0]!);
 
   return (
     <ReaderSidebarShell
       isOpen={isOpen}
       onClose={() => setIsOpen(false)}
-      ariaLabel="Document settings"
-      title="Reader Settings"
+      ariaLabel={text('readerSettings')}
+      title={text('readerSettings')}
       bodyClassName="flex-1 overflow-y-auto px-4 py-4 bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--accent),transparent_92%),transparent_35%)]"
       panelClassName="w-full sm:w-120"
     >
       <div className="space-y-5">
         {language && onLanguageChange ? (
-          <Section title="Language" variant="group">
+          <Section title={text('language')} variant="group">
             <div className="space-y-1.5">
               <Select
                 value={selectedLanguage}
@@ -84,11 +89,11 @@ export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, la
                     apply: () => onLanguageChange(option.value),
                   });
                 }}
-                options={DOCUMENT_LANGUAGE_OPTIONS}
+                options={languageOptions}
               />
               {language === 'auto' && detectedLanguage ? (
                 <p className="text-xs text-soft">
-                  Detected: {getLanguageDisplayName(detectedLanguage)}
+                  {text('detectedLanguage')}: {getLanguageDisplayName(detectedLanguage)}
                 </p>
               ) : null}
               {languageWarnings.map((warning) => (

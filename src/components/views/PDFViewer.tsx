@@ -28,7 +28,8 @@ import {
 import { pdfLocatorPage } from '@/lib/client/tts/playback-selection';
 import { locateAlignmentWordSpans } from '@/lib/client/highlight-token-alignment';
 import { pdfPageCharEdges } from '@/lib/client/pdf/glyph-edges';
-import { readerLanguageIsFrench } from '@/lib/shared/reader-languages';
+import { offerReaderLanguage, readerLanguageIsFrench } from '@/lib/shared/reader-languages';
+import { useCognates } from '@/hooks/useCognates';
 import { useFalseFriends } from '@/hooks/useFalseFriends';
 import { useGlossaryHover } from '@/hooks/useGlossaryHover';
 import { useKnowledgeMarks } from '@/hooks/useKnowledgeMarks';
@@ -101,6 +102,7 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     currentSegment,
   } = useTTSHighlight();
   useFalseFriends(readerLanguageIsFrench(resolvedLanguage), containerRef);
+  useCognates(readerLanguageIsFrench(resolvedLanguage) || offerReaderLanguage(resolvedLanguage) === 'en', containerRef);
   const { studyLanguages, wordBank } = useConfig();
   const studiedWords = entriesForBook(wordBank, studyLanguages, resolvedLanguage);
   useGlossaryHover(containerRef, resolvedLanguage, studiedWords);

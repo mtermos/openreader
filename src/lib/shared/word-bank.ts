@@ -175,3 +175,31 @@ export function wordBankText(entries: readonly WordBankEntry[]): string {
   }
   return `${lines.join('\n')}\n`;
 }
+
+/** Up to four words around the spoken word, so a phrase can be saved with its sentence. */
+export function phraseAroundSpeech(sentence: string, word: string): string {
+  const tokens = sentence.match(/[\p{L}\p{M}][\p{L}\p{M}\p{N}'’-]*/gu) ?? [];
+  const target = fold(word);
+  const index = tokens.findIndex((token) => fold(token) === target);
+  if (index < 0) return word.slice(0, 80);
+  const start = Math.max(0, index - 1);
+  const end = Math.min(tokens.length, start + 4);
+  return tokens.slice(start, end).join(' ').slice(0, 80);
+}
+
+function blankWord(sentence: string, word: string): string {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?<![\\p{L}\\p{M}])${escaped}(?![\\p{L}\\p{M}])`, 'iu');
+  return pattern.test(sentence) ? sentence.replace(pattern, '_____') : `${sentence} (_____)`;
+}
+
+/** A worksheet with the saved word removed, and the answers after the sentences. */
+export function clozeWorksheet(entries: readonly WordBankEntry[]): string {
+  const prompts = entries.map((entry, index) => {
+    const sentence = entry.sentence.trim();
+    const line = sentence ? blankWord(sentence, entry.word) : '_____';
+    return `${index + 1}. ${line}`;
+  });
+  const answers = entries.map((entry, index) => `${index + 1}. ${entry.word} — ${entry.translation}`);
+  return `${prompts.join('\n')}\n\nAnswers\n${answers.join('\n')}\n`;
+}

@@ -7,9 +7,11 @@ import { offerReaderLanguage, READER_LANGUAGES } from '@/lib/shared/reader-langu
 import {
   normalizeWordBank,
   savedWordMatch,
+  phraseAroundSpeech,
   wordFromSpeech,
   type WordBankLanguage,
 } from '@/lib/shared/word-bank';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 const fieldClass = 'w-full rounded-md border border-line-soft bg-surface px-2 py-1.5 text-sm text-foreground';
 
 function bankLanguage(value: string | null): WordBankLanguage | null {
@@ -24,6 +26,7 @@ export function SaveSpokenWord({ documentId }: { documentId?: string }) {
   const { activeReaderType, currentSentenceOrdinal, playbackSegments, resolvedLanguage } = useTTS();
   const { currentSentenceAlignment, currentWordIndex } = useTTSHighlight();
   const { studyLanguages, wordBank, updateConfigKey } = useConfig();
+  const { text } = useInterfaceLanguage();
   const [draft, setDraft] = useState<{ word: string; sentence: string; segmentKey: string } | null>(null);
   const [translation, setTranslation] = useState('');
   const [targetLanguage, setTargetLanguage] = useState<WordBankLanguage>('en');
@@ -36,9 +39,10 @@ export function SaveSpokenWord({ documentId }: { documentId?: string }) {
   const segmentKey = segment?.key && !/^plan:\d+$/.test(segment.key) ? segment.key : '';
   const canOpen = Boolean(source && segmentKey && wordFromSpeech(spoken));
 
-  const open = () => {
+  const open = (phrase: boolean) => {
     if (!source || !segmentKey || !segment) return;
-    const word = wordFromSpeech(currentWordIndex == null ? segment.text : currentSentenceAlignment?.words[currentWordIndex]?.text ?? '');
+    const spokenWord = wordFromSpeech(currentWordIndex == null ? segment.text : currentSentenceAlignment?.words[currentWordIndex]?.text ?? '');
+    const word = phrase ? phraseAroundSpeech(segment.text, spokenWord) : spokenWord;
     if (!word) return;
     setDraft({ word, sentence: segment.text.slice(0, 400), segmentKey });
     setTargetLanguage(source === studyLanguages.source ? studyLanguages.targets[0] ?? 'en' : source === 'en' ? 'fr' : 'en');
@@ -47,7 +51,11 @@ export function SaveSpokenWord({ documentId }: { documentId?: string }) {
   };
 
   const save = () => {
-    if (!draft || !source || source === targetLanguage) {
+    if (!draft?.word.trim()) {
+      setMessage('Enter a word or phrase.');
+      return;
+    }
+    if (!source || source === targetLanguage) {
       setMessage('The two languages have to differ.');
       return;
     }
@@ -82,9 +90,17 @@ export function SaveSpokenWord({ documentId }: { documentId?: string }) {
         className="text-xs text-soft disabled:opacity-40 sm:text-sm"
         disabled={!canOpen && draft === null}
         aria-pressed={draft !== null}
-        onClick={() => draft ? setDraft(null) : open()}
+        onClick={() => draft ? setDraft(null) : open(false)}
       >
-        Save word
+        {text('saveWord')}
+      </button>
+      <button
+        type="button"
+        className="text-xs text-soft disabled:opacity-40 sm:text-sm"
+        disabled={!canOpen || draft !== null}
+        onClick={() => open(true)}
+      >
+        {text('savePhrase')}
       </button>
       {draft ? (
         <form
@@ -94,7 +110,10 @@ export function SaveSpokenWord({ documentId }: { documentId?: string }) {
             save();
           }}
         >
-          <p className="text-sm text-foreground sm:col-span-2">{draft.word}</p>
+          <label className="block text-sm sm:col-span-2">
+            <span className="mb-1 block text-soft">{text('wordOrPhrase')}</span>
+            <input className={fieldClass} value={draft.word} maxLength={80} onChange={(event) => setDraft({ ...draft, word: event.target.value })} required />
+          </label>
           <p className="text-xs text-soft sm:col-span-2">{draft.sentence}</p>
           <label className="block text-sm">
             <span className="mb-1 block text-soft">Translation</span>

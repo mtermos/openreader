@@ -10,8 +10,9 @@ import { ImageIcon } from '@/components/icons/Icons';
 import { Button } from '@/components/ui';
 import toast from 'react-hot-toast';
 import { READER_FONT_FAMILIES } from '@/lib/shared/reader-appearance';
-import { readerLanguageIsArabic, readerLanguageIsFrench } from '@/lib/shared/reader-languages';
+import { offerReaderLanguage, readerLanguageIsArabic, readerLanguageIsFrench } from '@/lib/shared/reader-languages';
 import { entriesForBook } from '@/lib/shared/study-languages';
+import { useCognates } from '@/hooks/useCognates';
 import { useFalseFriends } from '@/hooks/useFalseFriends';
 import { useGlossaryHover } from '@/hooks/useGlossaryHover';
 import { useKnowledgeMarks } from '@/hooks/useKnowledgeMarks';
@@ -321,6 +322,7 @@ export function HTMLViewer({
   }), [shownVowelParagraphs]);
   useArabicVowelMarks(arabic, contentRef, vowelReveal);
   useFalseFriends(readerLanguageIsFrench(resolvedLanguage), contentRef);
+  useCognates(readerLanguageIsFrench(resolvedLanguage) || offerReaderLanguage(resolvedLanguage) === 'en', contentRef);
   useGlossaryHover(contentRef, resolvedLanguage, studiedWords);
   useKnowledgeMarks(contentRef, resolvedLanguage, studiedWords);
   const renderedBlocks = useMemo(() => (

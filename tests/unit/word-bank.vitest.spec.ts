@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { sanitizePreferencesPatch, type PreferenceNormalizationContext } from '@/lib/server/user/preferences-normalize';
-import { glossaryGloss, knowledgeForWord, normalizeWordBank, wordBankText, wordFromSpeech, wordPlacePath, WORD_BANK_LIMIT } from '@/lib/shared/word-bank';
+import { clozeWorksheet, glossaryGloss, knowledgeForWord, normalizeWordBank, phraseAroundSpeech, wordBankText, wordFromSpeech, wordPlacePath, WORD_BANK_LIMIT } from '@/lib/shared/word-bank';
 import { knowledgeMarkSpans } from '@/lib/shared/knowledge-marks';
 
 const context: PreferenceNormalizationContext = { showAllProviderModels: true, sharedProviders: [] };
@@ -99,5 +99,10 @@ describe('account word bank', () => {
       word: `mot${index}`,
     }));
     expect(normalizeWordBank(entries)).toHaveLength(WORD_BANK_LIMIT);
+  });
+
+  test('saves a short phrase around the word and blanks it on a cloze sheet', () => {
+    expect(phraseAroundSpeech('Il arrive actuellement à Paris.', 'actuellement')).toBe('arrive actuellement à Paris');
+    expect(clozeWorksheet([actuellement as never])).toBe('1. Il arrive _____.\n\nAnswers\n1. actuellement — currently\n');
   });
 });

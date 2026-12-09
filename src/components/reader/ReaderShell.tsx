@@ -39,6 +39,7 @@ import { ReaderAppearanceProvider } from '@/contexts/ReaderAppearanceContext';
 import { ReaderError, ReaderLoader, ReaderReplanStatus } from './ReaderLoader';
 import { AccessRequiredCard } from '@/components/auth/AccessRequiredCard';
 import { useAuthSession } from '@/hooks/useAuthSession';
+import { recordListeningDay } from '@/lib/shared/listening-streak';
 
 export type ReaderRendererProps<T extends ReaderType> = {
   payload: Extract<ReaderPayload, { readerType: T }>;
@@ -50,6 +51,18 @@ export type ReaderRendererProps<T extends ReaderType> = {
   onReady: () => void;
   onError: (error: Error) => void;
 };
+
+function RecordListeningDay() {
+  const { isPlaying } = useTTS();
+  const { listeningStreak, updateConfigKey } = useConfig();
+  useEffect(() => {
+    if (!isPlaying) return;
+    const next = recordListeningDay(listeningStreak);
+    if (next === listeningStreak) return;
+    void updateConfigKey('listeningStreak', next).catch(() => undefined);
+  }, [isPlaying, listeningStreak, updateConfigKey]);
+  return null;
+}
 
 function SaveReadingProgress({
   documentId,
@@ -338,6 +351,7 @@ export function ReaderShell<T extends ReaderType>({
         onBackToDocuments={backToDocuments}
       />
       <SaveReadingProgress documentId={documentId} rendererReady={rendererReady} scheduleProgress={scheduleProgress} />
+      <RecordListeningDay />
       <HearLinkedSentence enabled={rendererReady} segmentKey={hearSegmentKey} />
       {rendererReady && (bootstrap.replanning || bootstrap.replanError) ? (
         <ReaderReplanStatus

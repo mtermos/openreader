@@ -40,11 +40,15 @@ One source language (the book) and one or more target languages (what you are le
 ## Reading and library
 
 - [x] Arabic speech and right-to-left reading. Local Kokoro has no Arabic voice and no French phonemizer, so Arabic, local French, and French read with any other Kokoro voice are spoken by Supertonic 3. A Kokoro server still speaks French when the selected voice is already French. Word highlight, the text column, and seek should follow Arabic script. Flowing text and EPUB still read left to right. Gutenberg’s language filter has no Arabic.
-- [ ] Menus in French and Arabic. The language setting controls narration. The buttons, settings, and library stay in English. An Arabic interface also needs the chrome itself to run right to left.
+- [x] Menus in French and Arabic. Narration stays on the book. Buttons, settings, and the library follow Settings → Account → Menus. Arabic chrome runs right to left, and a book keeps its own direction.
 - [x] Pronunciation list for names and set phrases. A short per-book list could fix a name, an acronym, or a word the voice says wrong. Skipping citations already regenerates audio from your position.
 - [x] Repeat the current sentence, reusing the same playback timeline.
-- [ ] Books that mix English, French, and Arabic. A document has one language setting today. Mixed quotations need a switch inside the same timeline.
+- [x] Books that mix English, French, and Arabic. Quotations can be spoken in their own language inside the same timeline. Arabic script switches even without quotation marks. Turn it on under Skip when reading aloud → Quotations. Existing audio stays until that switch is on.
 - [x] Search inside a book and jump the audio there. Library search matches the document name.
 - [x] Sleep timer, or stop at the end of the chapter. Chapters already come from the book outline.
 - [x] Play the next book in the folder when one finishes.
 - [x] Listening time left on each library card, from the cached segment durations.
+- [x] A listening streak on the library, counting days the player actually ran. The same day counts once.
+- [x] Flag cognates on hover. A word that looks the same in English and French and means the same thing gets a note. False friends stay warnings.
+- [x] Save the phrase around the current word, and edit it before it is stored.
+- [x] Download a cloze sheet from the word bank: each saved sentence with the word blanked, then the answers.

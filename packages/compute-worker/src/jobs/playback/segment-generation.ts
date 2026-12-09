@@ -1,5 +1,5 @@
 import type { WorkerGenerationSettings } from '@openreader/runtime-config/compute-limit-broker';
-import { MP3_ENCODER_DELAY_SEC, normalizeToMp3, getCbrSilenceSecond, parseMp3FrameLengths } from '@openreader/tts/audio-format';
+import { MP3_ENCODER_DELAY_SEC, MP3_FRAME_DURATION_MS, normalizeToMp3, getCbrSilenceSecond, parseMp3FrameLengths } from '@openreader/tts/audio-format';
 import { mapSpeechTextSegments, normalizeSpeechText, speechTextSection, remapSpeechAlignment } from '@openreader/tts/speech-text';
 import { voiceCustomizationCacheKey } from '@openreader/tts/voice-customization';
 import { stripId3Tag } from './ffmpeg-export';
@@ -14,6 +14,8 @@ import {
 } from '@openreader/tts/segments';
 import { getUpstreamRetryAfterSeconds, getUpstreamStatus } from '@openreader/tts/upstream-response';
 import { kokoroSupertonicLanguage } from '@openreader/tts/language';
+import { isKokoroModel } from '@openreader/tts/kokoro';
+import { quotationSpeechRuns, stitchQuotationWords, type QuotationPieceTiming } from '@openreader/tts/quotation-languages';
 import { prepareKokoro, synthesizeKokoro } from '../../inference/kokoro/engine';
 import { prepareSupertonic, synthesizeSupertonic } from '../../inference/supertonic/engine';
 import { runWhisperAlignmentFromAudioBuffer } from '../../inference/runtime';
@@ -248,8 +250,9 @@ export async function generateExplicitTtsPlaybackSegments(input: {
   // Cached segments remain playable after the saved choice is removed. Only
   // an actual synthesis needs the private reference, shared by this pipeline.
   let resolvedVoice: ReturnType<typeof resolveClonedVoice> | undefined;
+  const speechOptions = normalizeSpeechText(settings.speechText);
   const speech = mapSpeechTextSegments(input.sourceSegments ?? input.segments,
-    normalizeSpeechText(settings.speechText), (segment) => speechTextSection(normalizeLocator(segment.locator as never)));
+    speechOptions, (segment) => speechTextSection(normalizeLocator(segment.locator as never)));
 
   const normalized = input.segments.map((segment) => {
     const sourceText = normalizeSegmentText(segment.text);
@@ -288,7 +291,10 @@ export async function generateExplicitTtsPlaybackSegments(input: {
     language: effectiveSettings.language,
     voice: effectiveSettings.voice,
   });
-  if (supertonicLanguage && normalized.some((segment) => segment.text.trim())) {
+  const quotationSpeech = speechOptions.quotations === true;
+  const quotationMix = quotationSpeech && isKokoroModel(effectiveSettings.ttsModel)
+    && normalized.some((segment) => quotationSpeechRuns(segment.text, effectiveSettings.language) !== null);
+  if ((supertonicLanguage || quotationMix) && normalized.some((segment) => segment.text.trim())) {
     // Arabic, and French that this Kokoro voice cannot pronounce, are spoken
     // by Supertonic. Download it before a segment's synthesis timeout starts.
     try {
@@ -297,7 +303,8 @@ export async function generateExplicitTtsPlaybackSegments(input: {
       if (input.signal?.aborted) return;
       throw error;
     }
-  } else if (requestCreds.providerType === 'kokoro-local' && normalized.some((segment) => segment.text.trim())) {
+  }
+  if (requestCreds.providerType === 'kokoro-local' && (!supertonicLanguage || quotationMix) && normalized.some((segment) => segment.text.trim())) {
     // The first local request downloads and verifies ~336 MB. Do that here,
     // reporting progress, rather than inside a segment's synthesis timeout.
     // The shared download keeps going if this run is cancelled.
@@ -368,6 +375,98 @@ export async function generateExplicitTtsPlaybackSegments(input: {
       const size = frames.slice(0, 2).reduce((sum, length) => sum + length, 0);
       return { audioBuffer: silence.subarray(0, size),
         alignment: { sentenceIndex: segment.original.ordinal, sentence: segment.sourceText, words: [] } };
+    }
+    const quoteRuns = quotationSpeech ? quotationSpeechRuns(segment.text, effectiveSettings.language) : null;
+    if (quoteRuns) {
+      const speakRun = async (text: string, language: string) => {
+        const runLanguage = kokoroSupertonicLanguage({
+          model: effectiveSettings.ttsModel,
+          providerType: requestCreds.providerType,
+          language,
+          voice: effectiveSettings.voice,
+        });
+        const startedAt = Date.now();
+        if (runLanguage) {
+          const wav = await synthesizeSupertonic({
+            text, language: runLanguage, voice: effectiveSettings.voice, speed: effectiveSettings.nativeSpeed,
+          }, signal, input.onModelDownloadProgress);
+          return { audioBuffer: await normalizeToMp3(wav, signal, {
+            provider: requestCreds.providerType, model: effectiveSettings.ttsModel, textLength: text.length, providerMs: Date.now() - startedAt,
+          }), words: null };
+        }
+        if (requestCreds.providerType === 'kokoro-local') {
+          const { wav, words } = await synthesizeKokoro({
+            text, voice: effectiveSettings.voice, speed: effectiveSettings.nativeSpeed,
+            ...(voiceCustomizationCacheKey(effectiveSettings.voiceCustomization, requestCreds.providerType)
+              ? { customization: effectiveSettings.voiceCustomization } : {}),
+          }, signal, input.onModelDownloadProgress);
+          return { audioBuffer: await normalizeToMp3(wav, signal, {
+            provider: requestCreds.providerType, model: effectiveSettings.ttsModel, textLength: text.length, providerMs: Date.now() - startedAt,
+          }), words: words.map((word) => ({
+            word: word.word, start: word.start + MP3_ENCODER_DELAY_SEC, end: word.end + MP3_ENCODER_DELAY_SEC,
+          })) };
+        }
+        return { audioBuffer: await generateTTSBuffer({
+          text,
+          ...await (resolvedVoice ??= resolveClonedVoice({ settings: effectiveSettings, userId: input.request.userId,
+            prefix: input.s3Prefix, readObject: async key => {
+              if (!input.readAudioObject) throw new Error('Cloned voice storage is unavailable');
+              return input.readAudioObject(key);
+            } }).catch((error: unknown) => {
+            resolvedVoice = undefined;
+            throw error;
+          })),
+          speed: effectiveSettings.nativeSpeed,
+          format: 'mp3',
+          model: effectiveSettings.ttsModel,
+          instructions: effectiveSettings.ttsInstructions,
+          modelOptions: effectiveSettings.ttsModelOptions,
+          language,
+          provider: requestCreds.providerType,
+          ...(effectiveSettings.voiceCustomization ? { voiceCustomization: effectiveSettings.voiceCustomization } : {}),
+          apiKey: requestCreds.apiKey,
+          baseUrl: requestCreds.baseUrl ?? undefined,
+        }, signal, { ...input.generationSettings, ttsUpstreamTimeoutMs: input.synthesisTimeoutMs }), words: null };
+      };
+      const alignWords = (text: string, words: Array<{ word: string; start: number; end: number }>) => (
+        words.length > 0
+          ? remapSpeechAlignment(segment.sourceText, segment.mapping, {
+            ...mapWordsToSentenceOffsets(text, words), sentenceIndex: segment.original.ordinal,
+          })
+          : null
+      );
+      const durationSecOf = async (audio: Buffer) => {
+        const frames = parseMp3FrameLengths(audio);
+        if (frames.length > 0) return (frames.length * MP3_FRAME_DURATION_MS) / 1000;
+        return (await probeAudioDurationMsFromBuffer(audio, signal)) / 1000;
+      };
+      if (quoteRuns.length === 1) {
+        const spoken = await speakRun(quoteRuns[0]!.text, quoteRuns[0]!.language);
+        const timed = spoken.words && spoken.words.length > 0
+          ? spoken.words
+          : stitchQuotationWords([{
+            text: quoteRuns[0]!.text,
+            language: quoteRuns[0]!.language,
+            durationSec: await durationSecOf(stripId3Tag(spoken.audioBuffer)),
+            words: null,
+          }]);
+        return { audioBuffer: spoken.audioBuffer, alignment: alignWords(quoteRuns[0]!.text, timed) };
+      }
+      const parts: Buffer[] = [];
+      const pieces: QuotationPieceTiming[] = [];
+      for (const run of quoteRuns) {
+        const spoken = await speakRun(run.text, run.language);
+        const audio = stripId3Tag(spoken.audioBuffer);
+        parts.push(audio);
+        pieces.push({
+          text: run.text,
+          language: run.language,
+          durationSec: await durationSecOf(audio),
+          words: spoken.words,
+        });
+      }
+      // One segment, one timeline: the quotation is spoken in its language and joined in order.
+      return { audioBuffer: Buffer.concat(parts), alignment: alignWords(segment.text, stitchQuotationWords(pieces)) };
     }
     if (supertonicLanguage) {
       const startedAt = Date.now();
