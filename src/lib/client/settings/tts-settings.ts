@@ -143,3 +143,67 @@ export function resolveTtsSettingsViewModel({
     selectedProviderType,
   };
 }
+
+export interface TtsModelChoice {
+  providerRef: string;
+  providerType: TtsProviderType;
+  ttsModel: string;
+  providerName: string;
+  modelName: string;
+}
+
+/**
+ * Every provider and model a reader can switch to from the voice panel: each
+ * shared provider's models, as Settings offers them. The applied model is
+ * always listed, even a custom one Settings shows in its own field.
+ */
+export function listTtsModelChoices({
+  sharedProviders,
+  showAllProviderModels,
+  current,
+}: {
+  sharedProviders: SharedProviderEntry[];
+  showAllProviderModels: boolean;
+  current: { providerRef: string; providerType: TtsProviderType; ttsModel: string };
+}): TtsModelChoice[] {
+  const choices = sharedProviders.flatMap((entry) => {
+    const viewModel = resolveTtsSettingsViewModel({
+      providerRef: entry.slug,
+      providerType: entry.providerType,
+      modelValue: '',
+      customModelInput: '',
+      showAllProviderModels,
+      sharedProviders,
+    });
+    // `custom` is Settings' free-text entry, not a model.
+    return viewModel.models.filter((model) => model.id !== 'custom').map((model) => ({
+      providerRef: entry.slug,
+      providerType: viewModel.selectedProviderType,
+      ttsModel: model.id,
+      providerName: entry.displayName,
+      modelName: model.name,
+    }));
+  });
+  if (current.ttsModel && !choices.some((choice) => isSameModelChoice(choice, current))) {
+    const provider = sharedProviders.find((entry) => entry.slug === current.providerRef);
+    choices.unshift({
+      ...current,
+      providerName: provider?.displayName ?? current.providerRef,
+      modelName: current.ttsModel,
+    });
+  }
+  return choices;
+}
+
+export function isSameModelChoice(
+  a: { providerRef: string; ttsModel: string },
+  b: { providerRef: string; ttsModel: string },
+): boolean {
+  return a.providerRef === b.providerRef && a.ttsModel === b.ttsModel;
+}
+
+/** The catalog name of a model, e.g. "Kokoro" for `kokoro`, or the id itself. */
+export function ttsModelDisplayName(providerType: TtsProviderType, model: string): string {
+  if (!isBuiltInTtsProviderId(providerType)) return model;
+  return resolveProviderModels(providerType).find((entry) => entry.id === model)?.name ?? model;
+}
