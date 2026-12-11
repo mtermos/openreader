@@ -297,8 +297,10 @@ export async function generateExplicitTtsPlaybackSegments(input: {
   if ((supertonicLanguage || quotationMix) && normalized.some((segment) => segment.text.trim())) {
     // Arabic, and French that this Kokoro voice cannot pronounce, are spoken
     // by Supertonic. Download it before a segment's synthesis timeout starts.
+    // The shared download keeps going if this run is cancelled: a pause during
+    // the first French or Arabic book must not throw the partial file away.
     try {
-      await abortable(prepareSupertonic(input.onModelDownloadProgress, effectiveSettings.voice, input.signal), input.signal);
+      await abortable(prepareSupertonic(input.onModelDownloadProgress, effectiveSettings.voice), input.signal);
     } catch (error) {
       if (input.signal?.aborted) return;
       throw error;
@@ -442,15 +444,12 @@ export async function generateExplicitTtsPlaybackSegments(input: {
       };
       if (quoteRuns.length === 1) {
         const spoken = await speakRun(quoteRuns[0]!.text, quoteRuns[0]!.language);
-        const timed = spoken.words && spoken.words.length > 0
-          ? spoken.words
-          : stitchQuotationWords([{
-            text: quoteRuns[0]!.text,
-            language: quoteRuns[0]!.language,
-            durationSec: await durationSecOf(stripId3Tag(spoken.audioBuffer)),
-            words: null,
-          }]);
-        return { audioBuffer: spoken.audioBuffer, alignment: alignWords(quoteRuns[0]!.text, timed) };
+        // One voice for the whole segment: without its own word times, Whisper
+        // aligns it afterwards, as for any other segment of that engine.
+        return {
+          audioBuffer: spoken.audioBuffer,
+          alignment: spoken.words && spoken.words.length > 0 ? alignWords(quoteRuns[0]!.text, spoken.words) : null,
+        };
       }
       const parts: Buffer[] = [];
       const pieces: QuotationPieceTiming[] = [];

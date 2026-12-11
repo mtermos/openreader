@@ -18,6 +18,12 @@ export function startDurationTimer(minutes: number, nowMs: number): SleepTimer {
   return { kind: 'duration', minutes, endsAtMs: nowMs + minutes * 60_000 };
 }
 
+/** More time on a running duration timer. Other timers are left as they are. */
+export function extendDurationTimer(timer: SleepTimer, minutes: number): SleepTimer {
+  if (timer.kind !== 'duration') return timer;
+  return { kind: 'duration', minutes: timer.minutes + minutes, endsAtMs: timer.endsAtMs + minutes * 60_000 };
+}
+
 export function formatSleepRemaining(remainingMs: number): string {
   const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
   const minutes = Math.floor(totalSeconds / 60);

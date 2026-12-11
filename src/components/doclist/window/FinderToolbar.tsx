@@ -36,7 +36,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { formatDocumentSize } from '@/components/doclist/formatSize';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
-import { interfaceItemCount, interfaceListeningStreak } from '@/lib/shared/interface-language';
+import { interfaceItemCount, interfaceListeningGoal, interfaceListeningStreak } from '@/lib/shared/interface-language';
+import { listeningGoalProgress } from '@/lib/shared/listening-goal';
 import { useConfig } from '@/contexts/ConfigContext';
 
 interface FinderToolbarProps {
@@ -99,7 +100,8 @@ export function FinderToolbar({
 }: FinderToolbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const { language, text } = useInterfaceLanguage();
-  const { listeningStreak } = useConfig();
+  const { listeningGoal, listeningStreak } = useConfig();
+  const goalProgress = listeningGoalProgress(listeningGoal);
   const viewButtons: Array<{ value: ViewMode; label: string; Icon: typeof IconsViewIcon }> = [
     { value: 'icons', label: text('icons'), Icon: IconsViewIcon },
     { value: 'list', label: text('list'), Icon: ListViewIcon },
@@ -286,6 +288,14 @@ export function FinderToolbar({
             <>
               <span className="mx-1 text-faint">•</span>
               <span>{interfaceListeningStreak(language, listeningStreak.streak)}</span>
+            </>
+          ) : null}
+          {goalProgress ? (
+            <>
+              <span className="mx-1 text-faint">•</span>
+              <span className={goalProgress.met ? 'text-accent' : undefined}>
+                {interfaceListeningGoal(language, goalProgress.heardMinutes, goalProgress.goalMinutes)}
+              </span>
             </>
           ) : null}
         </span>

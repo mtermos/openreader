@@ -80,10 +80,14 @@ export function pronunciationMatches(text: string, entries: readonly Pronunciati
   const taken: Array<[number, number]> = [];
   const ordered = [...entries].sort((a, b) => b.phrase.length - a.phrase.length || a.phrase.localeCompare(b.phrase));
   for (const entry of ordered) {
-    const needle = entry.phrase.toLocaleLowerCase();
+    // A phrase with a capital, such as WHO or US, is matched as written, so it
+    // never rewrites the ordinary word. A lowercase phrase ignores case.
+    const exact = entry.phrase !== entry.phrase.toLocaleLowerCase();
+    const needle = exact ? entry.phrase : entry.phrase.toLocaleLowerCase();
     const width = entry.phrase.length;
     for (let start = 0; start <= text.length - width; start += 1) {
-      if (text.slice(start, start + width).toLocaleLowerCase() !== needle) continue;
+      const candidate = text.slice(start, start + width);
+      if ((exact ? candidate : candidate.toLocaleLowerCase()) !== needle) continue;
       const end = start + width;
       if (isWordChar(text, start - 1) || isWordChar(text, end)) continue;
       if (taken.some(([takenStart, takenEnd]) => start < takenEnd && end > takenStart)) continue;

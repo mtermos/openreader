@@ -4,8 +4,10 @@ import { ReaderFollowControls } from '@/components/reader/ReaderNavigator';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
-import { useTTS, useTTSPlaybackProgress } from '@/contexts/TTSContext';
+import { useTTS, useTTSHighlight, useTTSPlaybackProgress } from '@/contexts/TTSContext';
+import { practiceSentence } from '@/lib/client/tts/practice-sentence';
 import { HearWord } from '@/components/player/HearWord';
+import { StudyMenu, StudyRow, StudySection, StudyTrayContext } from '@/components/player/StudyMenu';
 import { ParagraphReplay } from '@/components/player/ParagraphReplay';
 import { BilingualColumns } from '@/components/player/BilingualColumns';
 import scrubberStyles from './playback-scrubber.module.css';
@@ -109,6 +111,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
     activeReaderType,
     currentSentenceOrdinal,
     playbackSegments,
+    resolvedLanguage,
   } = useTTS();
   // A re-plan (voice, speed, language) keeps the reader mounted; playback waits
   // until the replacement plan is adopted.
@@ -122,7 +125,13 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
   }, [audioSpeed, setAudioPlayerSpeedAndRestart]);
   const canSkip = canSkipNow && playbackReady && hasReadableContent;
   const canRepeat = currentSentenceOrdinal !== null && playbackReady && hasReadableContent && !isProcessing;
-  const currentSentenceText = playbackSegments.find((segment) => segment.ordinal === currentSentenceOrdinal)?.text ?? '';
+  const { currentSentenceAlignment, currentWordIndex } = useTTSHighlight();
+  // A segment can hold several short sentences; practice takes the one being spoken.
+  const currentSentenceText = practiceSentence(
+    playbackSegments.find((segment) => segment.ordinal === currentSentenceOrdinal)?.text ?? '',
+    resolvedLanguage,
+    currentWordIndex == null ? null : currentSentenceAlignment?.words[currentWordIndex]?.charStart,
+  );
   const canRebuild = playbackReady && hasReadableContent && sentenceTiles(currentSentenceText).length >= 2;
   const canDictate = playbackReady && hasReadableContent && dictationAnswer(currentSentenceText).length > 0;
   const [rebuildText, setRebuildText] = useState<string | null>(null);
@@ -130,6 +139,20 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
   const [translationSpeaking, setTranslationSpeaking] = useState(false);
   const [bilingualOpen, setBilingualOpen] = useState(false);
   const [bilingualSpeaking, setBilingualSpeaking] = useState(false);
+  const [sayItEnabled, setSayItEnabled] = useState(false);
+  const [sayItHolding, setSayItHolding] = useState(false);
+  const [studyTrayHost, setStudyTrayHost] = useState<HTMLElement | null>(null);
+  const [openStudyTray, setOpenStudyTray] = useState<string | null>(null);
+  // Stable, so a panel's claim effect runs once and not again when another panel opens.
+  const releaseStudyTray = useCallback((id: string) => {
+    setOpenStudyTray((current) => (current === id ? null : current));
+  }, []);
+  const studyTray = useMemo(() => ({
+    host: studyTrayHost,
+    open: openStudyTray,
+    claim: setOpenStudyTray,
+    release: releaseStudyTray,
+  }), [openStudyTray, releaseStudyTray, studyTrayHost]);
   usePlaybackKeyboardControls({
     enabled: playbackShortcuts, togglePlay, skipForward, skipBackward, repeatSentence, changeSpeed,
     canToggle: isPlaying || (playbackReady && hasReadableContent),
@@ -233,7 +256,10 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
       statusMessage={shownModelDownload?.statusMessage}
     />
     <section aria-label="Playback controls" lang={interfaceLanguage} dir={interfaceDirection} className="sticky bottom-0 z-30 w-full border-t border-line-soft bg-surface-solid shadow-[0_-10px_30px_color-mix(in_srgb,var(--background)_45%,transparent)] backdrop-blur-xs sm:shadow-none" data-app-ttsbar>
-      {bilingualOpen ? <BilingualColumns documentId={documentId} onSpeakingChange={setBilingualSpeaking} /> : null}
+      {/* Study panels open here, above the transport controls. */}
+      <div ref={setStudyTrayHost} className="max-h-[45vh] overflow-y-auto overscroll-contain" />
+      <StudyTrayContext.Provider value={studyTray}>
+      <div className="relative">
       {/* Top Edge Scrubber bar */}
       <div className="group/scrubber absolute -top-2.5 left-0 right-0 z-40 h-5 hover:[--playback-rail-height:4px] active:[--playback-rail-height:4px] sm:top-[-5px] sm:h-2.5">
         {/* Rail: the whole document. Foreground-mixed so it stays visible in dark themes. */}
@@ -433,59 +459,49 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
           <span role="status" className="sr-only">
             {hasReadableContent ? (playbackControl.isPending ? text('loading') : playbackPhase === 'playing' && isPlaying ? text('playing') : text('paused')) : null}
           </span>
-          <div className="-order-1 shrink-0 sm:order-none">
-            <HearWord />
-            <ParagraphReplay documentId={documentId} onSpeakingChange={setTranslationSpeaking} />
-            <button
-              type="button"
-              aria-pressed={bilingualOpen}
-              className={cn(
-                'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm',
-                bilingualOpen ? 'text-accent' : 'text-soft',
-              )}
-              onClick={() => setBilingualOpen((open) => !open)}
+          <div className="-order-1 flex shrink-0 items-center sm:order-none">
+            <StudyMenu
+              label={text('study')}
+              menuLabel={text('studyTools')}
+              active={sayItEnabled || bilingualOpen || translationSpeaking || rebuildText !== null || dictationText !== null}
             >
-              {text('sideBySide')}
-            </button>
-            <Tooltip label={text('dictateHint')} side="top">
-              <button
-                type="button"
-                disabled={!canDictate && dictationText === null}
-                aria-pressed={dictationText !== null}
-                aria-label={text('dictateLabel')}
-                className={cn(
-                  'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
-                  dictationText !== null ? 'text-accent' : 'text-soft',
-                )}
-                onClick={() => setDictationText((current) => current === null ? currentSentenceText : null)}
-              >
-                {text('dictate')}
-              </button>
-            </Tooltip>
-            <Tooltip label={text('rebuildHint')} side="top">
-              <button
-                type="button"
-                disabled={!canRebuild && rebuildText === null}
-                aria-pressed={rebuildText !== null}
-                aria-label={text('rebuildLabel')}
-                className={cn(
-                  'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
-                  rebuildText !== null ? 'text-accent' : 'text-soft',
-                )}
-                onClick={() => setRebuildText((current) => current === null ? currentSentenceText : null)}
-              >
-                {text('rebuild')}
-              </button>
-            </Tooltip>
-            <SentenceRepeatControl
-              disabled={!hasReadableContent || !playbackReady}
-              suspended={translationSpeaking || bilingualSpeaking}
-              isPlaying={isPlaying}
-              playbackTimeMs={playbackTimeSec * 1000}
-              segments={playbackSeekLayout?.segments ?? []}
-              pause={pause}
-              togglePlay={togglePlay}
-            />
+              <StudySection label={text('studyListen')}>
+                <HearWord />
+                <SentenceRepeatControl
+                  disabled={!hasReadableContent || !playbackReady}
+                  enabled={sayItEnabled}
+                  onEnabledChange={setSayItEnabled}
+                  onHoldingChange={setSayItHolding}
+                  suspended={translationSpeaking || bilingualSpeaking}
+                  isPlaying={isPlaying}
+                  playbackTimeMs={playbackTimeSec * 1000}
+                  segments={playbackSeekLayout?.segments ?? []}
+                  pause={pause}
+                  togglePlay={togglePlay}
+                />
+                <ParagraphReplay documentId={documentId} onSpeakingChange={setTranslationSpeaking} />
+                <StudyRow label={text('sideBySide')} pressed={bilingualOpen} opensPanel onClick={() => setBilingualOpen((open) => !open)} />
+              </StudySection>
+              <StudySection label={text('studyPractice')}>
+                <StudyRow
+                  label={text('dictateLabel')}
+                  disabled={!canDictate}
+                  onClick={() => setDictationText(currentSentenceText)}
+                />
+                <StudyRow
+                  label={text('rebuildLabel')}
+                  disabled={!canRebuild}
+                  onClick={() => setRebuildText(currentSentenceText)}
+                />
+                <PassageQuiz documentId={documentId} chapters={chapters} />
+              </StudySection>
+              <StudySection label={text('words')}>
+                <SaveSpokenWord documentId={documentId ?? undefined} />
+              </StudySection>
+              <StudySection label={text('studyEditions')}>
+                <EditionPairControl documentId={documentId} chapterIndex={chapterIndexAt(chapters, currentSentenceOrdinal ?? 0)} />
+              </StudySection>
+            </StudyMenu>
             <SleepTimerControl
               disabled={!hasReadableContent || !playbackReady}
               chapters={chapters}
@@ -501,7 +517,11 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
               ? `${formatPlaybackTime(shownSec)} / ${durationLabel}`
               : text('noReadableText')}
           </div>
-          {hasReadableContent && playbackStatus ? (
+          {sayItHolding ? (
+            <div role="status" className="-order-1 shrink-0 whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-background sm:order-none">
+              {text('yourTurn')}
+            </div>
+          ) : hasReadableContent && playbackStatus ? (
             <div className="-order-1 shrink-0 whitespace-nowrap rounded-full bg-accent-wash px-1.5 py-0.5 text-[10px] font-medium text-accent sm:order-none">
               {playbackStatus}
             </div>
@@ -515,11 +535,13 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
           )}
         </div>
       </div>
-      <SaveSpokenWord documentId={documentId ?? undefined} />
-      <PassageQuiz documentId={documentId} chapters={chapters} />
-      <EditionPairControl documentId={documentId} chapterIndex={chapterIndexAt(chapters, currentSentenceOrdinal ?? 0)} />
+      </div>
+      {bilingualOpen ? (
+        <BilingualColumns documentId={documentId} onClose={() => setBilingualOpen(false)} onSpeakingChange={setBilingualSpeaking} />
+      ) : null}
       {rebuildText !== null ? <SentenceRebuildBoard text={rebuildText} onClose={() => setRebuildText(null)} /> : null}
       {dictationText !== null ? <SentenceDictation text={dictationText} onClose={() => setDictationText(null)} /> : null}
+      </StudyTrayContext.Provider>
     </section>
     </>
   );

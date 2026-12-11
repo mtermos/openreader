@@ -146,11 +146,26 @@ const MESSAGES = {
   saveWord: { en: 'Save word', fr: 'Enregistrer le mot', ar: 'حفظ الكلمة' },
   savePhrase: { en: 'Save phrase', fr: 'Enregistrer l’expression', ar: 'حفظ العبارة' },
   wordOrPhrase: { en: 'Word or phrase', fr: 'Mot ou expression', ar: 'كلمة أو عبارة' },
+  study: { en: 'Study', fr: 'Étude', ar: 'الدراسة' },
+  studyTools: { en: 'Study tools', fr: 'Outils d’étude', ar: 'أدوات الدراسة' },
+  studyListen: { en: 'Listen', fr: 'Écouter', ar: 'الاستماع' },
+  studyPractice: { en: 'Practice', fr: 'S’exercer', ar: 'التمرين' },
+  studyEditions: { en: 'Editions', fr: 'Éditions', ar: 'الطبعات' },
+  close: { en: 'Close', fr: 'Fermer', ar: 'إغلاق' },
+  hearWord: { en: 'Hear word, then sentence', fr: 'Écouter le mot, puis la phrase', ar: 'سماع الكلمة ثم الجملة' },
+  quiz: { en: 'Quiz', fr: 'Quiz', ar: 'اختبار' },
+  quizChapter: { en: 'Quiz this chapter', fr: 'Quiz sur ce chapitre', ar: 'اختبار هذا الفصل' },
+  quizHighlight: { en: 'Quiz a highlight', fr: 'Quiz sur un surlignage', ar: 'اختبار تظليل' },
+  quizSelection: { en: 'Quiz the selection', fr: 'Quiz sur la sélection', ar: 'اختبار النص المحدد' },
+  pairEdition: { en: 'Pair another edition', fr: 'Associer une autre édition', ar: 'ربط طبعة أخرى' },
+  openOtherEdition: { en: 'This chapter in the other edition', fr: 'Ce chapitre dans l’autre édition', ar: 'هذا الفصل في الطبعة الأخرى' },
+  unpairEdition: { en: 'Unpair edition', fr: 'Dissocier l’édition', ar: 'فك ربط الطبعة' },
   sameSense: { en: 'Same sense', fr: 'Même sens', ar: 'نفس المعنى' },
   clozeSheet: { en: 'Download a cloze sheet', fr: 'Télécharger une fiche à trous', ar: 'تنزيل ورقة فراغات' },
   minutes: { en: 'minutes', fr: 'minutes', ar: 'دقائق' },
   minute: { en: 'minute', fr: 'minute', ar: 'دقيقة' },
   readerSettings: { en: 'Reader Settings', fr: 'Réglages de lecture', ar: 'إعدادات القراءة' },
+  documentSettings: { en: 'Document settings', fr: 'Réglages du document', ar: 'إعدادات المستند' },
   language: { en: 'Language', fr: 'Langue', ar: 'اللغة' },
   automaticLanguage: { en: 'Automatic (voice or metadata)', fr: 'Automatique (voix ou métadonnées)', ar: 'تلقائي (الصوت أو البيانات)' },
   detectedLanguage: { en: 'Detected', fr: 'Détecté', ar: 'المكتشفة' },
@@ -234,6 +249,13 @@ export function interfaceListeningStreak(language: InterfaceLanguage, count: num
   if (language === 'fr') return count === 1 ? '1 jour d’écoute' : `${count} jours d’écoute`;
   if (language === 'ar') return count === 1 ? 'يوم استماع واحد' : `${count} أيام استماع`;
   return count === 1 ? '1 day listening streak' : `${count} day listening streak`;
+}
+
+/** Today's listening against the daily goal, such as "12 of 20 min today". */
+export function interfaceListeningGoal(language: InterfaceLanguage, heardMinutes: number, goalMinutes: number): string {
+  if (language === 'fr') return `${heardMinutes} sur ${goalMinutes} min aujourd’hui`;
+  if (language === 'ar') return `${heardMinutes} من ${goalMinutes} دقيقة اليوم`;
+  return `${heardMinutes} of ${goalMinutes} min today`;
 }
 
 export function interfaceMinutes(language: InterfaceLanguage, count: number): string {

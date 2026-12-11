@@ -14,6 +14,7 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { DocumentHeaderMenu } from '@/components/documents/DocumentHeaderMenu';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useFeatureFlag } from '@/contexts/RuntimeConfigContext';
 import { useTTS, useTTSPlaybackProgress } from '@/contexts/TTSContext';
@@ -40,6 +41,10 @@ import { ReaderError, ReaderLoader, ReaderReplanStatus } from './ReaderLoader';
 import { AccessRequiredCard } from '@/components/auth/AccessRequiredCard';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { recordListeningDay } from '@/lib/shared/listening-streak';
+import { addListeningSeconds } from '@/lib/shared/listening-goal';
+
+/** One preference write a minute while playing, and one when playback stops. */
+const LISTENING_FLUSH_MS = 60_000;
 
 export type ReaderRendererProps<T extends ReaderType> = {
   payload: Extract<ReaderPayload, { readerType: T }>;
@@ -64,6 +69,31 @@ function RecordListeningDay() {
   return null;
 }
 
+/** Counts the time the player really ran toward the daily goal. No goal, no writes. */
+function RecordListeningTime() {
+  const { isPlaying, playbackPhase } = useTTS();
+  const { listeningGoal, updateConfigKey } = useConfig();
+  const goalRef = useLatestRef(listeningGoal);
+  const updateRef = useLatestRef(updateConfigKey);
+  const counting = listeningGoal.minutes > 0 && isPlaying && playbackPhase === 'playing';
+  useEffect(() => {
+    if (!counting) return undefined;
+    let since = Date.now();
+    const flush = () => {
+      const now = Date.now();
+      const next = addListeningSeconds(goalRef.current, (now - since) / 1000);
+      since = now;
+      if (next !== goalRef.current) void updateRef.current('listeningGoal', next).catch(() => undefined);
+    };
+    const timer = window.setInterval(flush, LISTENING_FLUSH_MS);
+    return () => {
+      window.clearInterval(timer);
+      flush();
+    };
+  }, [counting, goalRef, updateRef]);
+  return null;
+}
+
 function SaveReadingProgress({
   documentId,
   rendererReady,
@@ -75,8 +105,7 @@ function SaveReadingProgress({
 }) {
   const { currentSentenceOrdinal, playbackSegments } = useTTS();
   const { playbackSeekLayout, playbackTimeSec } = useTTSPlaybackProgress();
-  const playbackTimeSecRef = useRef(playbackTimeSec);
-  playbackTimeSecRef.current = playbackTimeSec;
+  const playbackTimeSecRef = useLatestRef(playbackTimeSec);
   useEffect(() => {
     if (!documentId || !rendererReady || currentSentenceOrdinal === null) return;
     const position = readingPositionAt(playbackSegments, currentSentenceOrdinal);
@@ -94,7 +123,7 @@ function SaveReadingProgress({
       ...position,
       ...(cachedRemainingMs !== undefined ? { cachedRemainingMs } : {}),
     });
-  }, [currentSentenceOrdinal, documentId, playbackSegments, playbackSeekLayout, rendererReady, scheduleProgress]);
+  }, [currentSentenceOrdinal, documentId, playbackSegments, playbackSeekLayout, playbackTimeSecRef, rendererReady, scheduleProgress]);
   return null;
 }
 
@@ -352,6 +381,7 @@ export function ReaderShell<T extends ReaderType>({
       />
       <SaveReadingProgress documentId={documentId} rendererReady={rendererReady} scheduleProgress={scheduleProgress} />
       <RecordListeningDay />
+      <RecordListeningTime />
       <HearLinkedSentence enabled={rendererReady} segmentKey={hearSegmentKey} />
       {rendererReady && (bootstrap.replanning || bootstrap.replanError) ? (
         <ReaderReplanStatus

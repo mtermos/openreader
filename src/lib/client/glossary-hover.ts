@@ -3,26 +3,12 @@
 import { wordSpanAt } from '@/lib/shared/false-friends';
 import { READER_LANGUAGES } from '@/lib/shared/reader-languages';
 import { glossaryGloss, type WordBankEntry } from '@/lib/shared/word-bank';
-
-type CaretView = Window & {
-  caretRangeFromPoint?: (x: number, y: number) => Range | null;
-  caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
-};
+import { bookTextAtPoint, createReaderTip, readerTipLine, showReaderTip } from '@/lib/client/reader-tip';
 
 export type GlossaryHoverState = {
   language: string;
   entries: readonly WordBankEntry[];
 };
-
-function caretRange(doc: Document, position: { offsetNode: Node; offset: number } | null): Range | null {
-  if (!position || position.offsetNode.nodeType !== Node.TEXT_NODE) return null;
-  const text = position.offsetNode as Text;
-  const offset = Math.min(position.offset, text.data.length);
-  const range = doc.createRange();
-  range.setStart(text, offset);
-  range.setEnd(text, offset);
-  return range;
-}
 
 function languageLabel(language: string): string {
   return READER_LANGUAGES.find((entry) => entry.value === language)?.label ?? language;
@@ -34,24 +20,8 @@ function languageLabel(language: string): string {
  */
 export function attachGlossaryHover(root: HTMLElement, getState: () => GlossaryHoverState): () => void {
   const doc = root.ownerDocument;
-  const tip = doc.createElement('div');
-  tip.dataset.openreaderUi = '';
-  tip.setAttribute('role', 'status');
-  tip.style.cssText = [
-    'position:fixed',
-    'z-index:31',
-    'max-width:18rem',
-    'pointer-events:none',
-    'padding:8px 10px',
-    'border-radius:6px',
-    'background:Canvas',
-    'color:CanvasText',
-    'border:1px solid GrayText',
-    'box-shadow:0 8px 24px rgb(0 0 0 / 18%)',
-    'font:14px/1.35 system-ui, sans-serif',
-  ].join(';');
-  tip.hidden = true;
-  doc.documentElement.appendChild(tip);
+  // One step above the false-friend and cognate notes, so a saved word wins.
+  const tip = createReaderTip(doc, 18, 31);
 
   let shown = '';
   let pinned = false;
@@ -61,52 +31,27 @@ export function attachGlossaryHover(root: HTMLElement, getState: () => GlossaryH
     tip.replaceChildren();
   };
   const show = (event: PointerEvent) => {
-    const view = doc.defaultView as CaretView | null;
-    const range = view?.caretRangeFromPoint?.(event.clientX, event.clientY)
-      ?? caretRange(doc, view?.caretPositionFromPoint?.(event.clientX, event.clientY) ?? null);
-    const node = range?.startContainer;
-    if (!node || node.nodeType !== Node.TEXT_NODE || !root.contains(node)) {
-      if (!pinned) hide();
-      return;
-    }
-    const text = node as Text;
-    if (text.parentElement?.closest('[data-openreader-ui], script, style')) {
-      if (!pinned) hide();
-      return;
-    }
-    const span = wordSpanAt(text.data, range.startOffset);
+    const at = bookTextAtPoint(root, event);
+    const span = at ? wordSpanAt(at.text.data, at.offset) : null;
     const state = getState();
     const gloss = span ? glossaryGloss(state.entries, span.text, state.language) : null;
-    if (!span || !gloss) {
+    if (!at || !span || !gloss) {
       if (!pinned) hide();
       return;
     }
-    const key = `${gloss.word}:${span.start}:${text.data}`;
+    const key = `${gloss.word}:${span.start}:${at.text.data}`;
     if (key === shown && !tip.hidden) return;
     shown = key;
     const wordRange = doc.createRange();
-    wordRange.setStart(text, span.start);
-    wordRange.setEnd(text, span.end);
-    const rect = wordRange.getBoundingClientRect();
+    wordRange.setStart(at.text, span.start);
+    wordRange.setEnd(at.text, span.end);
     const word = doc.createElement('strong');
     word.textContent = gloss.word;
-    const lines = gloss.translations.map((entry) => {
-      const line = doc.createElement('div');
-      line.textContent = gloss.translations.length > 1
-        ? `${languageLabel(entry.language)}: ${entry.translation}`
-        : entry.translation;
-      return line;
-    });
-    const sentence = doc.createElement('div');
-    sentence.textContent = gloss.sentence;
-    tip.replaceChildren(word, ...lines, ...(gloss.sentence ? [sentence] : []));
-    tip.hidden = false;
-    const width = 288;
-    const viewWidth = view?.innerWidth ?? rect.left + width;
-    const viewHeight = view?.innerHeight ?? rect.bottom + 48;
-    tip.style.left = `${Math.max(8, Math.min(rect.left, viewWidth - width - 8))}px`;
-    tip.style.top = 'auto';
-    tip.style.bottom = `${Math.max(8, viewHeight - rect.top + 6)}px`;
+    const lines = gloss.translations.map((entry) => readerTipLine(doc, gloss.translations.length > 1
+      ? `${languageLabel(entry.language)}: ${entry.translation}`
+      : entry.translation));
+    tip.replaceChildren(word, ...lines, ...(gloss.sentence ? [readerTipLine(doc, gloss.sentence, true)] : []));
+    showReaderTip(tip, wordRange.getBoundingClientRect(), 288, true);
   };
   const onLeave = () => {
     if (!pinned) hide();

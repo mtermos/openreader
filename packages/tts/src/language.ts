@@ -116,10 +116,17 @@ export function resolveTtsLanguage(input: {
     return normalizeLanguageTag(configured);
   }
 
-  const voiceLanguage = inferKokoroLanguageFromVoice(input.voice);
-  if (voiceLanguage) return voiceLanguage;
-
   const documentLanguage = normalizeLanguageTag(input.documentLanguage);
+  const voiceLanguage = inferKokoroLanguageFromVoice(input.voice);
+  if (voiceLanguage) {
+    // A French or Arabic book keeps its language under a voice of another
+    // language: Supertonic speaks it, so the voice does not decide the language.
+    const documentBase = documentLanguage ? toBaseLanguageCode(documentLanguage) : '';
+    const bookDecides = (documentBase === 'fr' || documentBase === 'ar')
+      && toBaseLanguageCode(voiceLanguage) !== documentBase;
+    return bookDecides ? documentLanguage : voiceLanguage;
+  }
+
   // Metadata must not change the cache identity of existing English documents.
   const documentBaseLanguage = documentLanguage ? toBaseLanguageCode(documentLanguage) : '';
   return documentBaseLanguage && documentBaseLanguage !== 'en' && documentBaseLanguage !== 'und'
@@ -203,7 +210,7 @@ export function getTtsLanguageCompatibilityWarnings(input: {
   const voiceLanguage = voiceBaseLanguages.size === 1 ? voiceLanguages[0] : undefined;
   if (voiceLanguage && toBaseLanguageCode(voiceLanguage) !== documentBaseLanguage) {
     return [
-      `Selected Kokoro voice is ${getLanguageDisplayName(voiceLanguage)}, but the document is ${getLanguageDisplayName(documentLanguage)}. Select a ${getLanguageDisplayName(documentBaseLanguage)} voice.`,
+      `Selected Kokoro voice is ${getLanguageDisplayName(voiceLanguage)}, but the document is ${getLanguageDisplayName(documentLanguage)}. Select ${/^[AEIOU]/.test(getLanguageDisplayName(documentBaseLanguage)) ? 'an' : 'a'} ${getLanguageDisplayName(documentBaseLanguage)} voice.`,
     ];
   }
 

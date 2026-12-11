@@ -71,7 +71,7 @@ export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, la
     <ReaderSidebarShell
       isOpen={isOpen}
       onClose={() => setIsOpen(false)}
-      ariaLabel={text('readerSettings')}
+      ariaLabel={text('documentSettings')}
       title={text('readerSettings')}
       bodyClassName="flex-1 overflow-y-auto px-4 py-4 bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--accent),transparent_92%),transparent_35%)]"
       panelClassName="w-full sm:w-120"

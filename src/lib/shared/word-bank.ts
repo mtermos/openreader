@@ -203,3 +203,92 @@ export function clozeWorksheet(entries: readonly WordBankEntry[]): string {
   const answers = entries.map((entry, index) => `${index + 1}. ${entry.word} — ${entry.translation}`);
   return `${prompts.join('\n')}\n\nAnswers\n${answers.join('\n')}\n`;
 }
+
+export type WordBankSummary = {
+  total: number;
+  new: number;
+  learning: number;
+  mastered: number;
+  /** Words with no review date, or a date that has arrived. */
+  due: number;
+};
+
+/** How the saved words divide by knowledge, and how many are due on `today` (YYYY-MM-DD). */
+export function wordBankSummary(entries: readonly WordBankEntry[], today: string): WordBankSummary {
+  const summary: WordBankSummary = { total: entries.length, new: 0, learning: 0, mastered: 0, due: 0 };
+  for (const entry of entries) {
+    summary[entry.knowledge] += 1;
+    if (entry.reviewOn === null || entry.reviewOn <= today) summary.due += 1;
+  }
+  return summary;
+}
+
+/** Words whose word, translation, or sentence contains the query, ignoring case and accents. */
+export function filterWordBank(
+  entries: readonly WordBankEntry[],
+  query: string,
+  knowledge: WordKnowledge | 'all',
+): WordBankEntry[] {
+  const needle = fold(query.trim());
+  return entries.filter((entry) => (
+    (knowledge === 'all' || entry.knowledge === knowledge)
+    && (!needle || [entry.word, entry.translation, entry.sentence].some((field) => fold(field).includes(needle)))
+  ));
+}
+
+/** New, then learning, then mastered, then new again. */
+export function nextWordKnowledge(knowledge: WordKnowledge): WordKnowledge {
+  return knowledge === 'new' ? 'learning' : knowledge === 'learning' ? 'mastered' : 'new';
+}
+
+function ankiField(value: string): string {
+  return value.replace(/[\t\r\n]+/g, ' ').trim();
+}
+
+/**
+ * A tab-separated deck Anki imports as it is: the word in front, the
+ * translation behind, the sentence as a third field, and the pair as a tag.
+ */
+export function ankiDeckText(entries: readonly WordBankEntry[]): string {
+  const lines = ['#separator:tab', '#html:false', '#columns:Front\tBack\tSentence\tTags', '#tags column:4'];
+  for (const entry of entries) {
+    lines.push([
+      ankiField(entry.word),
+      ankiField(entry.translation),
+      ankiField(entry.sentence),
+      `openreader ${entry.sourceLanguage}-${entry.targetLanguage}`,
+    ].join('\t'));
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Adds a word list to the bank for one language pair. A word already saved for
+ * that pair keeps its score and review date, and counts as skipped. So does
+ * anything that does not fit once the bank is full.
+ */
+export function importWordList(
+  bank: readonly WordBankEntry[],
+  pairs: readonly { word: string; translation: string; sentence: string }[],
+  sourceLanguage: WordBankLanguage,
+  targetLanguage: WordBankLanguage,
+  newId: () => string,
+): { entries: WordBankEntry[]; added: number; skipped: number } {
+  const incoming = pairs.map((pair) => ({
+    id: newId(),
+    sourceLanguage,
+    targetLanguage,
+    word: pair.word,
+    translation: pair.translation,
+    sentence: pair.sentence,
+    score: 0,
+    reviewOn: null,
+    knowledge: 'new',
+    place: null,
+  }));
+  const kept = new Set(bank.map((entry) => entry.id));
+  // The bank goes first, so its copy of a repeated word is the one that stays.
+  const entries = normalizeWordBank([...bank, ...incoming]);
+  const added = entries.filter((entry) => !kept.has(entry.id)).length;
+  return { entries, added, skipped: pairs.length - added };
+}

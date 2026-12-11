@@ -17,6 +17,7 @@ import type { SentenceTranslation } from '@/lib/shared/sentence-translation';
 import type { TranslationModel } from '@/lib/shared/translation-model';
 import type { InterfaceLanguage } from '@/lib/shared/interface-language';
 import type { ListeningStreak } from '@/lib/shared/listening-streak';
+import type { ListeningGoal } from '@/lib/shared/listening-goal';
 
 export type ViewType = 'single' | 'dual' | 'scroll';
 
@@ -55,6 +56,8 @@ export interface AppConfigValues {
   interfaceLanguage: InterfaceLanguage;
   /** Days in a row the reader was actually played. */
   listeningStreak: ListeningStreak;
+  /** A daily listening goal in minutes, and the time heard today. */
+  listeningGoal: ListeningGoal;
   voice: string;
   epubTheme: boolean;
   /** Space, arrow and speed keys control playback in readers. */
@@ -119,6 +122,7 @@ export function getAppConfigDefaults(): AppConfigValues {
     translationModel: { placement: 'local', model: '', providerRef: '', baseUrl: '' },
     interfaceLanguage: 'en',
     listeningStreak: { streak: 0, lastDay: null },
+    listeningGoal: { minutes: 0, day: null, seconds: 0 },
     voice: '',
     epubTheme: false,
     playbackShortcuts: true,

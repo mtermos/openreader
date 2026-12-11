@@ -15,6 +15,7 @@ export const SYNCED_PREFERENCE_KEYS = [
   'translationModel',
   'interfaceLanguage',
   'listeningStreak',
+  'listeningGoal',
   'voice',
   'epubTheme',
   'playbackShortcuts',

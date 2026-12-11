@@ -38,6 +38,12 @@ describe('quotation languages', () => {
     expect(arabicRuns.map((run) => run.text).join('')).toBe(arabic);
   });
 
+  test('an English quotation with a word French also spells stays English', () => {
+    expect(quotationSpeechRuns('“Pour me a drink,” he said.', 'en')).toBeNull();
+    expect(quotationSpeechRuns('“Yes, ma,” she said.', 'en')).toBeNull();
+    expect(quotationRuns('She wrote “pour tout le monde” on it.', 'en').map((run) => run.language)).toEqual(['en', 'fr', 'en']);
+  });
+
   test('a quotation that fills the sentence still leaves the document language', () => {
     const text = '«the cat was here»';
     const runs = quotationSpeechRuns(text, 'fr');

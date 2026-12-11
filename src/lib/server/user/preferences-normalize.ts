@@ -9,6 +9,7 @@ import { normalizeSentenceTranslations } from '@/lib/shared/sentence-translation
 import { normalizeTranslationModel } from '@/lib/shared/translation-model';
 import { normalizeInterfaceLanguage } from '@/lib/shared/interface-language';
 import { normalizeListeningStreak } from '@/lib/shared/listening-streak';
+import { normalizeListeningGoal } from '@/lib/shared/listening-goal';
 import { isBuiltInTtsProviderId, isTtsProviderType, type TtsProviderId } from '@openreader/tts/provider-catalog';
 import { resolveProviderDefaults } from '@openreader/tts/provider-policy';
 import { normalizeFavoriteVoices } from '@/lib/shared/voice-favorites';
@@ -175,6 +176,9 @@ export function sanitizePreferencesPatch(
         break;
       case 'listeningStreak':
         out[key] = normalizeListeningStreak(value);
+        break;
+      case 'listeningGoal':
+        out[key] = normalizeListeningGoal(value);
         break;
       case 'ttsSegmentMaxBlockLength':
       case 'headerMargin':

@@ -3,7 +3,8 @@
 import { useRef, useState } from 'react';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useTTS } from '@/contexts/TTSContext';
-import { Button } from '@/components/ui';
+import { createPortal } from 'react-dom';
+import { Button, Textarea } from '@/components/ui';
 import { highlightText } from '@/lib/client/reader/bookmarks';
 import { offerReaderLanguage, READER_LANGUAGES } from '@/lib/shared/reader-languages';
 import {
@@ -92,6 +93,16 @@ export function SentenceTranslationOffer({ documentId, selection }: { documentId
     }).catch(() => setMessage('Could not save this translation.'));
   };
 
+  // The form is its own layer: above the selection buttons when there is room,
+  // otherwise below the selection, and never off the edge of the window.
+  const { rect } = selection;
+  const formHeight = 96 + targets.length * 84;
+  const fitsAbove = rect.top - 48 >= formHeight;
+  const formPlace = {
+    left: Math.min(Math.max((rect.left + rect.right) / 2 - 144, 8), Math.max(8, window.innerWidth - 296)),
+    top: fitsAbove ? rect.top - 48 : Math.min(rect.bottom + 8, Math.max(8, window.innerHeight - formHeight - 8)),
+    transform: fitsAbove ? 'translateY(-100%)' : undefined,
+  };
   return (
     <div className="flex flex-col items-stretch gap-1">
       <Button
@@ -103,9 +114,10 @@ export function SentenceTranslationOffer({ documentId, selection }: { documentId
       >
         Translate
       </Button>
-      {open ? (
+      {open ? createPortal(
         <form
-          className="w-72 rounded-lg border border-line bg-background p-2 shadow-md"
+          className="fixed z-40 w-72 rounded-lg border border-line bg-surface-solid p-3 shadow-elev-2"
+          style={formPlace}
           onPointerDown={(event) => {
             event.preventDefault();
             if (event.target instanceof HTMLTextAreaElement) event.target.focus();
@@ -115,12 +127,12 @@ export function SentenceTranslationOffer({ documentId, selection }: { documentId
             save();
           }}
         >
-          <p className="text-xs text-soft">{text}</p>
+          <p className="line-clamp-3 text-xs italic text-soft">{text}</p>
           {targets.map((target) => (
             <label key={target} className="mt-2 block text-xs text-soft">
               {READER_LANGUAGES.find((language) => language.value === target)?.label}
-              <textarea
-                className="mt-1 w-full rounded-md border border-line-soft bg-surface px-2 py-1 text-sm text-foreground"
+              <Textarea
+                className="mt-1 resize-none"
                 rows={2}
                 value={drafts[target] ?? ''}
                 onChange={(event) => setDrafts((current) => ({ ...current, [target]: event.target.value }))}
@@ -128,10 +140,11 @@ export function SentenceTranslationOffer({ documentId, selection }: { documentId
             </label>
           ))}
           <div className="mt-2 flex items-center gap-2">
-            <button type="submit" className="rounded-md bg-accent px-2 py-1 text-xs text-background">Save translation</button>
+            <Button type="submit" size="sm" variant="primary">Save translation</Button>
             {message ? <p role="status" className="text-xs text-soft">{message}</p> : null}
           </div>
-        </form>
+        </form>,
+        document.body,
       ) : null}
     </div>
   );

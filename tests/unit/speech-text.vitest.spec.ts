@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_SPEECH_TEXT, mapSpeechTextSegments, mapSpokenRange, remapSpeechAlignment } from '@openreader/tts/speech-text';
+import { DEFAULT_SPEECH_TEXT, mapSpeechTextSegments, pronunciationMatches, mapSpokenRange, remapSpeechAlignment } from '@openreader/tts/speech-text';
 import { buildTtsSegmentSettingsHash } from '@openreader/tts/segments';
 
 describe('speech-only text filtering', () => {
@@ -58,6 +58,12 @@ describe('speech-only text filtering', () => {
       ],
     }, () => 'one').get(0)!;
     expect(mapping.text).toBe('See new york city.');
+  });
+
+  test('an acronym is matched as written, and a lowercase phrase ignores case', () => {
+    const text = 'Dr. Who met the WHO about Sql and SQL.';
+    expect(pronunciationMatches(text, [{ phrase: 'WHO', spoken: 'World Health Organization' }]).map((hit) => hit.start)).toEqual([16]);
+    expect(pronunciationMatches(text, [{ phrase: 'sql', spoken: 'sequel' }])).toHaveLength(2);
   });
 
   test('alignment and cache variants preserve released identity when disabled', () => {

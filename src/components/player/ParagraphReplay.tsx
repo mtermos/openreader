@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useTTS, useTTSPlaybackProgress } from '@/contexts/TTSContext';
-import { Tooltip, cn } from '@/components/ui';
+import { StudyNote, StudyRow } from '@/components/player/StudyMenu';
 import { fetchVoicePreview, VoicePreviewRequestError } from '@/lib/client/api/tts';
+import { playAudioClip } from '@/lib/client/tts/play-clip';
 import {
   paragraphCanReplay,
   paragraphEndCrossed,
@@ -58,20 +60,14 @@ export function ParagraphReplay({
   const previousRef = useRef(playbackTimeSec * 1000);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const settingsRef = useRef<TTSSegmentSettings | null>(playbackPlanPayload?.settings ?? null);
-  const speedsRef = useRef(languagePlaybackSpeeds);
-  const fallbackSpeedRef = useRef(audioPlayerSpeed);
-  const skipRef = useRef(skipToOrdinal);
-  const pauseRef = useRef(pause);
-  const speakingRef = useRef(onSpeakingChange);
-  const layoutRef = useRef(playbackSeekLayout);
-  settingsRef.current = playbackPlanPayload?.settings ?? null;
-  speedsRef.current = languagePlaybackSpeeds;
-  fallbackSpeedRef.current = audioPlayerSpeed;
-  skipRef.current = skipToOrdinal;
-  pauseRef.current = pause;
-  speakingRef.current = onSpeakingChange;
-  layoutRef.current = playbackSeekLayout;
+  const [targetSpeaking, setTargetSpeaking] = useState(false);
+  const settingsRef = useLatestRef<TTSSegmentSettings | null>(playbackPlanPayload?.settings ?? null);
+  const speedsRef = useLatestRef(languagePlaybackSpeeds);
+  const fallbackSpeedRef = useLatestRef(audioPlayerSpeed);
+  const skipRef = useLatestRef(skipToOrdinal);
+  const pauseRef = useLatestRef(pause);
+  const speakingRef = useLatestRef(onSpeakingChange);
+  const layoutRef = useLatestRef(playbackSeekLayout);
 
   const releaseAudio = () => {
     abortRef.current?.abort();
@@ -91,13 +87,13 @@ export function ParagraphReplay({
     if (armRef.current !== arm) return;
     armRef.current = null;
     phaseRef.current = 'source';
+    setTargetSpeaking(false);
     setActive(null);
     speakingRef.current(false);
     if (arm && stay) skipRef.current(arm.startOrdinal);
   };
 
-  const speakRef = useRef<(arm: Arm) => Promise<void>>(async () => {});
-  speakRef.current = async (arm) => {
+  const speak = async (arm: Arm) => {
     const settings = settingsRef.current;
     if (!settings) {
       stop(arm, true);
@@ -111,7 +107,7 @@ export function ParagraphReplay({
         if (armRef.current !== arm || controller.signal.aborted) return;
         const blob = await fetchVoicePreview({ settings: { ...settings, language: arm.target }, text: chunk }, controller.signal);
         if (armRef.current !== arm || controller.signal.aborted) return;
-        await playChunk(blob, rate, controller.signal, audioRef);
+        await playAudioClip(blob, rate, controller.signal, audioRef);
       }
       if (armRef.current === arm) stop(arm, true);
     } catch (error) {
@@ -121,15 +117,15 @@ export function ParagraphReplay({
     }
   };
 
-  useEffect(() => {
-    const current = playbackTimeSec * 1000;
+  const followPlayback = useEffectEvent((playing: boolean, timeSec: number) => {
+    const current = timeSec * 1000;
     const previous = previousRef.current;
     previousRef.current = current;
     const arm = armRef.current;
     if (!arm) return;
     const slots = layoutRef.current?.segments ?? [];
     if (phaseRef.current === 'target') {
-      if (isPlaying) stop(arm, false);
+      if (playing) stop(arm, false);
       return;
     }
     if (current - previous > 750 && !timeInsideParagraph(slots, arm.startOrdinal, arm.endOrdinal, current)) {
@@ -138,9 +134,14 @@ export function ParagraphReplay({
     }
     if (!paragraphEndCrossed(slots, arm.endOrdinal, previous, current)) return;
     phaseRef.current = 'target';
+    setTargetSpeaking(true);
     speakingRef.current(true);
     pauseRef.current();
-    void speakRef.current(arm);
+    void speak(arm);
+  });
+
+  useEffect(() => {
+    followPlayback(isPlaying, playbackTimeSec);
   }, [isPlaying, playbackTimeSec]);
 
   useEffect(() => () => {
@@ -171,6 +172,7 @@ export function ParagraphReplay({
     };
     armRef.current = arm;
     phaseRef.current = 'source';
+    setTargetSpeaking(false);
     setActive(target);
     setNote('');
     skipToOrdinal(arm.startOrdinal);
@@ -183,69 +185,19 @@ export function ParagraphReplay({
       {targets.map((target) => {
         const label = playbackLanguageLabel(target) ?? target;
         const text = documentId ? paragraphTranslationText(sentences, sentenceTranslations, documentId, target) : null;
-        const speaking = active === target && phaseRef.current === 'target';
+        const speaking = active === target && targetSpeaking;
         return (
-          <Tooltip
+          <StudyRow
             key={target}
-            label={text ? `Play this paragraph, then hear it in ${label}, and stay on it` : `Save a ${label} translation for this paragraph first`}
-            side="top"
-          >
-            <button
-              type="button"
-              disabled={!ready || !text}
-              aria-pressed={active === target}
-              className={cn(
-                'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
-                active === target ? 'text-accent' : 'text-soft',
-              )}
-              onClick={() => start(target)}
-            >
-              {speaking ? `Hearing ${label}` : `Then ${label}`}
-            </button>
-          </Tooltip>
+            label={speaking ? `Hearing ${label}` : `Paragraph, then ${label}`}
+            hint={text ? undefined : `Save a ${label} translation of this paragraph first`}
+            disabled={!ready || !text}
+            pressed={active === target}
+            onClick={() => start(target)}
+          />
         );
       })}
-      {note ? <span role="status" className="sr-only">{note}</span> : null}
+      <StudyNote>{note}</StudyNote>
     </>
   );
-}
-
-function playChunk(
-  blob: Blob,
-  rate: number,
-  signal: AbortSignal,
-  audioRef: { current: HTMLAudioElement | null },
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    audio.playbackRate = rate;
-    audioRef.current = audio;
-    let settled = false;
-    const finish = (error?: unknown) => {
-      if (settled) return;
-      settled = true;
-      URL.revokeObjectURL(url);
-      if (audioRef.current === audio) audioRef.current = null;
-      if (error) reject(error);
-      else resolve();
-    };
-    const onAbort = () => {
-      audio.pause();
-      finish(new DOMException('aborted', 'AbortError'));
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-    audio.onended = () => {
-      signal.removeEventListener('abort', onAbort);
-      finish();
-    };
-    audio.onerror = () => {
-      signal.removeEventListener('abort', onAbort);
-      finish(new Error('playback'));
-    };
-    void audio.play().catch((error) => {
-      signal.removeEventListener('abort', onAbort);
-      finish(error);
-    });
-  });
 }

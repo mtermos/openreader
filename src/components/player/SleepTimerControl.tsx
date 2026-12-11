@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { ClockIcon } from '@/components/icons/Icons';
 import { PopoverRoot, PopoverSurface, PopoverTrigger, Tooltip, cn } from '@/components/ui';
 import {
+  extendDurationTimer,
   SLEEP_TIMER_MINUTES,
   sleepTimerView,
   startDurationTimer,
   type SleepTimer,
 } from '@/lib/client/tts/sleep-timer';
+
+const SLEEP_EXTEND_MINUTES = 5;
 import { chapterIndexForOrdinal, type ReaderChapter } from '@openreader/tts/chapters';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import { interfaceMinutes } from '@/lib/shared/interface-language';
@@ -52,11 +55,18 @@ export function SleepTimerControl({
   const { language, text } = useInterfaceLanguage();
   const sleepLabel = view.active ? `${text('sleepTimer')} ${view.label}` : text('sleepTimer');
 
-  useEffect(() => {
-    if (!view.due) return;
-    if (isPlaying) pause();
+  // A due timer turns itself off while rendering, then the effect pauses once.
+  const [firedCount, setFiredCount] = useState(0);
+  if (view.due) {
     setTimer({ kind: 'off' });
-  }, [isPlaying, pause, view.due]);
+    setFiredCount((count) => count + 1);
+  }
+  const pauseWhenFired = useEffectEvent(() => {
+    if (isPlaying) pause();
+  });
+  useEffect(() => {
+    if (firedCount > 0) pauseWhenFired();
+  }, [firedCount]);
 
   return (
     <PopoverRoot className="relative">
@@ -105,6 +115,15 @@ export function SleepTimerControl({
               >
                 {text('endOfChapter')}
               </button>
+              {timer.kind === 'duration' ? (
+                <button
+                  type="button"
+                  className={rowClass}
+                  onClick={() => { setTimer(extendDurationTimer(timer, SLEEP_EXTEND_MINUTES)); close(); }}
+                >
+                  {`+ ${interfaceMinutes(language, SLEEP_EXTEND_MINUTES)}`}
+                </button>
+              ) : null}
               {view.active ? (
                 <button type="button" className={rowClass} onClick={() => { setTimer({ kind: 'off' }); close(); }}>
                   {text('turnOff')}
