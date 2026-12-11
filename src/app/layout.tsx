@@ -4,6 +4,7 @@ import { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ConsentAwareAnalytics } from "@/components/ConsentAwareAnalytics";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
+import { InlineScript } from "@/components/InlineScript";
 import { getResolvedRuntimeConfig, publicRuntimeConfig } from "@/lib/server/runtime-config";
 import { getSiteOrigin } from "@/lib/shared/urls";
 
@@ -67,8 +68,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en" className={figtree.variable} suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light dark" />
-        <script dangerouslySetInnerHTML={{ __html: runtimeConfigInit }} />
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <InlineScript html={runtimeConfigInit} />
+        <InlineScript html={themeInitScript} />
       </head>
       <body className="antialiased">
         {children}
