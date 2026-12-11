@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  extendDurationTimer,
   formatSleepRemaining,
   sleepTimerView,
   startDurationTimer,
@@ -40,5 +41,16 @@ describe('sleep timer', () => {
     expect(sleepTimerView({
       timer: { kind: 'off' }, nowMs: 0, ordinal: 9, playbackTimeMs: 99_000, segments,
     })).toEqual({ active: false, due: false, label: 'Sleep' });
+  });
+
+  test('five more minutes move a running timer and leave other timers alone', () => {
+    const running = startDurationTimer(15, 1_000);
+    const extended = extendDurationTimer(running, 5);
+    expect(extended).toEqual({ kind: 'duration', minutes: 20, endsAtMs: 1_000 + 20 * 60_000 });
+    expect(sleepTimerView({ timer: extended, nowMs: 1_000 + 16 * 60_000, ordinal: null, playbackTimeMs: 0, segments: [] }))
+      .toMatchObject({ active: true, due: false, label: '4:00' });
+    const chapter = { kind: 'chapter', endOrdinal: 3 } as const;
+    expect(extendDurationTimer(chapter, 5)).toBe(chapter);
+    expect(extendDurationTimer({ kind: 'off' }, 5)).toEqual({ kind: 'off' });
   });
 });

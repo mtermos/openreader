@@ -190,10 +190,7 @@ export function AudiobookExportModal({
   const translationTargets = replayTargets(studyLanguages, resolvedLanguage);
   const [bilingualTarget, setBilingualTarget] = useState<WordBankLanguage>(translationTargets[0] ?? 'en');
   const translationTarget = translationTargets.includes(bilingualTarget) ? bilingualTarget : (translationTargets[0] ?? 'en');
-  const translationClips = useMemo(
-    () => bilingualExportClips(playbackSegments, sentenceTranslations, documentId, translationTarget),
-    [playbackSegments, sentenceTranslations, documentId, translationTarget],
-  );
+  const translationClips = bilingualExportClips(playbackSegments, sentenceTranslations, documentId, translationTarget);
   const [speakTranslation, setSpeakTranslation] = useState(false);
   const bilingualExport = speakTranslation && translationClips.length > 0
     ? { target: translationTarget, clips: translationClips }

@@ -22,6 +22,9 @@ const FRENCH_WORDS = new Set([
   'pourquoi', 'été', 'était', 'fait', 'dans', 'aux',
 ]);
 
+/** French words that are also English words or names: one alone proves nothing. */
+const SHARED_WITH_ENGLISH = new Set(['pour', 'ma', 'pas', 'par', 'sa', 'tout', 'fait', 'ne', 'se', 'tu', 'mes', 'la', 'est', 'comme', 'sur', 'mon', 'ses', 'bien']);
+
 const ENGLISH_WORDS = new Set([
   'the', 'and', 'of', 'to', 'with', 'this', 'that', 'from', 'which', 'would', 'could', 'should',
   'have', 'has', 'was', 'were', 'been', 'are', 'for', 'not', 'you', 'your', 'they', 'their',
@@ -61,11 +64,16 @@ function classifyQuotation(inner: string, base: QuotationLanguage): QuotationLan
   if (words.length < 2 && !FRENCH_MARK.test(inner) && !hasArabic) return base;
   let french = FRENCH_MARK.test(inner) ? 2 : 0;
   let english = 0;
+  let shared = 0;
   for (const word of words) {
     const folded = foldWord(word);
-    if (FRENCH_WORDS.has(word.toLocaleLowerCase('fr')) || FRENCH_WORDS.has(folded)) french += 1;
+    if (SHARED_WITH_ENGLISH.has(folded) && !FRENCH_MARK.test(word)) shared += 1;
+    else if (FRENCH_WORDS.has(word.toLocaleLowerCase('fr')) || FRENCH_WORDS.has(folded)) french += 1;
     if (ENGLISH_WORDS.has(folded)) english += 1;
   }
+  // "Pour me a drink" stays English: a shared spelling counts only beside French
+  // that cannot be English, or in a book that is already French.
+  if (french > 0 || base === 'fr') french += shared;
   if (hasArabic && french === 0 && english === 0) return 'ar';
   if (french === 0 && english === 0) return base;
   if (french > english) return 'fr';

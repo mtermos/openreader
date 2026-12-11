@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Tooltip, cn } from '@/components/ui';
+import { useCallback, useEffect, useRef } from 'react';
+import { StudyRow } from '@/components/player/StudyMenu';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { sentenceRepeatHold, type RepeatHoldSegment } from '@/lib/client/tts/sentence-repeat-hold';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
@@ -17,8 +18,15 @@ export function SentenceRepeatControl({
   pause,
   suspended = false,
   togglePlay,
+  enabled,
+  onEnabledChange,
+  onHoldingChange,
 }: {
   disabled?: boolean;
+  /** Owned by the player, so the bar can show the tool is on. */
+  enabled: boolean;
+  onEnabledChange: (enabled: boolean) => void;
+  onHoldingChange: (holding: boolean) => void;
   isPlaying: boolean;
   playbackTimeMs: number;
   segments: readonly RepeatHoldSegment[];
@@ -27,22 +35,20 @@ export function SentenceRepeatControl({
   suspended?: boolean;
   togglePlay: () => void;
 }) {
-  const [enabled, setEnabled] = useState(false);
-  const [holding, setHolding] = useState(false);
+  const holdingChangeRef = useLatestRef(onHoldingChange);
   const previousRef = useRef(playbackTimeMs);
   const heldOrdinalRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdingRef = useRef(false);
-  const playingRef = useRef(isPlaying);
-  playingRef.current = isPlaying;
+  const playingRef = useLatestRef(isPlaying);
 
-  const cancelHold = () => {
+  const cancelHold = useCallback(() => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = null;
     if (!holdingRef.current) return;
     holdingRef.current = false;
-    setHolding(false);
-  };
+    holdingChangeRef.current(false);
+  }, [holdingChangeRef]);
 
   useEffect(() => {
     const previous = previousRef.current;
@@ -63,15 +69,15 @@ export function SentenceRepeatControl({
     if (!hold) return;
     heldOrdinalRef.current = hold.ordinal;
     holdingRef.current = true;
-    setHolding(true);
+    holdingChangeRef.current(true);
     pause();
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       holdingRef.current = false;
-      setHolding(false);
+      holdingChangeRef.current(false);
       if (!playingRef.current) togglePlay();
     }, hold.holdMs);
-  }, [enabled, isPlaying, pause, playbackTimeMs, segments, suspended, togglePlay]);
+  }, [cancelHold, enabled, holdingChangeRef, isPlaying, pause, playbackTimeMs, playingRef, segments, suspended, togglePlay]);
 
   useEffect(() => () => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
@@ -79,20 +85,11 @@ export function SentenceRepeatControl({
 
   const { text } = useInterfaceLanguage();
   return (
-    <Tooltip label={holding ? text('yourTurnLabel') : text('sayItHint')} side="top">
-      <button
-        type="button"
-        disabled={disabled}
-        aria-pressed={enabled}
-        aria-label={holding ? text('yourTurnLabel') : text('sayItLabel')}
-        className={cn(
-          'inline-flex items-center px-1.5 py-0.5 text-xs sm:px-2 sm:py-1 sm:text-sm disabled:opacity-40',
-          enabled ? 'text-accent' : 'text-soft',
-        )}
-        onClick={() => setEnabled((value) => !value)}
-      >
-        {holding ? text('yourTurn') : text('sayIt')}
-      </button>
-    </Tooltip>
+    <StudyRow
+      label={text('sayItHint')}
+      disabled={disabled}
+      pressed={enabled}
+      onClick={() => onEnabledChange(!enabled)}
+    />
   );
 }

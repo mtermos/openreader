@@ -145,7 +145,7 @@ Current Playwright policy:
   one playback journey runs per browser.
 - True playback cases do not run in GitHub CI because CI lacks the external TTS
   service; ordinary browser journeys still run there.
-- As of 2026-12-02 the expected clean result is 2092 Vitest tests and 131 local
+- As of 2026-12-11 the expected clean result is 2309 Vitest tests and 157 local
   Playwright cases (bootstrap setup plus Chromium/WebKit journeys, including the
   playback cases). Treat the counts as a checkpoint, not a rule preventing
   legitimate new coverage.
@@ -331,6 +331,11 @@ caused conflicts, high CPU, misleading failures, and overheating.
   part of plan identity (`knowledge-docs/PDF_LAYOUT.md`). Text in tables and
   charts is kept (#243); PDFs added since then skip it by default, and older
   PDFs keep their earlier skip list (#247).
+- Language study (`knowledge-docs/LANGUAGE_STUDY.md`): the player's study tools
+  live in one Study menu and one tray (`src/components/player/StudyMenu.tsx`);
+  add a tool there as a row, not as a player-bar button. `/api/translate` allows
+  a loopback model only to an administrator and charges a provider model to the
+  `tts_synthesis` character limit; keep both.
 - Open follow-ups for the owner: whether the full Compose files should require
   worker/broker/playback secrets instead of shipping known defaults, and whether
   to bump the pinned `kokoro-fastapi-cpu:v0.2.4` image in the Compose examples.

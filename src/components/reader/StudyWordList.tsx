@@ -4,7 +4,9 @@ import { useMemo, useState } from 'react';
 import { useConfig } from '@/contexts/ConfigContext';
 import { offerReaderLanguage, READER_LANGUAGES } from '@/lib/shared/reader-languages';
 import { studyPairs } from '@/lib/shared/study-text';
-import { normalizeWordBank, type WordBankLanguage } from '@/lib/shared/word-bank';
+import { importWordList, type WordBankLanguage } from '@/lib/shared/word-bank';
+import { Button, SegmentedControl } from '@/components/ui';
+
 function studyLanguagesFromDocument(documentLanguage: string | null | undefined): { source: WordBankLanguage; target: WordBankLanguage } {
   const source = offerReaderLanguage(documentLanguage);
   if (source === 'en') return { source: 'en', target: 'fr' };
@@ -31,49 +33,39 @@ export function StudyWordList({ source, documentLanguage }: { source: string; do
       setMessage('The two languages have to differ.');
       return;
     }
-    const additions = pairs.map((pair) => ({
-      id: crypto.randomUUID(),
-      sourceLanguage,
-      targetLanguage,
-      word: pair.word,
-      translation: pair.translation,
-      sentence: pair.sentence,
-      score: 0,
-      reviewOn: null,
-      knowledge: 'new' as const,
-    }));
-    const next = normalizeWordBank([...additions, ...wordBank]);
-    void updateConfigKey('wordBank', next).then(() => {
-      setSaved(additions.length);
-      setMessage('');
+    // Words already in the bank keep their score and review date.
+    const result = importWordList(wordBank, pairs, sourceLanguage, targetLanguage, () => crypto.randomUUID());
+    if (result.added === 0) {
+      setMessage('Every word in this file is already saved.');
+      return;
+    }
+    void updateConfigKey('wordBank', result.entries).then(() => {
+      setSaved(result.added);
+      setMessage(result.skipped > 0 ? `${result.skipped} were already saved.` : '');
     }).catch(() => setMessage('Could not save these words.'));
   };
 
+  const languages = READER_LANGUAGES.map((language) => ({ value: language.value, label: language.label }));
   return (
     <form
-      className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line-soft bg-surface px-3 py-2"
+      className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line-soft bg-surface-solid px-3 py-2.5"
+      data-openreader-ui=""
       onSubmit={(event) => {
         event.preventDefault();
         save();
       }}
     >
-      <p className="text-sm text-foreground">
-        {saved > 0 ? `Saved ${saved} words to your bank.` : `This file has ${pairs.length} words you can save.`}
+      <p className="min-w-40 flex-1 text-sm text-foreground">
+        {saved > 0 ? `Saved ${saved} ${saved === 1 ? 'word' : 'words'} to your bank.` : `This file has ${pairs.length} ${pairs.length === 1 ? 'word' : 'words'} you can save.`}
+        {message ? <span role="status" className="ms-2 text-xs text-soft">{message}</span> : null}
       </p>
-      <label className="text-xs text-soft">
-        Source
-        <select className="ml-1 rounded-md border border-line-soft bg-background px-1 py-0.5 text-sm text-foreground" value={sourceLanguage} onChange={(event) => setSourceLanguage(event.target.value as WordBankLanguage)}>
-          {READER_LANGUAGES.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}
-        </select>
-      </label>
-      <label className="text-xs text-soft">
-        Target
-        <select className="ml-1 rounded-md border border-line-soft bg-background px-1 py-0.5 text-sm text-foreground" value={targetLanguage} onChange={(event) => setTargetLanguage(event.target.value as WordBankLanguage)}>
-          {READER_LANGUAGES.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}
-        </select>
-      </label>
-      <button type="submit" className="rounded-md bg-accent px-2 py-1 text-sm text-background">Save to word bank</button>
-      {message ? <p role="status" className="text-xs text-soft">{message}</p> : null}
+      <div className="flex items-center gap-2 text-xs text-soft">
+        <span>From</span>
+        <SegmentedControl ariaLabel="Source" className="grid-flow-col" value={sourceLanguage} options={languages} onChange={setSourceLanguage} />
+        <span>to</span>
+        <SegmentedControl ariaLabel="Target" className="grid-flow-col" value={targetLanguage} options={languages} onChange={setTargetLanguage} />
+      </div>
+      <Button type="submit" variant="primary" size="sm">Save to word bank</Button>
     </form>
   );
 }

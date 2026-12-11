@@ -1,7 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { cn } from '@/components/ui';
+import { Button, cn } from '@/components/ui';
+import { StudyTray } from '@/components/player/StudyMenu';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import {
   sentenceRebuildDirection,
   sentenceTiles,
@@ -10,7 +12,7 @@ import {
   type SentenceTile,
 } from '@/lib/client/tts/sentence-rebuild';
 
-const tileClass = 'rounded-md border border-line-soft bg-surface px-2 py-1 text-sm text-foreground hover:border-accent hover:text-accent';
+const tileClass = 'rounded-md border border-line bg-surface-solid px-2 py-1 text-sm text-foreground transition-colors duration-fast hover:border-accent hover:text-accent';
 
 /**
  * The sentence already on the timeline, split into tiles. Placing them does
@@ -37,39 +39,33 @@ export function SentenceRebuildBoard({ text, onClose }: { text: string; onClose:
     setPlaced([]);
   };
 
+  const { text: menuText } = useInterfaceLanguage();
   return (
-    <div role="group" aria-label="Rebuild the sentence" dir={direction} className="border-t border-line-soft px-3 py-2">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-sm text-foreground">Put the words back in order.</p>
-        <button type="button" className="text-xs text-soft hover:text-foreground" onClick={onClose}>
-          Close
-        </button>
-      </div>
-      <div aria-label="Your sentence" className="flex min-h-9 flex-wrap gap-1">
-        {placed.length === 0 ? <span className="text-xs text-soft">Choose a word.</span> : null}
+    <StudyTray label={menuText('rebuildLabel')} closeLabel={`${menuText('close')}: ${menuText('rebuild')}`} onClose={onClose} dir={direction}>
+      <div
+        aria-label="Your sentence"
+        className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-lg border border-dashed border-line bg-surface-sunken p-1.5"
+      >
+        {placed.length === 0 ? <span className="px-1.5 text-sm text-soft">{menuText('rebuildHint')}</span> : null}
         {placed.map((tile) => (
           <button key={tile.id} type="button" className={tileClass} onClick={() => restore(tile)}>
             {tile.text}
           </button>
         ))}
       </div>
-      <div aria-label="Words" className="mt-2 flex flex-wrap gap-1">
+      <div aria-label="Words" className="mt-2 flex min-h-8 flex-wrap gap-1.5">
         {bank.map((tile) => (
-          <button key={tile.id} type="button" className={cn(tileClass, 'bg-accent-wash')} onClick={() => place(tile)}>
+          <button key={tile.id} type="button" className={cn(tileClass, 'border-accent-line bg-accent-wash')} onClick={() => place(tile)}>
             {tile.text}
           </button>
         ))}
-      </div>
-      <div className="mt-2 flex items-center gap-3">
-        <p role="status" className="text-xs text-soft">
-          {solved ? 'In order.' : complete ? 'Not the original order.' : ''}
-        </p>
-        {complete && !solved ? (
-          <button type="button" className="text-xs text-accent" onClick={deal}>
-            Try again
-          </button>
+        {complete ? (
+          <p role="status" className={cn('text-sm', solved ? 'text-accent' : 'text-foreground')}>
+            {solved ? 'In order.' : 'Not the original order.'}
+          </p>
         ) : null}
+        {complete && !solved ? <Button size="sm" onClick={deal}>Try again</Button> : null}
       </div>
-    </div>
+    </StudyTray>
   );
 }

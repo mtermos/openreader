@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { attachGlossaryHover } from '@/lib/client/glossary-hover';
 import type { WordBankEntry } from '@/lib/shared/word-bank';
 
@@ -10,11 +11,10 @@ export function useGlossaryHover(
   language: string,
   entries: readonly WordBankEntry[],
 ) {
-  const stateRef = useRef({ language, entries });
-  stateRef.current = { language, entries };
+  const stateRef = useLatestRef({ language, entries });
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     return attachGlossaryHover(root, () => stateRef.current);
-  }, [rootRef]);
+  }, [rootRef, stateRef]);
 }

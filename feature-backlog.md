@@ -52,3 +52,11 @@ One source language (the book) and one or more target languages (what you are le
 - [x] Flag cognates on hover. A word that looks the same in English and French and means the same thing gets a note. False friends stay warnings.
 - [x] Save the phrase around the current word, and edit it before it is stored.
 - [x] Download a cloze sheet from the word bank: each saved sentence with the word blanked, then the answers.
+- [x] One Study menu in the player. Every study tool is a row in one menu, and a tool that needs room opens in one panel above the controls instead of adding buttons to the bar.
+- [x] Practise one sentence at a time. Dictation and the rebuild board use the sentence being spoken, even when a paragraph is one long segment.
+- [x] Review saved words as flashcards. See the word, show the answer, and mark it known or not yet. Typed review is still there.
+- [x] Search and filter the word bank, and step a word from new to learning to mastered with a click.
+- [x] Import a word list from a text file. Words already saved keep their review history.
+- [x] Download the word bank as an Anki deck.
+- [x] A daily listening goal. Choose 10 to 60 minutes and the library shows today's minutes beside the streak.
+- [x] Add five minutes to a running sleep timer.

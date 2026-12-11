@@ -14,6 +14,7 @@ import { getRuntimeConfig } from '@/lib/server/admin/settings';
 import { ApiRequestError } from '@/lib/server/api/responses';
 import { buildTtsPlaybackAdmissionRequestKey } from '@/lib/server/compute-limits/admission';
 import type { ComputeLimitSubject } from '@/lib/server/compute-limits/policy';
+import { consumeComputeUsage } from '@/lib/server/compute-limits/usage';
 import {
   ComputeAdmissionLimitedError,
   createAdmittedComputeOperation,
@@ -557,9 +558,27 @@ async function advanceAudiobook(input: {
   // A file counts toward storage like the audio it is built from, so a full account can't add more.
   const blockedStorage = shouldBuild ? await storageLimit(subject, 0, runtimeConfig) : null;
   let artifactIssue: TtsExportIssue | null = null;
+  // The translations are new speech, so they count against the same character
+  // limit as narration. One artifact is charged once however often it is retried.
+  const bilingualSpeechAllowed = async (): Promise<boolean> => {
+    const characters = intent.bilingual?.clips.reduce((total, clip) => total + clip.text.length, 0) ?? 0;
+    if (characters === 0) return true;
+    const usage = await consumeComputeUsage({
+      policy: runtimeConfig.computeLimitPolicies,
+      action: 'tts_synthesis',
+      metric: 'characters',
+      units: characters,
+      eventKey: `tts_export_bilingual:v1:${artifactId}`,
+      subject,
+    });
+    if (!usage.allowed) retryAfterMs = usage.retryAfterMs;
+    return usage.allowed;
+  };
   if (blockedStorage) {
     artifactState = 'failed';
     artifactIssue = { code: blockedStorage.code, message: blockedStorage.message };
+  } else if (shouldBuild && !(await bilingualSpeechAllowed())) {
+    artifactState = 'waiting';
   } else if (shouldBuild) {
     try {
       await createAdmittedComputeOperation({

@@ -703,6 +703,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     followingNarration, setFollowingNarration, returnToNarration, readerNavigationRevision, explicitPlaybackNavigationRevision, browseToLocation,
     syncPlaybackLocator,
     isPlaying,
+    defaultPdfSkipBlockKinds,
     documentId,
     isProcessing,
     canSkip,

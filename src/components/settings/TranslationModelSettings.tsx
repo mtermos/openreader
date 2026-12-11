@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useSharedProviders } from '@/hooks/useSharedProviders';
-import { Button, Input, Section, SettingRow } from '@/components/ui';
+import { Button, Input, Section, SegmentedControl, Select, SettingRow } from '@/components/ui';
 import { normalizeTranslationModel, translationProviderKind, type TranslationModel } from '@/lib/shared/translation-model';
 
 /** The translation model uses the same on-this-machine or API-key choice as a voice. */
@@ -36,10 +36,13 @@ export function TranslationModelSettings() {
         description="The same model can run on this machine or with an API key. A local model is a loopback server. An API key stays on the server."
       >
         <div className="flex flex-col gap-2">
-          <div className="flex gap-1" role="group" aria-label="Where the translation model runs">
-            <button type="button" aria-pressed={draft.placement === 'local'} className="rounded-md border border-line px-2 py-1 text-xs" onClick={() => setDraft({ ...draft, placement: 'local' })}>This machine</button>
-            <button type="button" aria-pressed={draft.placement === 'api'} className="rounded-md border border-line px-2 py-1 text-xs" onClick={() => setDraft({ ...draft, placement: 'api' })}>API key</button>
-          </div>
+          <SegmentedControl
+            ariaLabel="Where the translation model runs"
+            className="grid-flow-col justify-self-start self-start"
+            value={draft.placement}
+            options={[{ value: 'local', label: 'This machine' }, { value: 'api', label: 'API key' }]}
+            onChange={(placement) => setDraft({ ...draft, placement })}
+          />
           <Input
             aria-label="Translation model"
             value={draft.model}
@@ -54,17 +57,16 @@ export function TranslationModelSettings() {
               onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })}
             />
           ) : (
-            <select
+            <Select
               aria-label="Translation provider"
-              className="rounded-md border border-line bg-surface px-2 py-1 text-sm"
-              value={draft.providerRef}
-              onChange={(event) => setDraft({ ...draft, providerRef: event.target.value })}
-            >
-              <option value="">Choose a provider</option>
-              {chatProviders.map((provider) => (
-                <option key={provider.slug} value={provider.slug}>{provider.displayName}</option>
-              ))}
-            </select>
+              placeholder={chatProviders.length === 0 ? 'Add a provider with an API key first' : 'Choose a provider'}
+              disabled={chatProviders.length === 0}
+              value={chatProviders.find((provider) => provider.slug === draft.providerRef)}
+              options={chatProviders}
+              getOptionKey={(provider) => provider.slug}
+              renderValue={(provider) => provider.displayName}
+              onChange={(provider) => setDraft({ ...draft, providerRef: provider.slug })}
+            />
           )}
           <div className="flex items-center gap-2">
             <Button type="button" size="sm" onClick={save}>Save translation model</Button>

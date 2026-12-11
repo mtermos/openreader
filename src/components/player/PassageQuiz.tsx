@@ -17,6 +17,9 @@ import {
 } from '@/lib/shared/passage-quiz';
 import type { ReaderChapter } from '@openreader/tts/chapters';
 import { entriesForBook } from '@/lib/shared/study-languages';
+import { Button, Input, SegmentedControl } from '@/components/ui';
+import { StudyNote, StudyRow, StudyTray } from '@/components/player/StudyMenu';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 type QuizRun = {
   id: string;
@@ -44,6 +47,7 @@ export function PassageQuiz({
   const { highlights } = useDocumentBookmarks(documentId ?? '');
   const [run, setRun] = useState<QuizRun | null>(null);
   const [message, setMessage] = useState('');
+  const { text } = useInterfaceLanguage();
 
   if (!documentId) return null;
   const section = run ? sectionQuizzes.find((item) => item.id === run.id) : null;
@@ -109,82 +113,79 @@ export function PassageQuiz({
     answer(dictationMatches(expected, run.typed));
   };
 
+  const close = () => {
+    setRun(null);
+    setMessage('');
+  };
   return (
-    <div className="px-3 pb-2">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button type="button" className="text-xs text-soft sm:text-sm" onClick={quizChapter}>Quiz chapter</button>
-        <button type="button" className="text-xs text-soft sm:text-sm" onClick={quizHighlight}>Quiz highlight</button>
-        <button type="button" className="text-xs text-soft sm:text-sm" onClick={quizPassage}>Quiz passage</button>
-      </div>
-      {message ? <p role="status" className="mt-1 text-right text-xs text-soft">{message}</p> : null}
+    <>
+      <StudyRow label={text('quizChapter')} onClick={quizChapter} />
+      <StudyRow label={text('quizHighlight')} disabled={highlights.length === 0} onClick={quizHighlight} />
+      <StudyRow label={text('quizSelection')} hint="Select text in the book first" onClick={quizPassage} />
       {run && current ? (
-        <form
-          className="mt-2 rounded-lg border border-line bg-background p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (run.result) {
-              setRun(run.index + 1 < run.items.length ? { ...run, index: run.index + 1, typed: '', result: null } : null);
-            } else if (run.mode !== 'pick') {
-              checkTyped();
-            }
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-soft">{run.label}</p>
-            <div className="flex gap-2">
-              {(['pick', 'blank', 'type'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className={mode === run.mode ? 'text-xs text-accent' : 'text-xs text-soft'}
-                  onClick={() => { if (!run.result) setRun({ ...run, mode, typed: '', result: null }); }}
-                >
-                  {mode === 'pick' ? 'Pick' : mode === 'blank' ? 'Blank' : 'Type'}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="mt-2 text-sm text-foreground">
-            {run.mode === 'blank' ? current.blank : current.word}
-          </p>
-          {run.mode === 'pick' ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {current.choices.map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  className="rounded-md border border-line-soft px-2 py-1 text-sm text-foreground"
-                  onClick={() => answer(choice === current.translation)}
-                  disabled={run.result !== null}
-                >
-                  {choice}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <input
-              className="mt-2 w-full rounded-md border border-line-soft bg-surface px-2 py-1.5 text-sm text-foreground"
-              value={run.typed}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoCorrect="off"
-              aria-label={run.mode === 'blank' ? 'Missing word' : 'Translation'}
-              onChange={(event) => setRun({ ...run, typed: event.target.value })}
+        <StudyTray
+          label={`${text('quiz')} · ${run.label}`}
+          closeLabel={`${text('close')}: ${text('quiz')}`}
+          onClose={close}
+          action={(
+            <SegmentedControl
+              ariaLabel="Quiz mode"
+              className="grid-flow-col"
+              value={run.mode}
+              options={[{ value: 'pick', label: 'Pick' }, { value: 'blank', label: 'Blank' }, { value: 'type', label: 'Type' }]}
+              onChange={(mode) => { if (!run.result) setRun({ ...run, mode, typed: '', result: null }); }}
             />
           )}
-          <div className="mt-2 flex items-center gap-3">
-            {run.mode === 'pick' && !run.result ? null : (
-              <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-background">
-                {run.result ? (run.index + 1 < run.items.length ? 'Next' : 'Done') : 'Check'}
-              </button>
-            )}
-            <p role="status" className="text-sm text-soft">
-              {run.result === 'correct' ? 'Correct.' : run.result === 'miss' ? `Not yet. ${run.mode === 'blank' ? current.word : current.translation}` : ''}
-              {section ? ` Score ${section.correct} of ${section.asked}. Streak ${section.streak}.` : ''}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (run.result) {
+                setRun(run.index + 1 < run.items.length ? { ...run, index: run.index + 1, typed: '', result: null } : null);
+              } else if (run.mode !== 'pick') {
+                checkTyped();
+              }
+            }}
+          >
+            <p className="text-base text-foreground">
+              {run.mode === 'blank' ? current.blank : current.word}
             </p>
-          </div>
-        </form>
-      ) : null}
-    </div>
+            {run.mode === 'pick' ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {current.choices.map((choice) => (
+                  <Button key={choice} onClick={() => answer(choice === current.translation)} disabled={run.result !== null}>
+                    {choice}
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <Input
+                className="mt-2 max-w-md"
+                value={run.typed}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                aria-label={run.mode === 'blank' ? 'Missing word' : 'Translation'}
+                onChange={(event) => setRun({ ...run, typed: event.target.value })}
+              />
+            )}
+            <div className="mt-3 flex min-h-8 flex-wrap items-center gap-3">
+              {run.mode === 'pick' && !run.result ? null : (
+                <Button type="submit" variant="primary">
+                  {run.result ? (run.index + 1 < run.items.length ? 'Next' : 'Done') : 'Check'}
+                </Button>
+              )}
+              <p role="status" className={run.result === 'correct' ? 'text-sm text-accent' : 'text-sm text-foreground'}>
+                {run.result === 'correct' ? 'Correct.' : run.result === 'miss' ? `Not yet. ${run.mode === 'blank' ? current.word : current.translation}` : ''}
+              </p>
+              <p className="ms-auto text-xs tabular-nums text-soft">
+                {`${run.index + 1} / ${run.items.length}`}
+                {section ? ` · Score ${section.correct} of ${section.asked} · Streak ${section.streak}` : ''}
+              </p>
+            </div>
+          </form>
+        </StudyTray>
+      ) : <StudyNote>{message}</StudyNote>}
+    </>
   );
 }

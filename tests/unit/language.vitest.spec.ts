@@ -95,8 +95,15 @@ describe('multilingual language utilities', () => {
 
   test('speaks French with Supertonic for an English Kokoro voice and leaves a French voice on the server', () => {
     const input = { configuredLanguage: 'auto', documentLanguage: 'fr', voice: 'af_heart' };
-    expect(resolveTtsLanguage(input)).toBe('en-US');
-    expect(kokoroSupertonicLanguage({ model: 'kokoro', language: 'fr', voice: 'af_heart' })).toBe('fr');
+    // Automatic mode keeps the book's language, so the engine choice sees French.
+    expect(resolveTtsLanguage(input)).toBe('fr');
+    expect(resolveTtsLanguage({ ...input, documentLanguage: 'ar' })).toBe('ar');
+    expect(resolveTtsLanguage({ ...input, voice: 'ff_siwis' })).toBe('fr');
+    expect(resolveTtsLanguage({ ...input, documentLanguage: 'en' })).toBe('en-US');
+    expect(kokoroSupertonicLanguage({ model: 'kokoro', language: resolveTtsLanguage(input), voice: 'af_heart' })).toBe('fr');
+    expect(kokoroSupertonicLanguage({
+      model: 'kokoro', providerType: 'kokoro-local', language: resolveTtsLanguage({ ...input, documentLanguage: 'ar' }), voice: 'af_heart',
+    })).toBe('ar');
     expect(getTtsLanguageCompatibilityWarnings({ ...input, model: 'kokoro' })).toEqual([]);
     expect(kokoroSupertonicLanguage({ model: 'kokoro', language: 'fr', voice: 'ff_siwis' })).toBeNull();
     expect(getTtsLanguageCompatibilityWarnings({ ...input, model: 'kokoro', voice: 'ff_siwis' })).toEqual([]);

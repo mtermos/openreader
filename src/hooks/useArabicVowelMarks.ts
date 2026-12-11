@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import {
   clearHiddenArabicVowels,
   paintHiddenArabicVowels,
@@ -78,14 +79,12 @@ export function useArabicVowelMarks(
   reveal: ArabicVowelReveal,
   onParagraph?: (paragraph: HTMLElement | null) => void,
 ) {
-  const revealRef = useRef(reveal);
-  const onParagraphRef = useRef(onParagraph);
-  revealRef.current = reveal;
-  onParagraphRef.current = onParagraph;
+  const revealRef = useLatestRef(reveal);
+  const onParagraphRef = useLatestRef(onParagraph);
 
   useEffect(() => {
     const root = rootRef.current;
     if (!active || !root) return;
     return attachArabicVowelMarks(root, () => revealRef.current, (paragraph) => onParagraphRef.current?.(paragraph));
-  }, [active, rootRef, reveal]);
+  }, [active, rootRef, reveal, revealRef, onParagraphRef]);
 }

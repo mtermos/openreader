@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { useTTS, useTTSHighlight, useTTSPlaybackProgress } from '@/contexts/TTSContext';
 import { wordCueStep, wordThenSentenceCue, type WordCue } from '@/lib/client/tts/word-then-sentence';
-import { Tooltip } from '@/components/ui';
+import { StudyRow } from '@/components/player/StudyMenu';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
 /**
  * Plays the current word from the sentence's cached audio, then the sentence
@@ -50,16 +51,6 @@ export function HearWord() {
     if (!isPlaying) togglePlay();
   };
 
-  return (
-    <Tooltip label="Play this word, then the sentence, in the voice already reading it" side="top">
-      <button
-        type="button"
-        className="inline-flex items-center px-1.5 py-0.5 text-xs text-soft disabled:opacity-40 sm:px-2 sm:py-1 sm:text-sm"
-        disabled={!canHear}
-        onClick={hear}
-      >
-        Hear word
-      </button>
-    </Tooltip>
-  );
+  const { text } = useInterfaceLanguage();
+  return <StudyRow label={text('hearWord')} disabled={!canHear} onClick={hear} />;
 }

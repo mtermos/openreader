@@ -125,14 +125,20 @@ export function ReaderHighlightsProvider({
     }
   }, [currentSentenceOrdinal, highlightRange, coveringOf, unhighlightRange]);
 
-  // The live selection, not the settled one: H can come before it settles.
-  const onHighlightKey = useCallback(() => {
+  // The live selection, not the settled one: H, or a press on the button, can
+  // come before a drag has settled, and must take what is selected right now.
+  const liveSelection = useCallback((): ReaderSelection | null => {
     for (const read of sourcesRef.current) {
       const live = read();
-      if (live) return apply(live, coveringOf(live).covered);
+      if (live) return { ...live, plan: playbackSegments };
     }
+    return null;
+  }, [playbackSegments]);
+  const onHighlightKey = useCallback(() => {
+    const live = liveSelection();
+    if (live) return apply(live, coveringOf(live).covered);
     toggleCurrentSentence();
-  }, [apply, coveringOf, toggleCurrentSentence]);
+  }, [apply, coveringOf, liveSelection, toggleCurrentSentence]);
 
   useHighlightKeyboardControl({
     enabled: enabled && playbackShortcuts,
@@ -150,7 +156,7 @@ export function ReaderHighlightsProvider({
     <ReaderHighlightsContext.Provider value={value}>
       {children}
       {enabled && selection?.plan === playbackSegments ? (
-        <SelectionAction documentId={documentId} selection={selection} coverage={coverage} onActivate={(remove) => apply(selection, remove)} />
+        <SelectionAction documentId={documentId} selection={selection} coverage={coverage} onActivate={(remove) => apply(liveSelection() ?? selection, remove)} />
       ) : null}
     </ReaderHighlightsContext.Provider>
   );
