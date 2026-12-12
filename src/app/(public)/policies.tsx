@@ -536,7 +536,7 @@ const DESKTOP_PRIVACY_POLICY_EFFECTIVE_DATE = 'November 30, 2026';
    updates via electron-updater from GitHub Releases, toggle in Settings → Instance; model
    downloads from Hugging Face (Kokoro, Whisper alignment, PP-DocLayoutV3) and Kokoro's
    pronunciation data from raw.githubusercontent.com; Gutendex default gutendex.com; external
-   links open in the system browser; OAuth and MCP (/api/mcp) serve apps the owner approves on this
+   links open in the system browser; OAuth serves apps the owner approves on this
    computer, with reader context only for shared documents, revoked by Disconnect in Settings →
    Connected apps. Update this page when the shell or runtime gains an endpoint.
 */

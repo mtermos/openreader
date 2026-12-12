@@ -8,7 +8,6 @@ export const READER_SCOPES = EXTENSION_READER_SCOPES;
 export const DEFAULT_ORIGIN = 'https://openreader.richardr.dev';
 export const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 export const CALLBACK_PATH = EXTENSION_RETURN_PATH;
-export const EXTENSION_CLIENT_ID = DEFAULT_ORIGIN + '/oauth/browser-extension.json';
 
 export function connectionScopes(scopeSelection, enableReader) {
   // A legacy instance approves every requested scope. Never include playback
@@ -156,7 +155,6 @@ export async function discover(origin) {
     desktopApproval: protectedResource.openreader_desktop_protocol === DESKTOP_PROTOCOL,
     authorize: instanceUrl(meta.authorization_endpoint, origin),
     device: meta.device_authorization_endpoint && instanceUrl(meta.device_authorization_endpoint, origin),
-    cimd: meta.client_id_metadata_document_supported === true,
     registration: meta.registration_endpoint && instanceUrl(meta.registration_endpoint, origin),
   };
 }

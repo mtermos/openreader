@@ -125,6 +125,13 @@ mechanical; the SQLite migration journal is untouched.
   protocol handoff, extension offer, library-folder text, bundled programs),
   guarded by `pnpm check:desktop-app`. Per-user compute limits were already off
   by default; the admission engine is untouched. Vitest: 2221 passed.
+- Phase 2 done: MCP route, server, protected-resource metadata, signed upload
+  links, CIMD, client logos and the "verified" app identity are gone; every app
+  is an unverified DCR client. OAuth issues tokens only for `/api/v1`. A stale
+  `/api/mcp` `oauth_resource` row and consents naming it stay in old databases
+  (no migration); `oauthGrantPolicy` refuses any token for it. The extension
+  dropped its hosted CIMD client ID and always registers. Docs: `/reference/mcp`
+  redirects to Connected apps.
 
 ## Remaining work found along the way
 

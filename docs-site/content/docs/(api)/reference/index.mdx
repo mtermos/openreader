@@ -1,16 +1,13 @@
 ---
 title: API & Apps
-description: Connect assistants and apps to OpenReader, or build your own.
+description: Connect apps to OpenReader, or build your own.
 ---
 
-Every instance serves its own API and MCP server. Both use the same scoped sign-in, and the user approves each app.
+Every instance serves its own API with scoped sign-in, and the user approves each app.
 
 <Cards>
   <Card icon={<Plug />} title="Connected apps" href="/guide/connected-apps">
-    Connect an assistant, see what it asked for, and disconnect it.
-  </Card>
-  <Card icon={<Bot />} title="MCP" href="/reference/mcp">
-    Tools an AI assistant can use in your library.
+    Connect an app, see what it asked for, and disconnect it.
   </Card>
   <Card icon={<Code />} title="Public API" href="/reference/public-api">
     HTTP access to documents, voices, audiobooks and the reader.
@@ -27,7 +24,6 @@ Replace `BASE_URL` with the public address of the instance.
 | What | Address |
 | --- | --- |
 | API | `BASE_URL/api/v1` |
-| MCP server | `BASE_URL/api/mcp` |
 | OAuth issuer | `BASE_URL/api/auth` |
 | OpenAPI specification | `BASE_URL/api/v1/openapi.json` |
 

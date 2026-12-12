@@ -18,6 +18,8 @@ const config = {
       { source: '/next', destination: '/', permanent: true },
       { source: '/next/:path+', destination: '/:path+', permanent: true },
       { source: '/search', destination: '/', permanent: true },
+      // The MCP server was removed; released apps still link to its page.
+      { source: '/reference/mcp/:path*', destination: '/guide/connected-apps', permanent: true },
     ];
   },
   async rewrites() {

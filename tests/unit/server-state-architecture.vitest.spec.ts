@@ -309,8 +309,6 @@ describe('server-state architecture', () => {
       '/api/internal/compute/tts-credentials',
       '/api/local-library',
       '/api/local-library/content',
-      '/api/mcp',
-      '/api/oauth/client-logo',
       '/api/oauth/request',
       '/api/reader/presence',
     '/api/reader/presence/commands',

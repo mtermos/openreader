@@ -2,8 +2,6 @@ import { jwt } from 'better-auth/plugins';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import type { BetterAuthPlugin } from 'better-auth';
 import { extendOAuthProvider, getOAuthProviderApi, oauthDeviceAuthorization, oauthProvider, DEVICE_CODE_GRANT_TYPE, type OAuthOptions } from '@better-auth/oauth-provider';
-import { cimd } from '@better-auth/cimd';
-import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
 import { runInDbTransaction } from '@openreader/database/run-in-transaction';
@@ -14,8 +12,7 @@ import { OAUTH_SCOPES } from '@/lib/shared/api-scopes';
 
 export function oauthUrls(baseUrl: string) {
   const origin = baseUrl.replace(/\/$/, '');
-  return { issuer: `${origin}/api/auth`, resource: `${origin}/api/v1`, metadata: `${origin}/.well-known/oauth-protected-resource/api/v1`,
-    mcpResource: `${origin}/api/mcp`, mcpMetadata: `${origin}/.well-known/oauth-protected-resource/api/mcp` };
+  return { issuer: `${origin}/api/auth`, resource: `${origin}/api/v1`, metadata: `${origin}/.well-known/oauth-protected-resource/api/v1` };
 }
 
 function assertOAuthUser(user: Record<string, unknown> | null | undefined) {
@@ -81,7 +78,7 @@ async function approveDeviceGrant(userCode: string, userId: string, selection: s
 }
 
 /** Grant identity makes deleting consent invalidate JWTs even after a later reconnect. */
-function oauthGrantPolicy(resource: string, mcpResource: string): BetterAuthPlugin {
+function oauthGrantPolicy(resource: string): BetterAuthPlugin {
   const grants = new WeakMap<Request, { id: string; options: OAuthOptions<string[]> }>();
   const deviceGrants = new WeakMap<Request, string>();
   return {
@@ -89,9 +86,10 @@ function oauthGrantPolicy(resource: string, mcpResource: string): BetterAuthPlug
     init(context) {
       extendOAuthProvider(context, { claims: { accessToken: async ({ ctx, opts, user, client, scopes, grantType, referenceId, resources }) => {
         assertOAuthUser(user);
-        // A grant may cover both APIs, but each token is for one, so a leaked token can't reach the other.
-        if (new Set(resources ?? []).size !== 1) {
-          throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Name one resource per token request: the public API or the MCP server.' });
+        // Older grants may also name the removed MCP resource; tokens are only ever for the public API.
+        const targets = new Set(resources ?? []);
+        if (targets.size !== 1 || !targets.has(resource)) {
+          throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Request the public API resource.' });
         }
         const where = [{ field: 'userId', value: user!.id }, { field: 'clientId', value: client.clientId }];
         const consent = await ctx.context.adapter.findOne<{ id: string; scopes: string[]; resources?: string[] | null }>({ model: 'oauthConsent', where });
@@ -131,11 +129,8 @@ function oauthGrantPolicy(resource: string, mcpResource: string): BetterAuthPlug
         if (context.path === '/oauth2/authorize' || context.path === '/device/code') {
           const requested = context.path === '/oauth2/authorize' ? context.query?.resource : context.body?.resource;
           const targets = [...new Set(Array.isArray(requested) ? requested : requested === undefined ? [] : [requested])];
-          // A browser sign-in may ask for both APIs on one consent screen; each token is still for one.
-          // MCP connectors sign in through a browser, so the device flow stays on v1.
-          const allowed = context.path === '/oauth2/authorize' ? [resource, mcpResource] : [resource];
-          if (!targets.length || targets.some(target => !allowed.includes(target))) {
-            throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Request the public API or MCP resource explicitly.' });
+          if (targets.length !== 1 || targets[0] !== resource) {
+            throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Request the public API resource explicitly.' });
           }
           if (context.path === '/device/code') {
             let clientId = context.body?.client_id;
@@ -185,18 +180,18 @@ function oauthGrantPolicy(resource: string, mcpResource: string): BetterAuthPlug
 export function oauthPlugins(baseUrl: string) {
   const urls = oauthUrls(baseUrl);
   return [
-    jwt({ disableSettingJwtHeader: true, jwt: { issuer: urls.issuer, audience: [urls.resource, urls.mcpResource], expirationTime: '15m' } }),
+    jwt({ disableSettingJwtHeader: true, jwt: { issuer: urls.issuer, audience: [urls.resource], expirationTime: '15m' } }),
     oauthProvider({ loginPage: '/signin', consentPage: '/oauth/consent',
       scopes: [...OAUTH_SCOPES], grantTypes: ['authorization_code', 'refresh_token'],
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
-      // Connectors often omit application_type on a loopback redirect.
+      // Native clients often omit application_type on a loopback redirect.
       clientRegistrationDefaultApplicationType: 'infer',
       clientRegistrationRequirePKCE: true, clientRegistrationDefaultScopes: [...OAUTH_SCOPES],
-      resources: [urls.resource, urls.mcpResource].map(identifier => ({ identifier, allowedScopes: [...OAUTH_SCOPES], accessTokenTtl: 900 })),
+      resources: [{ identifier: urls.resource, allowedScopes: [...OAUTH_SCOPES], accessTokenTtl: 900 }],
       // This config is the resources' only owner, so a scope added later reaches rows seeded before it.
       resourceSeedMode: 'merge',
-      clientRegistrationDefaultResources: [urls.resource, urls.mcpResource],
+      clientRegistrationDefaultResources: [urls.resource],
       resourcePrivileges: () => false,
       accessTokenExpiresIn: 900, refreshTokenExpiresIn: 30 * 24 * 60 * 60, refreshTokenReuseInterval: 0,
       clientPrivileges: ({ user, action }) => action !== 'configure-client-credentials-scopes' && !!user && !user.isAnonymous && (!user.accessStatus || user.accessStatus === 'active'),
@@ -204,8 +199,6 @@ export function oauthPlugins(baseUrl: string) {
         shouldRedirect: ({ user }) => Boolean(user.isAnonymous || (user.accessStatus && user.accessStatus !== 'active')) },
     }),
     oauthDeviceAuthorization({ verificationUri: '/oauth/device' }),
-    oauthGrantPolicy(urls.resource, urls.mcpResource),
-    // Connected apps can only disconnect a client ID up to this length.
-    cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28', isMetadataDocumentUrlAllowed: url => url.length <= 512 }),
+    oauthGrantPolicy(urls.resource),
   ];
 }

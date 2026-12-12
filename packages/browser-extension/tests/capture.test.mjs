@@ -1,5 +1,4 @@
 import { test } from 'node:test';
-import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { createImport, extractPage } from '../src/capture-model.js';
@@ -107,12 +106,6 @@ test('the popup never receives token material and disables remote controls for n
   assert.equal(readerControls({ source: 'saved', open: 'reader', playback: 'playing' }, true), false);
   assert.equal(readerControls({ source: 'live', open: 'reader', playback: 'preparing' }, true), false);
   assert.equal(readerControls({ source: 'live', open: 'reader', playback: 'paused' }, true), true);
-});
-
-test('the official OAuth metadata lists the exact extension return route', async () => {
-  const metadata = JSON.parse(await readFile(new URL('../../../public/oauth/browser-extension.json', import.meta.url), 'utf8'));
-  assert.deepEqual(metadata.redirect_uris, [new URL(metadata.client_id).origin + CALLBACK_PATH]);
-  assert.equal(CALLBACK_PATH, '/oauth/browser-extension-return');
 });
 
 test('browser sign-in uses PKCE and accepts only the exact callback and matching state', async () => {

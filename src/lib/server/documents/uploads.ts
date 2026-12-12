@@ -19,7 +19,7 @@ import type { BaseDocument } from '@/types/documents';
 import { normalizeAuthor, normalizeLanguage } from './import-metadata';
 import { consumeDocumentIntake } from './intake';
 
-type UploadReceipt = { upload: FinalizeUpload; createdAt: number; size: number; requested: boolean; received?: boolean } | { stored: BaseDocument };
+type UploadReceipt = { upload: FinalizeUpload; createdAt: number; size: number; requested: boolean } | { stored: BaseDocument };
 
 export function uploadId(value: string): string {
   const id = value.trim().toLowerCase();
@@ -74,18 +74,15 @@ async function createPreparedUpload(caller: DocumentCaller, body: Record<string,
 const uploadLeaseKey = (id: string) => `upload:${id}`;
 
 /**
- * Every transfer holds the upload's lease while it runs, and a file that arrived through a
- * signed link is final: no PUT may replace it before it is added. With `once`, as for that
- * link, a finished transfer marks the upload received. A failed transfer releases the lease
- * without marking it, so the transfer can be retried.
+ * Every transfer holds the upload's lease while it runs. A failed transfer releases the
+ * lease, so the transfer can be retried.
  */
-export async function receiveDocumentUpload(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null, { once = false } = {}): Promise<void> {
+export async function receiveDocumentUpload(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null): Promise<void> {
   if (getBrowserStorageTransport() !== 'proxy') throw new ApiRequestError(409, 'PROXY_UPLOAD_DISABLED', 'Use the prepared storage URL for this upload.');
   const lease = await tryAcquireDocumentBlobLease(uploadLeaseKey(id), { leaseMs: TEMP_DOCUMENT_UPLOAD_TTL_MS });
-  // Another transfer may still fail and leave the link usable, so this is not "received".
   if (!lease) throw uploadInProgress();
   try {
-    await storeUploadBody(caller, id, body, once, lease);
+    await storeUploadBody(caller, id, body, lease);
   } finally {
     await lease.release().catch(() => undefined);
   }
@@ -103,14 +100,9 @@ function uploadInProgress() {
   return new ApiRequestError(409, 'UPLOAD_IN_PROGRESS', 'The file is still being sent or added. Try again in a moment.');
 }
 
-function usedLink() {
-  return new ApiRequestError(409, 'UPLOAD_ALREADY_RECEIVED', 'This upload\'s file has already been received through its link. Run "docs upload" again for a new one.');
-}
-
-async function storeUploadBody(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null, once: boolean, lease: DocumentBlobLease): Promise<void> {
+async function storeUploadBody(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null, lease: DocumentBlobLease): Promise<void> {
   const value = await receipt(caller, id);
   if (!('upload' in value) || value.requested) throw new ApiRequestError(409, 'UPLOAD_ALREADY_SUBMITTED', 'This upload has already been submitted.');
-  if (value.received) throw usedLink();
   const reader = body?.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -129,11 +121,6 @@ async function storeUploadBody(caller: DocumentCaller, id: string, body: Readabl
   if (size !== value.size) throw new ApiRequestError(400, 'UPLOAD_INCOMPLETE', 'Upload does not match its declared size.');
   await assertLeaseHeld(id, lease);
   await putTempDocumentBlob(id, caller.principal.userId, Buffer.concat(chunks), documentContentType(value.upload.name), null);
-  // Submit takes the same lease, so it cannot have changed the receipt since it was read.
-  if (once) {
-    await assertLeaseHeld(id, lease);
-    await saveReceipt(caller, id, { ...value, received: true });
-  }
 }
 
 /**
@@ -185,7 +172,7 @@ function assertSameFolder(value: UploadReceipt, folder: string | null | undefine
 export async function submitDocumentUpload(caller: DocumentCaller, id: string, folderId?: unknown) {
   if (folderId !== undefined && folderId !== null && (typeof folderId !== 'string' || !folderId.trim())) throw new ApiRequestError(400, 'REQUEST_INVALID', 'folderId must be a string or null.');
   const folder = folderId === undefined ? undefined : folderId === null ? null : (folderId as string).trim();
-  // Under the upload's lease, so a concurrent submit or link transfer can't write over this receipt.
+  // Under the upload's lease, so a concurrent submit or transfer can't write over this receipt.
   const lease = await tryAcquireDocumentBlobLease(uploadLeaseKey(id));
   if (!lease) throw uploadInProgress();
   try {

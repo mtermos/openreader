@@ -1,4 +1,4 @@
-import { ApiError, DEFAULT_ORIGIN, DEVICE_GRANT, CALLBACK_PATH, desktopApprovalDetails, desktopInstanceOrigin, CONNECTION_STORAGE_KEY, EXTENSION_CLIENT_ID, browserAuthorization, browserAuthorizationResult, connectionScopes, discover, instanceOrigin, instanceUrl, publicState, request, sameConnection, tokenRecord } from './api.js';
+import { ApiError, DEFAULT_ORIGIN, DEVICE_GRANT, CALLBACK_PATH, desktopApprovalDetails, desktopInstanceOrigin, CONNECTION_STORAGE_KEY, browserAuthorization, browserAuthorizationResult, connectionScopes, discover, instanceOrigin, instanceUrl, publicState, request, sameConnection, tokenRecord } from './api.js';
 import { EXTENSION_APP_NAME } from '../../../src/lib/shared/extension-consent.ts';
 import { registerDocumentArticlePlayback } from './article-playback-background.js';
 import { importEventTicketPath, importReceiptPath } from './import-progress.js';
@@ -27,13 +27,11 @@ async function startConnection(value, enableReader, desktop) {
     : connectionScopes(endpoints.scopeSelection, enableReader);
   if (desktop) return startDesktopApproval(origin, endpoints, old, scopes, Boolean(enableReader));
   const redirectUri = origin + CALLBACK_PATH;
-  const hosted = origin === DEFAULT_ORIGIN;
-  if (hosted && !endpoints.cimd) throw new Error('The official OpenReader server doesn’t advertise verified extension sign-in.');
   const current = old.origin === origin ? old : { origin };
   // Reuse the current grant for scope upgrades, not a disconnected registration
   // that the instance may have pruned. Registrations bind the exact return URL.
   const reuseRegistration = current.token && current.connectionKind === 'browser' && current.redirectUri === redirectUri;
-  let clientId = hosted ? EXTENSION_CLIENT_ID : reuseRegistration ? current.clientId : null;
+  let clientId = reuseRegistration ? current.clientId : null;
   if (!clientId) {
     if (!endpoints.registration) throw new Error('This instance has disabled registration for new connected apps.');
     const client = await request(origin, endpoints.registration, { json: {
@@ -161,7 +159,7 @@ async function completeBrowserSignIn(tabId, value) {
     return await acceptToken({ ...state, origin, endpoints, clientId, redirectUri: pending.redirectUri }, token);
   } catch (error) {
     const rejectedClient = error instanceof ApiError && error.code === 'invalid_client'
-      && clientId !== EXTENSION_CLIENT_ID && clientId === state.clientId && origin === state.origin;
+      && clientId === state.clientId && origin === state.origin;
     const current = rejectedClient ? { origin } : state;
     const next = { ...current, pending: null, connectionProblem: rejectedClient
       ? 'OpenReader no longer recognizes this connection. Connect again.'
@@ -225,7 +223,7 @@ function access(expected, rejectedToken) {
       return next;
     } catch (error) {
       if (error instanceof ApiError && ['invalid_grant', 'invalid_client'].includes(error.code)) {
-        const clientId = error.code === 'invalid_client' && state.clientId !== EXTENSION_CLIENT_ID ? null : state.clientId;
+        const clientId = error.code === 'invalid_client' ? null : state.clientId;
         await write({ ...state, clientId, pending: null, token: null, accountId: null, connectionId: null });
         throw new Error('Your OpenReader authorization ended. Connect again.');
       }

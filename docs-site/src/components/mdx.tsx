@@ -17,7 +17,6 @@ import {
   Smartphone,
 } from 'lucide-react';
 import type { MDXComponents } from 'mdx/types';
-import { McpTools } from './mcp-tools';
 
 // Icons that pages use in cards.
 const icons = {
@@ -41,7 +40,6 @@ export function getMDXComponents(components?: MDXComponents) {
     ...icons,
     Accordion,
     Accordions,
-    McpTools,
     Step,
     Steps,
     Tab,

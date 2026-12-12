@@ -1,43 +1,19 @@
 ---
 title: Connected Apps
-description: Connect AI assistants and other apps to your library, and disconnect them.
+description: Connect apps to your library, and disconnect them.
 ---
 
-Connected apps can work with your library on your behalf. An AI assistant can add an article you mention and turn it into an audiobook, for example. You approve each app, and you can disconnect it at any time.
+Connected apps can work with your library on your behalf. The browser extension can save a page you are reading, for example. You approve each app, and you can disconnect it at any time.
 
 You need a registered account. Guests cannot approve apps.
 
-## Connect an assistant
+## Connect an app
 
-<Steps>
-<Step>
-
-### Copy the address
-
-Open **Settings → Connected apps** and copy the MCP address, or the ready-made setup for Claude Code or a JSON config file.
-
-</Step>
-<Step>
-
-### Add it to the assistant
-
-Add a remote MCP server with that address. [Setup differs between assistants](/reference/mcp#connect-a-client). Other apps start from their own sign-in button.
-
-</Step>
-<Step>
-
-### Allow access
-
-Your browser opens; sign in if you are asked to. Check the app's name, whether it is verified, and what it asks to do. Then choose **Allow access**.
-
-</Step>
-</Steps>
+Start from the app's own sign-in button. Your browser opens; sign in if you are asked to. Check the app's name and what it asks to do. Then choose **Allow access**.
 
 ### In the desktop app
 
-- The browser shows **Open OpenReader Desktop** instead of a sign-in form. Choose it, then allow the app in the OpenReader window. The same applies to device codes.
-- The address starts with `http://127.0.0.1`, so only assistants on the same computer can use it. Hosted connectors, such as claude.ai's, need a public HTTPS address.
-- The address stays the same unless another program has taken its port when the app starts. If it changes, copy the new one into each app's settings and connect again.
+The browser shows **Open OpenReader Desktop** instead of a sign-in form. Choose it, then allow the app in the OpenReader window. The same applies to device codes.
 
 ### With a code
 
@@ -53,7 +29,6 @@ Never allow a code someone sent you. It connects their device to your library.
 
 | On the screen | What it means |
 | --- | --- |
-| **Verified as** | The domain that controls the app's identity, with the full address of its client ID. A domain that hosts files for many people doesn't tell you who made the app, so check the address. Only verified apps can show a logo. |
 | **Unverified app** | OpenReader can't confirm who made it, because apps choose their own names. Allow it only if you just started connecting it. |
 | **Returns to** | Where your browser goes next |
 | **Signed in as** | The account the app will use. **Switch account** changes it. The desktop app has one owner, so it skips this. |

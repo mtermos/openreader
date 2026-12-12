@@ -5,10 +5,6 @@
   "pages": [
     "reference/index",
     "guide/connected-apps",
-    "---MCP---",
-    "reference/mcp/index",
-    "reference/mcp/tools",
-    "reference/mcp/behavior",
     "---OAuth---",
     "reference/oauth/index",
     "reference/oauth/clients",

@@ -8,7 +8,7 @@ describe('desktop approval links', () => {
     const signed = new URLSearchParams({
       client_id: 'abc', redirect_uri: 'http://127.0.0.1:43210/callback', response_type: 'code',
       scope: 'documents:read offline_access', state: 's', code_challenge: 'c', code_challenge_method: 'S256',
-      resource: 'http://localhost:51234/api/mcp', prompt: 'login consent',
+      resource: 'http://localhost:51234/api/v1', prompt: 'login consent',
       exp: '1', ba_iat: '2', ba_pl: 'session', sig: 'signature',
     });
     signed.append('ba_param', 'client_id');
@@ -19,7 +19,7 @@ describe('desktop approval links', () => {
     expect(Object.fromEntries(opened.searchParams)).toEqual({
       client_id: 'abc', redirect_uri: 'http://127.0.0.1:43210/callback', response_type: 'code',
       scope: 'documents:read offline_access', state: 's', code_challenge: 'c', code_challenge_method: 'S256',
-      resource: 'http://localhost:51234/api/mcp', prompt: 'consent',
+      resource: 'http://localhost:51234/api/v1', prompt: 'consent',
     });
   });
 

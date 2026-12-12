@@ -1,23 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { declineOptionalCookies, enterAnonymousLibrary } from './support/onboarding';
-
-test('shows the MCP address in Connected apps', async ({ page, context, browserName, baseURL }) => {
-  // Playwright's Chromium denies clipboard writes unless granted; WebKit allows them.
-  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  // Guests see the tab too; signing in is only needed to approve an app.
-  await enterAnonymousLibrary(page);
-  await page.goto('/app/settings');
-  await page.getByRole('button', { name: 'Connected apps', exact: true }).first().click();
-  const address = page.getByRole('region', { name: 'MCP address', exact: true });
-  // The address comes from BASE_URL, which the Playwright stack sets.
-  await expect(address.getByText(new URL('/api/mcp', baseURL).href, { exact: true })).toBeVisible();
-  await expect(address.getByText(/Only apps on this computer can reach this address/)).toBeVisible();
-  await address.getByRole('button', { name: 'Copy MCP address', exact: true }).click();
-  await expect(address.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
-  await expect(address.getByText('Approving an app needs a registered account.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Quick setup', exact: true })).toHaveCount(0);
-});
+import { declineOptionalCookies } from './support/onboarding';
 
 test('connects scoped apps with PKCE and device approval, then revokes their access', async ({ page, playwright, request }, testInfo) => {
   // The native client has its own transport, independent of browser cookies.
@@ -109,8 +92,6 @@ test('connects scoped apps with PKCE and device approval, then revokes their acc
 
   async function disconnect() {
     await page.goto('/app/settings?section=connected-apps');
-    const setup = page.getByRole('region', { name: 'Quick setup', exact: true });
-    await expect(setup.getByText('claude mcp add --transport http openreader ' + new URL('/api/mcp', origin).href, { exact: true })).toBeVisible();
     const apps = page.getByRole('region', { name: 'Approved apps', exact: true });
     const app = apps.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
     await expect(app.getByText('http://127.0.0.1:43210', { exact: true })).toBeVisible();
@@ -206,29 +187,6 @@ test('connects scoped apps with PKCE and device approval, then revokes their acc
   } })).status()).toBe(200);
   await expect(page).toHaveURL(/\/app$/);
   await disconnect();
-});
-
-test('a verified app shows its logo from our domain, and falls back to no image', async ({ page }) => {
-  const logoUrl = '/api/oauth/client-logo?client_id=connector';
-  await page.route('**/api/oauth/request**', route => route.fulfill({ json: { clientId: 'https://connector.example/client.json', name: 'Connector',
-    scopes: ['documents:read'], apis: ['Public API'], uncheckedScopes: [], destination: null, verifiedDomain: 'connector.example', logoUrl } }));
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
-  let logoAvailable = true;
-  await page.route(`**${logoUrl}`, route => logoAvailable ? route.fulfill({ contentType: 'image/png', body: png }) : route.fulfill({ status: 404 }));
-  await page.goto('/oauth/device?user_code=ABCD-EFGH');
-  await declineOptionalCookies(page);
-  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-  await page.getByPlaceholder('me@example.com').fill('admin-e2e@example.test');
-  await page.getByPlaceholder('Password', { exact: true }).fill('TestAccount#2026');
-  await page.getByPlaceholder('Password', { exact: true }).press('Enter');
-  await expect(page.getByText('Verified as connector.example', { exact: true })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Connector logo', exact: true })).toBeVisible();
-  await expect(page.getByText('https://connector.example/client.json', { exact: true })).toBeVisible();
-
-  logoAvailable = false;
-  await page.reload();
-  await expect(page.getByText('Verified as connector.example', { exact: true })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Connector logo', exact: true })).toHaveCount(0);
 });
 
 test('signing in from a device link returns to the same code', async ({ page }) => {

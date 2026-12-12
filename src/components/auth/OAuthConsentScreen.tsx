@@ -6,7 +6,6 @@ import toast from 'react-hot-toast';
 import { Badge, Button, ButtonLink, Checkbox, Field, InlineButton, Input } from '@/components/ui';
 import { AuthCard } from '@/components/auth/AuthCard';
 import { AppAvatar } from '@/components/auth/AppAvatar';
-import { CheckIcon } from '@/components/icons/Icons';
 import { LoadingSpinner } from '@/components/Spinner';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { useAuthConfig } from '@/contexts/AuthRateLimitContext';
@@ -17,7 +16,7 @@ import { API_SCOPE_LABELS } from '@/lib/shared/api-scopes';
 import { EXTENSION_READER_OPT_IN } from '@/lib/shared/extension-consent';
 import { DESKTOP_PROTOCOL } from '@/lib/shared/desktop-protocol';
 
-type RequestInfo = { name: string; scopes: string[]; apis: string[]; uncheckedScopes: string[]; destination: string | null; clientId: string; logoUrl: string | null; verifiedDomain: string | null };
+type RequestInfo = { name: string; scopes: string[]; uncheckedScopes: string[]; destination: string | null; clientId: string };
 export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
   const search = useSearchParams();
   const query = search.toString();
@@ -133,20 +132,13 @@ export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
     : device ? 'Connect a device' : 'Connect an app';
   const warning = !info ? null
     : device ? 'Only allow a code shown by a device you are using, never one someone sent you.'
-    : info.verifiedDomain ? null
     : 'OpenReader can’t confirm who made this app. Allow it only if you just started connecting it.';
-  const returnsElsewhere = info?.destination && info.destination !== `https://${info.verifiedDomain}`;
 
   return <AuthCard title={title} description={info && !finished && <div className="flex items-start gap-3">
-    <AppAvatar name={info.name} logoUrl={info.logoUrl} />
+    <AppAvatar name={info.name} />
     <div className="min-w-0 space-y-1">
-      {info.verifiedDomain
-        ? <>
-          <div className="flex items-center gap-1 text-foreground"><CheckIcon className="h-4 w-4 shrink-0 text-accent" /><span className="min-w-0 wrap-break-word">Verified as {info.verifiedDomain}</span></div>
-          <div className="break-all text-xs">{info.clientId}</div>
-        </>
-        : <Badge tone="foreground">Unverified app</Badge>}
-      {returnsElsewhere && <div>Returns to <span className="wrap-break-word font-medium text-foreground">{info.destination}</span></div>}
+      <Badge tone="foreground">Unverified app</Badge>
+      {info.destination && <div>Returns to <span className="wrap-break-word font-medium text-foreground">{info.destination}</span></div>}
     </div>
   </div>}>
         {isPending ? <LoadingSpinner className="mx-auto h-6 w-6 text-soft" /> : !accountReady ? <>
@@ -165,12 +157,6 @@ export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
               <InlineButton className="shrink-0 whitespace-nowrap" disabled={busy} onClick={clearCode}>Use a different code</InlineButton>
             </div>}
             {warning && <p className="text-sm text-soft">{warning}</p>}
-            <div>
-              <h2 className="mb-2 text-sm font-semibold text-foreground">{info.apis.length > 1 ? 'Through these APIs' : 'Through this API'}</h2>
-              <ul className="space-y-2">
-                {info.apis.map(api => <li key={api} className="flex gap-2 text-sm text-foreground"><CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-soft" /><span>{api}</span></li>)}
-              </ul>
-            </div>
             <div>
               <h2 className="mb-2 text-sm font-semibold text-foreground">Allow this app to</h2>
               <ul className="space-y-2">

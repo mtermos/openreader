@@ -2158,7 +2158,7 @@
             "description": "Completed; no response body."
           },
           "409": {
-            "description": "UPLOAD_IN_PROGRESS: another transfer or submit for this upload is running. UPLOAD_ALREADY_RECEIVED: the file arrived through its signed link and cannot be replaced. UPLOAD_ALREADY_SUBMITTED, PROXY_UPLOAD_DISABLED.",
+            "description": "UPLOAD_IN_PROGRESS: another transfer or submit for this upload is running. UPLOAD_ALREADY_SUBMITTED, PROXY_UPLOAD_DISABLED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2208,7 +2208,7 @@
             }
           }
         },
-        "description": "Use the prepared descriptor instead of constructing this URL. The body must match its declared byte length. Presigned mode rejects proxy transfers. A URL prepared by the MCP docs upload command carries owner, expires and signature query parameters in place of a token, valid for that upload only."
+        "description": "Use the prepared descriptor instead of constructing this URL. The body must match its declared byte length. Presigned mode rejects proxy transfers."
       }
     },
     "/uploads/{uploadId}/event-ticket": {

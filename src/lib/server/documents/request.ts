@@ -13,12 +13,12 @@ export type DocumentCaller = {
   schedule: typeof after;
 };
 
-export function documentCaller(principal: ApiPrincipal): DocumentCaller {
+function documentCaller(principal: ApiPrincipal): DocumentCaller {
   if (!isS3Configured()) throw new ApiRequestError(503, 'OBJECT_STORAGE_REQUIRED', 'Document storage is unavailable.');
   return { principal, schedule: after, subject: { userId: principal.userId, isAnonymous: principal.isAnonymous } };
 }
 
-export function documentRequestFailure(error: unknown, logger: ServerLogger): Response {
+function documentRequestFailure(error: unknown, logger: ServerLogger): Response {
   if (error instanceof UploadFolderError) return apiErrorResponse(error.status, 'FOLDER_INVALID', error.message);
   if (isMissingBlobError(error)) return apiErrorResponse(404, 'UPLOAD_NOT_FOUND', 'Upload not found or expired.');
   return apiCatchResponse(error, { logger, event: 'documents.request_failed', msg: 'Document request failed.', normalize: { code: 'DOCUMENT_REQUEST_FAILED', errorClass: 'storage' } });
