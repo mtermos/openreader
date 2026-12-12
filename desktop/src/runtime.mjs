@@ -180,7 +180,7 @@ export async function startRuntime({ root, dataDir, logDir, onExit }) {
   );
   const baseUrl = `http://127.0.0.1:${port}`;
   // A fresh owner sign-in secret per launch. It exists only in this process and
-  // the app's environment (knowledge-docs/DESKTOP_SINGLE_OWNER.md).
+  // the app's environment (knowledge-docs/LOCAL_OWNER.md).
   const launchToken = randomBytes(32).toString('base64url');
 
   const env = {};
@@ -266,7 +266,7 @@ export async function startRuntime({ root, dataDir, logDir, onExit }) {
 }
 
 /**
- * Exchanges the launch token for an owner session (knowledge-docs/DESKTOP_SINGLE_OWNER.md)
+ * Exchanges the launch token for an owner session (knowledge-docs/LOCAL_OWNER.md)
  * and returns the Set-Cookie headers.
  */
 export async function exchangeLaunchToken(runtime) {

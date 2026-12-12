@@ -53,10 +53,10 @@ Hovering a French false friend shows the real sense. Hovering an English or Fren
 
 ## Translation model
 
-`/api/translate` translates one passage with the account's translation model.
+`/api/translate` translates one passage with the owner's translation model.
 
-- A model **on this machine** is a loopback address of the server. Only an administrator may use it, because on a shared install any other account could have the server call services beside the app. Desktop's single owner is an administrator.
-- A model **with a provider** spends the shared provider key. It needs a full account, not a guest, and its characters count against the `tts_synthesis` character limit.
+- A model **on this machine** is a loopback address of the server. Only an administrator may use it, so the server never calls services beside the app for anyone else; the local owner is always an administrator.
+- A model **with a provider** spends the shared provider key, and its characters count against the `tts_synthesis` character limit.
 - The upstream status is logged and never returned.
 
 A bilingual audiobook's translation clips are new speech too, so their characters are charged to the same limit once per file before the export is queued.

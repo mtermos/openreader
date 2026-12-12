@@ -1,8 +1,9 @@
 # Playback and Derived Media Architecture
 
 The current architecture for TTS playback and adjacent derived-media work
-across the browser client, the Next.js app on Vercel and the compute worker on
-Railway. The reader's open sequence is in `READER_BOOTSTRAP.md`, per-reader and
+across the browser client, the Next.js app and the embedded compute worker. Both
+processes run on the owner's machine on loopback, beside NATS JetStream and the
+embedded SeaweedFS (`weed mini`) object store. The reader's open sequence is in `READER_BOOTSTRAP.md`, per-reader and
 voice settings in `READER_SETTINGS.md`, and compute and provider limits in
 `COMPUTE_LIMITS.md`.
 
@@ -38,16 +39,15 @@ Cursor and activity records carry that same expiry; reads ignore a late record
 write when its session generation no longer matches the canonical record.
 
 Classify API ownership by `request duration x compute/memory/streaming cost`.
-Next.js routes run under Vercel's request-duration model and should own
-authentication, scope resolution, quota/rate checks, database metadata,
-presigned URL issuance, short worker job creation/resolution, and short JSON
-snapshots. The Railway compute worker should own any work that can stream for
+Next.js routes should own authentication, scope resolution, rate checks,
+database metadata, short worker job creation/resolution, same-origin file
+delivery, and short JSON snapshots. The compute worker should own any work that can stream for
 minutes, wait on provider/model generation, transcode, render, parse, convert,
 package archives, or scan large object sets.
 
-The worker should not become a SQL application server. SQL remains the Next.js
-control-plane database for users, auth, document metadata, folders, admin UI,
-quotas, rate/concurrency ledgers, and account records. Worker-owned jobs should
+The worker should not become a SQL application server. SQL (SQLite) remains the
+Next.js control-plane database for the owner, auth, document metadata, folders,
+admin UI, rate/concurrency ledgers, and account records. Worker-owned jobs should
 persist job identity, operation state, session state, and progress in
 NATS/JetStream, and persist large inputs/outputs/manifests in object storage.
 Job messages should carry canonical scope, object keys, settings hashes,
@@ -64,14 +64,15 @@ credential broker, keeps it in memory for the generation job, and never reads
 ```
 [Browser client] --HTTP--> [Next.js API routes] --HTTP--> [Compute worker]
   <audio> element             auth + control plane      Fastify routes
-  projection loop             presigned URLs            JetStream KV/streams
+  projection loop             file delivery             JetStream KV/streams
   scrubber/seek               operation tickets         S3 artifacts
 ```
 
 The Next.js app is not the durable media worker. It remains the authenticated
-control plane for browser-owned requests: it validates users, resolves document
-and storage scope, applies quota/rate policy, mints signed worker/public object
-URLs, creates or resolves worker jobs, and returns short snapshots. The client
+control plane for browser-owned requests: it validates the caller, resolves document
+and storage scope, applies rate policy, mints signed worker URLs, serves document
+and artifact bytes from object storage on same-origin routes, creates or resolves
+worker jobs, and returns short snapshots. The client
 opens operation SSE directly on the worker after obtaining a scoped ticket.
 [Direct worker operation events](OPERATION_EVENT_STREAMS.md) defines reconnects.
 
@@ -96,11 +97,10 @@ Next route ownership:
 
 - Auth, account, admin, user-state, document metadata, folders, runtime config,
   and TTS provider metadata are ordinary short JSON routes.
-- Document upload, download and preview bytes use the configured browser object
-  transport (`S3_BROWSER_TRANSPORT`: presigned URLs against
-  `S3_PUBLIC_ENDPOINT`, or the self-hosted proxy). There are no fallback byte
-  proxies, which would buffer bodies inside Vercel functions.
-- Browser upload progress comes from the direct object-storage transfer itself;
+- Document upload, download and preview bytes go through same-origin app routes
+  (`PUT /api/v1/uploads/{id}/file`, `GET /api/v1/documents/{id}/file`,
+  `/api/documents/blob/preview`); the browser never talks to object storage.
+- Browser upload progress comes from the upload request to the app itself;
   worker-owned DOCX conversion progress comes from the direct
   worker operation stream. These phases feed one client upload lifecycle rather than
   polling or component-local progress reconstructions.
@@ -114,15 +114,14 @@ Next route ownership:
   saved speech configuration and verifies the plan. The timeline is also the
   seek grid. Page bootstrap remains a private UI composition.
 - Live playback audio uses the signed worker URL directly (boundary 3).
-  Audiobook downloads use worker-owned export artifacts with same-origin
-  authorization and object-storage presigning.
-- Scheduled tasks are leased by the Next scheduler (`src/lib/server/tasks`,
-  ticked by the Vercel cron at `/api/admin/tasks/tick`). SQL-only pruning
+  Audiobook downloads use worker-owned export artifacts, authorized and served
+  by the same-origin v1 file route.
+- Scheduled tasks are leased by the in-process Next scheduler
+  (`src/lib/server/tasks`, `startTaskScheduler`). SQL-only pruning
   (`prune-compute-limits`, `prune-api-records`) runs there; every storage task
-  (`delete-users`, `expire-anonymous-users`, `reap-orphaned-blobs`,
-  `cleanup-temp-uploads`, `retry-storage-cleanups`, `repair-storage-usage`) is
-  a worker `maintenance` operation that reaches SQL only through the boundary-4
-  maintenance broker.
+  (`reap-orphaned-blobs`, `cleanup-temp-uploads`, `retry-storage-cleanups`,
+  `repair-storage-usage`) is a worker `maintenance` operation that reaches SQL
+  only through the boundary-4 maintenance broker.
 
 ---
 
@@ -695,8 +694,7 @@ SSE subscriptions; the export sidebar is presentation over it.
 
 Export operation keys carry the owning storage user, so cache clears match
 owner, document, version and settings from the key alone and never touch another
-user's exports. Account deletion removes `tts_playback_exports_v1/users/<userId>/`
-as a prefix. Signed download links last five minutes.
+user's exports.
 
 Deleting a document removes its ownership row only. The worker's
 `reap-orphaned-blobs` maintenance task then finds sources and derived artifacts

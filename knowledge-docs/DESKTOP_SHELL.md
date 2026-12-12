@@ -1,18 +1,19 @@
 # Desktop Shell
 
 Status: shipping. Each release builds macOS (signed and notarized), Windows
-x64 and arm64, and Linux x64 and arm64 installers (see CI below), offered on
-`/download` and through electron-updater. Companion to
-`knowledge-docs/DESKTOP_SINGLE_OWNER.md`, which owns the auth boundary and the
-profile.
+x64 and arm64, and Linux x64 and arm64 installers (see CI below), attached to
+the GitHub release and offered through electron-updater. Companion to
+`knowledge-docs/LOCAL_OWNER.md`, which owns the local owner session and the
+`desktopApp` presentation flag.
 
 ## Decision
 
-The desktop app is an Electron shell (electron-builder) around the same slim
-runtime the Docker image runs: the standalone Next.js app, the bootstrap
-supervisor, the embedded worker, nats-server, SeaweedFS and SQLite. There is no
-Docker and no separate install step. The shell adds no server code: it starts
-the runtime, signs the owner in, and shows one window.
+The desktop app is an Electron shell (electron-builder) around the same runtime
+`pnpm start` runs from a checkout: the standalone Next.js app, the bootstrap
+supervisor, the embedded worker, nats-server, SeaweedFS and SQLite, with the
+binaries bundled instead of taken from `PATH`. There is no separate install
+step. The shell adds no server code: it starts the runtime, opens the local
+owner session, and shows one window.
 
 Its installed name is **OpenReader Desktop**, distinct from the OpenReader
 Swift app available on macOS. Desktop uses `dev.richardr.openreader.desktop`
@@ -21,8 +22,7 @@ identifier and the Windows app identity. Its URL scheme is
 `openreader-desktop://`. Desktop 5.6 users replace the app once, without
 deleting the unchanged `<appData>/OpenReader` library.
 
-`desktop/` is its own pnpm project (like `docs-site/`), outside the root
-workspace, so Electron and electron-builder never enter the app's dependency
+`desktop/` is its own pnpm project, outside the root workspace, so Electron and electron-builder never enter the app's dependency
 graph or lockfile.
 
 ## Layout
@@ -32,7 +32,7 @@ desktop/
   runtime-binaries.json  nats-server and weed per target, pinned by SHA-256
   scripts/stage.mjs      assembles stage/runtime for this machine
   scripts/package.mjs    electron-builder for this machine
-  scripts/smoke.mjs      starts the staged runtime headless and checks sign-in
+  scripts/smoke.mjs      starts the staged runtime headless and checks the owner session
   src/main.mjs           window, cookie store, navigation policy, bridge, quit
   src/preload.cjs        the page's bridge into the shell
   src/open-documents.mjs reads opened documents and hands them to the library
@@ -41,7 +41,7 @@ desktop/
   src/runtime.mjs        ports, environment, spawn/stop, readiness, token exchange
 ```
 
-The staged runtime mirrors the Docker image:
+The staged runtime (`desktop/stage/runtime`):
 
 | Path | Contents |
 |---|---|
@@ -61,18 +61,18 @@ every target is staged and packaged on its own platform and architecture.
 ## Runtime supervision
 
 `src/runtime.mjs` spawns `node bootstrap/src/cli.mjs -- node app/server.js`,
-the same command as the Docker entrypoint. It is plain Node.js with no Electron
-import, so the smoke test runs the shell's own startup and sign-in code.
+the same supervisor `pnpm start` uses. It is plain Node.js with no Electron
+import, so the smoke test runs the shell's own startup and token-exchange code.
 
 - **Environment.** Built from an allowlist (home, temp, locale and Windows
   system variables), never the user's whole environment, so a developer's
   OpenReader settings cannot leak in. `PATH` gains `runtime/bin` in front and
   LibreOffice's install folder at the end when present (see DOCX below). On top: `AUTH_SECRET`,
   `DESKTOP_LAUNCH_TOKEN`, `BASE_URL`, `HOSTNAME=127.0.0.1`, `PORT`, the embedded
-  service ports, `USE_EMBEDDED_WEED_MINI=true`, `FFMPEG_BIN`, `LOG_FORMAT=json`,
+  service ports, `FFMPEG_BIN`, `LOG_FORMAT=json`,
   `IMPORT_LIBRARY_DIRS`, and `RUNTIME_SEED_JSON` with one provider, `kokoro`
   (`kokoro-local`), so a fresh install has a voice (see "Local voices" in
-  `knowledge-docs/DESKTOP_SINGLE_OWNER.md`). No new variables.
+  `knowledge-docs/LOCAL_OWNER.md`). No new variables.
 - **Ports.** The app keeps its port across launches in `<userData>/app-port`
   (`appPort()`): the stored port is reused unless another program holds it, and
   then a free one is chosen and stored. OAuth compares the issuer and token
@@ -111,11 +111,15 @@ import, so the smoke test runs the shell's own startup and sign-in code.
 ## Window and navigation
 
 - One window, single-instance lock; a second launch focuses it.
-- Owner sign-in runs in the main process: `POST /api/auth/desktop/session`
-  with the bearer token and a JSON body, then each `Set-Cookie` goes into the
-  default session with `session.cookies.set`. The window then loads `/app`.
-- A navigation, redirect or client-side route change to `/signin` repeats the
-  exchange and reloads `/app`.
+- The owner session is opened in the main process: `POST /api/auth/desktop/session`
+  with `DESKTOP_LAUNCH_TOKEN` as the bearer token and a JSON body, then each
+  `Set-Cookie` goes into the default session with `session.cookies.set`. The
+  window then loads `/app`. The window never uses the browser path
+  (`/api/auth/local/session`).
+- `/signin` is only a redirect to the local session endpoint now; a
+  navigation, redirect or client-side route change to it (an expired or
+  revoked session) repeats the token exchange in the shell instead and reloads
+  `/app`.
 - Pages outside the app origin open in the system browser (`http`, `https` and
   `mailto` only); new windows on the app origin are allowed. The one exception
   is an approval's redirect, which may use the app's own callback scheme
@@ -124,9 +128,9 @@ import, so the smoke test runs the shell's own startup and sign-in code.
   and `setAsDefaultProtocolClient` when packaged). macOS delivers links through
   `open-url`, Windows and Linux on the command line (first launch or
   `second-instance`). `handoff.mjs` accepts only connected-app approval links
-  (DESKTOP_SINGLE_OWNER.md); one that arrives during launch or re-sign-in opens
-  once the owner is signed in, and an approval interrupted by re-sign-in
-  resumes. Opening another page abandons it.
+  (LOCAL_OWNER.md); one that arrives during launch or a repeated token
+  exchange opens once the owner session exists, and an approval interrupted by
+  that exchange resumes. Opening another page abandons it.
 - The renderer runs with context isolation and the sandbox and no Node.js
   integration.
 - There is no system title bar. The window uses `titleBarStyle: 'hidden'` with
@@ -230,7 +234,9 @@ the hardened runtime and Electron's JIT entitlements, which the bundled Node.js
 needs; a local build uses whatever identity is in the keychain.
 
 There is no Intel Mac build: onnxruntime-node has shipped no darwin-x64 binary
-since 1.24, so `stage` stops there. Desktop and Docker bundle SeaweedFS 4.48.
+since 1.24, so `stage` stops there. Desktop bundles SeaweedFS 4.48 and
+nats-server 2.11.17 (`desktop/runtime-binaries.json`); a checkout run expects
+the same versions on `PATH`.
 It must stay at 4.25 or later: older `weed mini` routes its internal gRPC
 through `/tmp` Unix sockets, which do not exist on Windows (seaweedfs#9430).
 Newer `weed mini` keeps its SSE-S3 key in `.mini_sse_kek` and ignores the key
@@ -244,7 +250,7 @@ repairs a directory a newer weed already opened without that step.
 
 `.github/workflows/desktop.yml` runs on pull requests that touch `desktop/`,
 `packaging/` or `packages/bootstrap/`, on demand, and when a GitHub Release is
-published. Each of macos-15, windows-2025, windows-11-arm, ubuntu-24.04 and
+published (the owner tags releases). Each of macos-15, windows-2025, windows-11-arm, ubuntu-24.04 and
 ubuntu-24.04-arm builds the app with Node.js 26.12.1, stages, runs
 `pnpm --dir desktop smoke`, packages and uploads the installers for seven days.
 Installers are named `OpenReader-Desktop-<version>-<arch>.<ext>` on every platform.
@@ -259,15 +265,13 @@ A final job attaches every installer to the release, then the update feeds, so
 an installed app never reads a feed naming a file not yet uploaded. Windows x64
 and arm64 each build `latest-desktop.yml`; the job merges them into a feed
 listing both installers. To reattach builds to an ordinary release, run the
-workflow with its tag as `release_tag`. The one-time 5.7.0 cutover instead keeps
-the already verified assets staged in its release draft, as described below. A manual run with `sign` checked signs and notarizes without touching
+workflow with its tag as `release_tag`. The 5.7.0 cutover release is the one
+exception (below). A manual run with `sign` checked signs and notarizes without touching
 a release, to check the credentials. Windows and Linux installers are unsigned.
 
-The public download page (`/download`) lists installers from the docs changelog
-feed, never the GitHub API: the docs site (`docs-site/src/lib/releases.ts`) adds
-each release's `desktop_installers` (name, URL, size, platform, arch, format) and
-the repository's star count. The feed is rebuilt from GitHub at most every 10
-minutes, so installers attached after a release appear without a redeploy.
+Installers are downloaded from the GitHub release itself; the app lists no
+installers. The in-app changelog reads release notes straight from the GitHub
+API in the browser (`src/lib/client/changelog.ts`).
 
 The smoke test starts the staged runtime in temporary directories and checks
 that a wrong launch token gets 401, the real one returns an HttpOnly session for
@@ -318,22 +322,13 @@ pnpm --dir desktop package
   registers nothing unless the user integrates it.
 
 
-## One-time 5.7.0 release cutover
+## The 5.7.0 cutover release
 
-5.7.0 uses the usual OpenReader version tag and GitHub release. The version
-tag runs the existing Docker publication workflow; do not publish a separate
-Desktop release for this version. For this release only, stage the Desktop
-and browser downloads in the normal GitHub release draft before publishing.
-The regular attachment jobs skip this tag so they cannot overwrite the signed
-files already staged in the draft. The ordinary attachment jobs remain active
-for other versions.
-
-With the tagged version confirmed and the signed builds rehearsed, use
-`desktop/scripts/prepare-cutover-assets.sh LEGACY MODERN OUTPUT` on the
-verified 5.6.1 and 5.7.0 packages and their merged update manifests. Stage all
-30 resulting files, the tested Chrome ZIP and notarized Safari DMG, and
-`desktop-manual-update.json` with `{"version":"5.7.0","manual":true}`.
-Compare the draft's asset names and hashes to the signed inputs, and verify
-the Docker images from the exact same source tag before making the draft
-public/latest. Keep the 5.6.1 release available and retain the marker on the
-5.7.0 release: existing 5.6.1 installations read that specific URL.
+5.7.0 changed the Desktop app identity, so its release carries hand-staged
+assets instead of the attachment jobs' output: `desktop.yml` skips attaching
+for `v5.7.0` and its `verify-cutover` job fails the release if the staged
+5.6.1 and 5.7.0 packages, merged update manifests, extension downloads or
+`desktop-manual-update.json` (`{"version":"5.7.0","manual":true}`) are missing.
+`desktop/scripts/prepare-cutover-assets.sh` produced them. Existing 5.6.1
+installations read that marker from the 5.7.0 release, so keep both releases
+and the marker published.

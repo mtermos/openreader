@@ -112,8 +112,7 @@ not a stale saved model ID.
 encryption policy as other private artifacts. The CRUD API takes the user from
 the session, never from the caller, returns metadata only, and bounds bodies,
 WAV format, duration, transcript, name, provider responses and library size.
-User-storage cleanup removes these objects, and a guest-to-account claim moves
-them before preferences. No SQL table is involved.
+User-storage cleanup removes these objects. No SQL table is involved.
 
 **Execution.** Neither provider gets a saved voice model: both clone from the
 private sample on each synthesis. Fish sends `references` with binary WAV in

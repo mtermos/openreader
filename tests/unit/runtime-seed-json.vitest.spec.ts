@@ -339,19 +339,11 @@ describe('runtime config JSON seeding', () => {
     }
   });
 
-  test.each(['openai', 'openrouter', 'replicate'])('accepts the %s guide’s documented provider seed', (provider) => {
-    const guide = readFileSync(`docs-site/content/docs/(self-host)/configure/tts-provider-guides/${provider}.mdx`, 'utf8');
-    const seedJson = guide.match(/```json\r?\n([\s\S]+?)\r?\n```/)?.[1];
-    expect(seedJson).toBeDefined();
-    expect(__seedInternals.parseRuntimeSeedDocument(seedJson!).seed.providers?.[0]).toMatchObject({ providerType: provider });
-  });
-
   test('supports full runtime config JSON seeding across all keys', async () => {
     const keys: string[] = [...RUNTIME_KEYS];
     const snapshot = await snapshotSettings(keys);
     const fullPayload: Record<string, unknown> = {
       defaultTtsProvider: 'seed-shared-provider',
-      changelogFeedUrl: 'https://example.com/changelog/manifest.json',
       enableTtsProvidersTab: false,
       enableAudiobookExport: false,
       enableDocxConversion: false,

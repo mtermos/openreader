@@ -11,7 +11,7 @@ import type { ReaderSharingDefault } from '@/lib/shared/reader-sharing';
 import toast from 'react-hot-toast';
 import { API_SCOPE_LABELS } from '@/lib/shared/api-scopes';
 import { useBrowserExtensionBeta } from '@/hooks/useBrowserExtensionBeta';
-import { BROWSER_EXTENSION_RELEASES_URL } from '@/lib/shared/browser-extension';
+import { GITHUB_RELEASES_URL } from '@/lib/shared/repository';
 
 const SHARING_OPTIONS: Array<{ value: ReaderSharingDefault; label: string }> = [
   { value: 'ask', label: 'Ask' }, { value: 'share', label: 'Share' }, { value: 'private', label: 'Private' },
@@ -109,7 +109,7 @@ export function ConnectedAppsSettingsPanel() {
   const { available: extensionAvailable } = useBrowserExtensionBeta();
   const desktopShell = useSyncExternalStore(subscribeToDesktopShell, hasDesktopShell, noDesktopShell);
   return <div className="space-y-2">
-    {extensionAvailable && <p className="rounded-md border border-line bg-surface px-3 py-2 text-sm">Save pages from the browser you already use. <a href={BROWSER_EXTENSION_RELEASES_URL} className="font-semibold text-accent underline" target="_blank" rel="noopener noreferrer">Get the Browser Extension.</a></p>}
+    {extensionAvailable && <p className="rounded-md border border-line bg-surface px-3 py-2 text-sm">Save pages from the browser you already use. <a href={GITHUB_RELEASES_URL} className="font-semibold text-accent underline" target="_blank" rel="noopener noreferrer">Get the Browser Extension.</a></p>}
     {baseUrl && canApprove && desktopShell && <BrowserExtensionAddress baseUrl={baseUrl} />}
     {canApprove && <ApprovedApps />}
   </div>;

@@ -1,42 +1,11 @@
-export interface DesktopInstaller {
-  name: string;
-  url: string;
-  /** Bytes. */
-  size: number;
-  platform: 'mac' | 'windows' | 'linux';
-  arch: 'arm64' | 'x64';
-  format: string;
-}
-
-export interface ChangelogManifestEntry {
+/** One GitHub release, as the in-app changelog renders it. */
+export interface ChangelogRelease {
   tag_name: string;
   name: string;
   published_at: string;
   html_url: string;
   prerelease: boolean;
-  body_path: string;
-  /** Written by the docs site's changelog feed; absent from older feeds. */
-  desktop_installers?: DesktopInstaller[];
-  browser_extensions?: BrowserExtensionInstaller[];
-}
-
-export function desktopVersionFromTag(tag: string): string | null {
-  return /^(?:desktop-)?v(\d+\.\d+\.\d+)$/.exec(tag)?.[1] ?? null;
-}
-
-export function desktopInstallersForTag(tag: string, installers: DesktopInstaller[]): DesktopInstaller[] {
-  const version = desktopVersionFromTag(tag);
-  const prefix = `OpenReader-Desktop-${version}-`;
-  return version ? installers.filter((asset) => asset.name.startsWith(prefix)) : [];
-}
-
-export interface BrowserExtensionInstaller {
-  browser: 'safari' | 'chrome';
-  url: string;
-  version?: string;
-}
-
-export interface ChangelogReleaseBody extends ChangelogManifestEntry {
+  /** Release notes, GitHub-flavoured Markdown. */
   body: string;
 }
 
@@ -52,7 +21,7 @@ export function tagsMatchVersion(tag: string, version: string): boolean {
   return !!left && !!right && left === right;
 }
 
-export function sortManifestEntries(entries: ChangelogManifestEntry[]): ChangelogManifestEntry[] {
+export function sortReleases(entries: ChangelogRelease[]): ChangelogRelease[] {
   return [...entries].sort((a, b) => {
     const aMs = Date.parse(a.published_at);
     const bMs = Date.parse(b.published_at);
@@ -63,7 +32,7 @@ export function sortManifestEntries(entries: ChangelogManifestEntry[]): Changelo
   });
 }
 
-export function findCurrentVersionIndex(entries: ChangelogManifestEntry[], appVersion: string): number {
+export function findCurrentVersionIndex(entries: ChangelogRelease[], appVersion: string): number {
   return entries.findIndex((entry) => tagsMatchVersion(entry.tag_name, appVersion));
 }
 
@@ -77,15 +46,33 @@ export function shouldOpenChangelogForVersionChange(
   return normalizedLastSeen !== normalizedCurrent;
 }
 
-export function toSafeTagSlug(tagName: string): string {
-  const normalized = tagName.trim().toLowerCase();
-  const collapsed = normalized
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  return collapsed || 'release';
+/** The fields of a GitHub REST release the changelog reads. */
+interface GitHubRelease {
+  tag_name?: unknown;
+  name?: unknown;
+  published_at?: unknown;
+  created_at?: unknown;
+  html_url?: unknown;
+  prerelease?: unknown;
+  draft?: unknown;
+  body?: unknown;
 }
 
-export function isMutableIndex(index: number, mutableCount = 3): boolean {
-  return index >= 0 && index < mutableCount;
+/** Maps GitHub's release list to changelog entries, newest first; drafts and malformed entries are dropped. */
+export function changelogFromGitHubReleases(releases: unknown): ChangelogRelease[] {
+  if (!Array.isArray(releases)) throw new Error('Invalid GitHub releases response');
+  const entries = (releases as GitHubRelease[]).flatMap((release): ChangelogRelease[] => {
+    if (!release || release.draft === true) return [];
+    const publishedAt = typeof release.published_at === 'string' ? release.published_at : release.created_at;
+    if (typeof release.tag_name !== 'string' || typeof release.html_url !== 'string' || typeof publishedAt !== 'string') return [];
+    return [{
+      tag_name: release.tag_name,
+      name: typeof release.name === 'string' && release.name ? release.name : release.tag_name,
+      published_at: publishedAt,
+      html_url: release.html_url,
+      prerelease: release.prerelease === true,
+      body: typeof release.body === 'string' ? release.body : '',
+    }];
+  });
+  return sortReleases(entries);
 }

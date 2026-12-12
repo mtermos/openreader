@@ -1,7 +1,7 @@
 // Connected-app approval links. The owner's session lives only in the desktop
 // window, so when an app opens OpenReader's sign-in page in the system browser,
 // the page offers an openreader-desktop:// link that hands the request to the window
-// (knowledge-docs/DESKTOP_SINGLE_OWNER.md). The link only opens the consent
+// (knowledge-docs/LOCAL_OWNER.md). The link only opens the consent
 // screen: the owner still chooses Allow or Deny there.
 
 import { DESKTOP_PROTOCOL as PROTOCOL, desktopReaderPath } from './protocol.mjs';

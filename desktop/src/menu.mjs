@@ -5,7 +5,9 @@
 
 import { Menu } from 'electron';
 
-const DOCS_URL = 'https://docs.openreader.richardr.dev';
+// The README is the documentation; the same repository as GITHUB_REPOSITORY in
+// src/lib/shared/repository.ts.
+const DOCS_URL = 'https://github.com/richardr1126/openreader#readme';
 
 const UPDATE_LABELS = {
   idle: 'Check for Updates…',

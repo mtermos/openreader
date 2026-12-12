@@ -1,14 +1,22 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  changelogFromGitHubReleases,
   findCurrentVersionIndex,
-  isMutableIndex,
   normalizeVersion,
-  sortManifestEntries,
+  sortReleases,
   tagsMatchVersion,
-  toSafeTagSlug,
-  type ChangelogManifestEntry,
+  type ChangelogRelease,
 } from '../../src/lib/shared/changelog';
+
+const release = (tag: string, publishedAt: string): ChangelogRelease => ({
+  tag_name: tag,
+  name: tag,
+  published_at: publishedAt,
+  html_url: `https://example.com/${tag}`,
+  prerelease: false,
+  body: '',
+});
 
 describe('changelog utilities', () => {
   test('normalizes version strings with and without v prefix', () => {
@@ -23,71 +31,37 @@ describe('changelog utilities', () => {
     expect(tagsMatchVersion('v2.2.1', '2.2.0')).toBe(false);
   });
 
-  test('finds the running version index in manifest entries', () => {
-    const entries: ChangelogManifestEntry[] = [
-      {
-        tag_name: 'v2.3.0',
-        name: 'v2.3.0',
-        published_at: '2026-05-01T00:00:00.000Z',
-        html_url: 'https://example.com/1',
-        prerelease: false,
-        body_path: 'changelog/releases/v2-3-0.json',
-      },
-      {
-        tag_name: 'v2.2.0',
-        name: 'v2.2.0',
-        published_at: '2026-04-01T00:00:00.000Z',
-        html_url: 'https://example.com/2',
-        prerelease: false,
-        body_path: 'changelog/releases/v2-2-0.json',
-      },
-    ];
+  test('finds the running version index in the release list', () => {
+    const entries = [release('v2.3.0', '2026-05-01T00:00:00.000Z'), release('v2.2.0', '2026-04-01T00:00:00.000Z')];
 
     expect(findCurrentVersionIndex(entries, '2.2.0')).toBe(1);
     expect(findCurrentVersionIndex(entries, 'v2.3.0')).toBe(0);
     expect(findCurrentVersionIndex(entries, '1.0.0')).toBe(-1);
   });
 
-  test('sorts manifest newest first by published_at', () => {
-    const entries: ChangelogManifestEntry[] = [
-      {
-        tag_name: 'v2.1.0',
-        name: 'v2.1.0',
-        published_at: '2026-03-01T00:00:00.000Z',
-        html_url: 'https://example.com/1',
-        prerelease: false,
-        body_path: 'changelog/releases/v2-1-0.json',
-      },
-      {
-        tag_name: 'v2.3.0',
-        name: 'v2.3.0',
-        published_at: '2026-05-01T00:00:00.000Z',
-        html_url: 'https://example.com/3',
-        prerelease: false,
-        body_path: 'changelog/releases/v2-3-0.json',
-      },
-      {
-        tag_name: 'v2.2.0',
-        name: 'v2.2.0',
-        published_at: '2026-04-01T00:00:00.000Z',
-        html_url: 'https://example.com/2',
-        prerelease: false,
-        body_path: 'changelog/releases/v2-2-0.json',
-      },
+  test('sorts releases newest first by published_at', () => {
+    const entries = [
+      release('v2.1.0', '2026-03-01T00:00:00.000Z'),
+      release('v2.3.0', '2026-05-01T00:00:00.000Z'),
+      release('v2.2.0', '2026-04-01T00:00:00.000Z'),
     ];
 
-    expect(sortManifestEntries(entries).map((entry) => entry.tag_name)).toEqual(['v2.3.0', 'v2.2.0', 'v2.1.0']);
+    expect(sortReleases(entries).map((entry) => entry.tag_name)).toEqual(['v2.3.0', 'v2.2.0', 'v2.1.0']);
   });
 
-  test('treats only newest three entries as mutable by default', () => {
-    expect(isMutableIndex(0)).toBe(true);
-    expect(isMutableIndex(1)).toBe(true);
-    expect(isMutableIndex(2)).toBe(true);
-    expect(isMutableIndex(3)).toBe(false);
-  });
+  test('maps the GitHub release list, skipping drafts and malformed entries', () => {
+    const entries = changelogFromGitHubReleases([
+      { tag_name: 'v2.1.0', name: null, published_at: '2026-03-01T00:00:00Z', html_url: 'https://github.com/r/1', prerelease: false, draft: false, body: null },
+      { tag_name: 'v2.2.0', name: 'Spring', published_at: '2026-04-01T00:00:00Z', html_url: 'https://github.com/r/2', prerelease: true, draft: false, body: '## Notes' },
+      { tag_name: 'v2.3.0', name: 'Draft', published_at: null, created_at: '2026-05-01T00:00:00Z', html_url: 'https://github.com/r/3', prerelease: false, draft: true, body: 'x' },
+      { name: 'no tag', html_url: 'https://github.com/r/4' },
+      null,
+    ]);
 
-  test('builds filesystem-safe slugs for release tags', () => {
-    expect(toSafeTagSlug('v2.2.0')).toBe('v2.2.0');
-    expect(toSafeTagSlug('v2.2.0+build/meta')).toBe('v2.2.0-build-meta');
+    expect(entries).toEqual([
+      { tag_name: 'v2.2.0', name: 'Spring', published_at: '2026-04-01T00:00:00Z', html_url: 'https://github.com/r/2', prerelease: true, body: '## Notes' },
+      { tag_name: 'v2.1.0', name: 'v2.1.0', published_at: '2026-03-01T00:00:00Z', html_url: 'https://github.com/r/1', prerelease: false, body: '' },
+    ]);
+    expect(() => changelogFromGitHubReleases({ message: 'rate limited' })).toThrow(/invalid/i);
   });
 });

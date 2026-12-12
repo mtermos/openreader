@@ -37,8 +37,6 @@
   ],
   "exclude": [
     "node_modules",
-    "docs-site",
-    "docs-site/**",
     "desktop",
     "desktop/**",
     "compute-worker",

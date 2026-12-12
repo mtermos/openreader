@@ -15,7 +15,7 @@ copying preserve selected source characters, rather than the generated speech
 replacement. Context is bounded and matched back to the canonical content key.
 Both offsets are absent on bookmarks;
 older highlights with null offsets retain their complete endpoint segments.
-The migration is additive for both SQLite and Postgres and changes no old rows.
+The migration is additive and changes no old rows.
 
 Resolve an endpoint at its ordinal when the key still matches. Otherwise accept
 only a unique key match. Missing or ambiguous endpoints remain stored but are

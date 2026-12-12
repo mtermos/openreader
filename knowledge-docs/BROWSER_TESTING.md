@@ -3,6 +3,13 @@
 How the Playwright suite is written and run. The suite was rebuilt from a clean
 slate in 2026: no old spec, helper, selector or wait was carried over.
 
+**Status (refactor/local-only):** the app now has one local owner and no
+sign-in (`LOCAL_OWNER.md`), but the suite still seeds a bootstrap admin and
+signs in through the deleted form (`bootstrap-admin.setup.ts`,
+`support/onboarding.ts`, `support/admin.ts`). Its setup is being rebuilt around
+`/api/auth/local/session`; until then the per-user isolation rule below and the
+helper list describe the old setup.
+
 ## Writing a test
 
 Every new browser test starts from the running application, not from source:
@@ -35,9 +42,9 @@ Rules:
   preconditions and result, and only if failures still show the last visible
   state. A helper performs one action or observes one state, never a whole
   journey, and never injects storage, cookies, sessions or API state.
-- Today's helpers are `tests/e2e/support/onboarding.ts` (fresh anonymous
-  context to an empty library), `upload.ts` (open the library chooser and pick
-  files) and `admin.ts`. `anonymous-entry.spec.ts` and `supported-upload.spec.ts`
+- Today's helpers are `tests/e2e/support/onboarding.ts` (fresh context to an
+  empty library), `upload.ts` (open the library chooser and pick
+  files) and `admin.ts`. `signed-out-visit.spec.ts` and `supported-upload.spec.ts`
   keep their journeys inline because those journeys are what they test.
 - Flakes are product bugs: reproduce with `--repeat-each` and root-cause them.
   Do not add retries or loosen assertions.
@@ -59,7 +66,8 @@ Rules:
   state under `tests/results/runtime`). Never start a manual stack alongside
   it, and confirm port 3003 is free afterwards.
 - CI (`.github/workflows/playwright.yml`) sets `failOnFlakyTests` and two
-  retries, so a retry that passes still fails the run. It caches the
+  retries, so a retry that passes still fails the run. It installs `weed` and
+  `nats-server` from `desktop/runtime-binaries.json` with SHA-256 checks, caches the
   checksum-verified PDF layout model and prepares it before the tests, installs
   `libreoffice-writer-nogui` from Canonical's archive with apt retries, and
   uploads the report and `tests/results/` under a run-attempt-specific artifact

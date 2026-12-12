@@ -46,8 +46,8 @@ stronger tests are the goal; the count may go down.
 5. **Measure.** Record suite time and test count before and after, and the
    number of fakes and mocks removed.
 
-Keep: the migrated temporary SQLite database (never `docstore/` or
-`POSTGRES_URL`), the three projects, and the boundary checks. Subagents
+Keep: the migrated temporary SQLite database (never `docstore/`), the three
+projects, and the boundary checks. Subagents
 auditing files in parallel must not run Playwright or start a stack.
 
 ## Done when

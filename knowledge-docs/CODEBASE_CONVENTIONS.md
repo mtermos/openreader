@@ -34,7 +34,7 @@ benefit, split state that must stay synchronized into separate React sources of
 truth, or duplicate parsing, validation or storage logic. Prefer small
 composition roots over broad barrel files, keep React providers to the smallest
 stable consumer surface, and keep operation-key parsing beside its
-construction. Generated code, frozen versioned docs, migration history and
+construction. Generated code, migration history and
 model code are never size debt.
 
 Keep structural moves separate from dead-code deletion and from behavior
@@ -50,8 +50,7 @@ Put operator-editable generation, cache and job policy in admin settings.
 The worker refreshes explicit stored overrides through the existing compute
 policy broker; legacy worker environment values remain fallbacks, not a competing
 configuration source. Keep connection, secret and startup infrastructure
-settings in the environment. Changing sign-in provider configuration is a
-separate auth design, not a runtime seed change.
+settings in the environment.
 
 ## Development startup
 
@@ -63,9 +62,8 @@ its own Fast Refresh lifecycle. Generated `dist/`, application sources and
 runtime data stay outside the worker's explicit watches.
 
 The development watcher and its worker share a process group on POSIX so
-bootstrap can stop both on shutdown, including forced termination. Production,
-Docker and desktop starts run built JavaScript without watching. An explicitly
-configured external worker remains outside bootstrap's lifecycle.
+bootstrap can stop both on shutdown, including forced termination. `pnpm start`
+and desktop starts run built JavaScript without watching.
 
 On source edits, tsx gives the worker five seconds to exit before forcing a
 restart. Durable work follows the existing JetStream redelivery and artifact
@@ -83,15 +81,14 @@ shut down, and repeat signals do not interrupt the worker's cleanup.
 
 Every retained compatibility path has an owner, a reason and a removal
 condition. Words such as `legacy` or `deprecated` are not reasons to delete
-something on their own. Reviewed 2026-11-30; v5.0.0 shipped 2026-09-17.
+something on their own. Reviewed 2026-12-12, when the local-only refactor
+removed the v4 upgrade path and external storage.
 
 | Path | Reason | Removal condition | State |
 |---|---|---|---|
-| v4 storage decommission (`runV4Decommission`), frozen migration history and versioned docs | Migrates v4 object layouts and preserves released documentation | Kept permanently as migration history | Keep |
-| `S3_ENDPOINT` fallback (`resolveStorageTransport` in `packages/runtime-config/src/storage-transport.mjs`, `runV4Decommission`, the `s3-endpoint` system check, v4 upgrade notice) | v5.0.0 shipped honouring it in place of an unset `S3_INTERNAL_ENDPOINT` or `S3_PUBLIC_ENDPOINT`, so released installs still depend on it. Embedded storage runs on loopback and ignores it. Maintenance and the admin setup check ask admins to replace it | A major version drops it, with the upgrade guide saying so | Keep |
+| SQLite migration history (`packages/database/migrations/sqlite`, v4-to-v5 steps included) | Existing databases upgrade in place | Kept permanently | Keep |
 | Safari PDF.js legacy build (`src/lib/client/pdf.ts`) | Safari 18 and earlier need the legacy build | Supported Safari baseline drops 18 and standard-build PDF E2E passes on the oldest supported Safari | Keep |
 | Provider preference normalization (`src/lib/server/user/preferences-normalize.ts`) | Converts stored built-in/sentinel selections to shared providers | A migration rewrites those values and the oldest supported snapshot no longer has them | Keep |
-| Legacy filesystem claim cleanup (`src/lib/server/user/legacy-fs-claim-cleanup.ts`) | Claims can still meet pre-server-storage filesystem records | The upgrade floor excludes filesystem-backed user data | Keep |
 | Non-EPUB TTS locator `location`/`page` fields | PDF and HTML plans still use them | A versioned plan migration moves every persisted plan to typed locator fields | Keep |
 | Historical `defaultTtsProvider` / `defaultTtsModel` row cleanup (admin seed) | Removes env-seed settings that conflict with provider-owned defaults | The upgrade floor guarantees a migration deleted those rows | Keep |
 
@@ -108,9 +105,9 @@ compile-time `satisfies` check.
 
 - **Uploads:** `useDocumentUploads` is the one client lifecycle owner. File,
   created-document, web-import, drag-and-drop and server-library uploads all go
-  through it. The browser uploads to object storage through `XMLHttpRequest`
-  (actual bytes, at most three at once); the short prepare and finalize
-  requests stay with Next. DOCX conversion reports worker `fetching`,
+  through it. The browser sends the bytes to `PUT /api/v1/uploads/{id}/file`
+  through `XMLHttpRequest` (actual progress, at most three at once), around
+  short prepare and finalize requests. DOCX conversion reports worker `fetching`,
   `converting` and `uploading` phases through the operation SSE proxy into the
   same status model. There is no polling and no second progress source.
 - **Reading position:** progress and bookmarks store only the playback segment
@@ -118,11 +115,11 @@ compile-time `satisfies` check.
   rewrote older positions once, so no runtime position-token parsing remains.
 - **Client IDs:** browser code creates IDs with `createClientId`
   (`src/lib/client/id.ts`), never `crypto.randomUUID` directly. The browser
-  only provides `randomUUID` on HTTPS or localhost, so a self-hosted instance
-  opened at a plain-HTTP LAN address would fail; the helper falls back to
-  `crypto.getRandomValues`.
+  only provides `randomUUID` on HTTPS or localhost, so a plain-HTTP non-loopback
+  address (a future LAN client, an `AUTH_TRUSTED_ORIGINS` entry) would fail; the
+  helper falls back to `crypto.getRandomValues`.
 - **Chapters:** `deriveChapters` in `packages/tts/src/chapters.ts` is the one
-  owner of chapter titles and ranges for the reader contents, the v1/MCP
+  owner of chapter titles and ranges for the reader contents, the v1
   chapters listing and audiobook chapter names. It lives in `@openreader/tts`
-  because the worker image only contains `packages/`; worker code must never
+  because the worker build only contains `packages/`; worker code must never
   import from the app's `src/`.

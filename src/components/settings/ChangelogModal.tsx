@@ -17,7 +17,6 @@ export function ChangelogModal({ open, onClose }: { open: boolean; onClose: () =
       <ModalTitle className="sr-only">Changelog</ModalTitle>
       <SettingsChangelogPanel
         appVersion={runtimeConfig.appVersion}
-        manifestUrl={runtimeConfig.changelogFeedUrl}
         onClose={onClose}
       />
     </ModalFrame>

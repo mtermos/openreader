@@ -22,9 +22,8 @@ Browser and Mac icons are generated from the default artwork layer of the native
 ## Browser sign-in
 
 Connect opens the selected instance's approval tab. After approving, reopen
-the toolbar popup. Instances need client registration enabled for the first
-connection and show an unverified OAuth identity; this is separate from Safari
-code signing. Sign-in tokens always come from the selected instance.
+the toolbar popup. The extension registers itself, so the approval page shows
+an unverified OAuth identity; this is separate from Safari code signing. Sign-in tokens always come from the selected instance.
 
 For OpenReader Desktop, use **Use OpenReader Desktop** in Settings and enter
 the app’s local address. Confirm in the app and reopen the popup. Saves go to
