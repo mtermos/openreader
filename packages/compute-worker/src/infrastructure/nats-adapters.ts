@@ -355,6 +355,8 @@ export class JetStreamOperationEventStream<Result = unknown> implements Operatio
       replay_policy: ReplayPolicy.Instant,
       filter_subject: subject,
       max_deliver: 1,
+      // Short-lived and deleted after reading; no state worth a directory on disk.
+      mem_storage: true,
       inactive_threshold: this.inactiveThresholdNanos,
       ...(since > 0 ? { opt_start_seq: since + 1 } : {}),
     };

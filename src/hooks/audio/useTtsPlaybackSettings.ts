@@ -9,6 +9,7 @@ import type { AppConfigValues } from '@/types/config';
 import type { TtsProviderType } from '@openreader/tts/provider-catalog';
 import { DEFAULT_DOCUMENT_SETTINGS, type DocumentSettings, type BookSpeechSettings } from '@/types/document-settings';
 import { documentPlaybackVoice, putDocumentSettings } from '@/lib/client/api/documents';
+import { ApiError } from '@/lib/client/api/http';
 import { mergeDocumentSettings } from '@/lib/shared/document-settings';
 import { queryKeys } from '@/lib/client/query-keys';
 import { clampPlaybackSpeed, rememberLanguageSpeed, type LanguagePlaybackSpeeds } from '@/lib/shared/language-playback-speed';
@@ -211,7 +212,10 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
           setReaderSettings(acknowledged);
         } catch (error) {
           console.error('Could not save book voice:', error);
-          toast.error('Could not save this book\'s voice');
+          // The server says why, e.g. that the speech provider can't be reached.
+          toast.error(error instanceof ApiError && error.status !== 409
+            ? `Could not save this book's voice. ${error.message}`
+            : 'Could not save this book\'s voice');
           // A newer change has already replaced this one's settings and provider.
           if (seq !== voiceChangeSeq.current) return;
           if (!reconciled) setReaderSettings(previous);

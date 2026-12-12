@@ -23,7 +23,9 @@ export type ViewType = 'single' | 'dual' | 'scroll';
 
 export type SavedVoices = Record<string, string>;
 
-export const TTS_SEGMENT_MAX_BLOCK_LENGTH_MIN = 150;
+// The splitter's own floor (packages/tts nlp.ts). At this length a segment is
+// about one sentence: a longer sentence is finished rather than cut.
+export const TTS_SEGMENT_MAX_BLOCK_LENGTH_MIN = 50;
 export const TTS_SEGMENT_MAX_BLOCK_LENGTH_MAX = 1200;
 export const TTS_SEGMENT_MAX_BLOCK_LENGTH_STEP = 25;
 

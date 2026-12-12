@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import {
+  AudioWaveIcon,
   BookmarkIcon,
   BookmarksListIcon,
   HighlighterIcon,
@@ -47,6 +48,9 @@ interface DocumentHeaderMenuProps {
   /** Without it the document actions show disabled, as while the reader prepares. */
   onOpenSettings?: () => void;
   onOpenAudiobook?: () => void;
+  /** Opens the voice panel, where the voice and model change. */
+  onOpenVoice?: () => void;
+  isVoiceOpen?: boolean;
   isSettingsOpen?: boolean;
   isAudiobookOpen?: boolean;
   showAudiobookExport?: boolean;
@@ -97,6 +101,8 @@ function PanelRow({
 export function DocumentHeaderMenu({
   onOpenSettings,
   onOpenAudiobook,
+  onOpenVoice,
+  isVoiceOpen = false,
   isSettingsOpen = false,
   isAudiobookOpen = false,
   showAudiobookExport,
@@ -134,6 +140,15 @@ export function DocumentHeaderMenu({
             </Tooltip>
             <PopoverSurface flush anchor={{ to: 'bottom end', gap: 6 }} className="w-56">
               <div className="p-1 sm:hidden">
+                {onOpenVoice ? (
+                  <PanelRow
+                    onClick={() => { onOpenVoice(); close(); }}
+                    active={isVoiceOpen}
+                  >
+                    <AudioWaveIcon aria-hidden="true" className="h-4 w-4" />
+                    {isVoiceOpen ? 'Hide voice and model' : 'Voice and model'}
+                  </PanelRow>
+                ) : null}
                 {showExport ? (
                   <PanelRow
                     onClick={() => { onOpenAudiobook?.(); close(); }}
@@ -199,6 +214,19 @@ export function DocumentHeaderMenu({
 
       <div className="hidden items-center gap-2 sm:flex">
         <span aria-hidden="true" className="h-4 w-px bg-line" />
+        {onOpenVoice ? (
+          <Tooltip label={isVoiceOpen ? 'Hide voice and model' : 'Change voice or model'}>
+            <ToolbarButton
+              onClick={onOpenVoice}
+              active={isVoiceOpen}
+              aria-label={isVoiceOpen ? 'Hide voice panel' : 'Open voice panel'}
+              className="gap-1.5"
+            >
+              <AudioWaveIcon aria-hidden="true" className="h-4 w-4" />
+              Voice
+            </ToolbarButton>
+          </Tooltip>
+        ) : null}
         {showExport ? (
           <Tooltip label={isAudiobookOpen ? 'Hide audiobook export' : 'Export audiobook'}>
             <ToolbarButton

@@ -23,7 +23,7 @@ function setup(messages: Array<{ key: string; operation?: string }> = [], fail =
     jsm: { consumers: { add: vi.fn(), delete: remove } } as unknown as JetStreamManager,
     bucket: 'compute_state', filter: 'op_state.*',
   };
-  return { input, remove, close, consume };
+  return { input, remove, close, consume, add: input.jsm.consumers.add as unknown as ReturnType<typeof vi.fn> };
 }
 
 describe('bounded KV scan consumers', () => {
@@ -42,6 +42,11 @@ describe('bounded KV scan consumers', () => {
     expect(keys).toEqual(['op_state.live']);
     expect(close).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledOnce();
+  });
+  test('keeps scan consumer state in memory, so deleting it leaves no directory behind', async () => {
+    const { input, add } = setup();
+    for await (const _key of listKvKeys(input)) { /* empty */ }
+    expect(add).toHaveBeenCalledWith('KV_compute_state', expect.objectContaining({ mem_storage: true }));
   });
   test('deletes the consumer when setup fails or a caller stops early', async () => {
     const failed = setup([], true);

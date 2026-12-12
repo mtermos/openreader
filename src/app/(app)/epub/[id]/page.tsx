@@ -136,6 +136,8 @@ function EpubReader({
               onOpenAudiobook={() => setActiveSidebar((prev) => prev === 'audiobook' ? null : 'audiobook')}
               isSettingsOpen={activeSidebar === 'settings'}
               isAudiobookOpen={activeSidebar === 'audiobook'}
+              onOpenVoice={() => setActiveSidebar((prev) => prev === 'voice' ? null : 'voice')}
+              isVoiceOpen={activeSidebar === 'voice'}
               showAudiobookExport={canExportAudiobook}
               reader={{
                 contentsOpen: navigationPanel === 'contents',
