@@ -173,16 +173,6 @@ export class ComputeWorkerClient {
     return this.requestJson('POST', '/v1/maintenance/jobs', input, { signal: AbortSignal.timeout(10_000) });
   }
 
-  createEmailDeliveryOperation(input: {
-    deliveryId: string;
-    purpose: 'email_verification' | 'password_reset' | 'admin_test';
-    envelopeCiphertext: string;
-    envelopeIv: string;
-    expiresAt: number;
-  }): Promise<ComputeOperation> {
-    return this.requestJson('POST', '/v1/email-deliveries/jobs', input);
-  }
-
   getModelStatus(model: DownloadableModel): Promise<ModelStatus> {
     return this.requestJson('GET', `/v1/models/${model}`);
   }

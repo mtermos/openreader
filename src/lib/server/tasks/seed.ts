@@ -27,7 +27,7 @@ export async function seedScheduledTasks(seed: ScheduledTasksSeed): Promise<void
     const def = TASK_REGISTRY[key];
     return {
       key,
-      enabled: patch.enabled ?? def.defaultEnabled ?? true,
+      enabled: patch.enabled ?? true,
       intervalMs: patch.intervalMs ?? def.defaultIntervalMs,
       lastStatus: 'idle',
       nextRunAt: now,

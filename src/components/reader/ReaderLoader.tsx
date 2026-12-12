@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui';
 import { useRuntimeConfig } from '@/contexts/RuntimeConfigContext';
-import { computeLocationPhrase } from '@/lib/shared/install-profile';
+import { computeLocationPhrase } from '@/lib/shared/compute-location';
 import type { ReaderBootstrapProgress } from '@/types/reader-bootstrap';
 import styles from './ReaderLoader.module.css';
 

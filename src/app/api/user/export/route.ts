@@ -298,7 +298,7 @@ export async function POST(req: NextRequest) {
         requestKey: artifactId,
         subject: {
           userId,
-          isAnonymous: Boolean((session.user as { isAnonymous?: boolean }).isAnonymous),
+          isAnonymous: false,
         },
         create: async () => {
           await getS3InternalClient().send(new PutObjectCommand({

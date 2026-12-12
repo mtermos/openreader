@@ -23,12 +23,8 @@ const COUNTRY_HEADER_NAMES = [
  * Static assets and Next.js internals are excluded via the matcher config below.
  */
 const PUBLIC_PATH_PREFIXES = [
-  '/api/auth',   // Better Auth endpoints (sign-in, sign-up, callbacks, etc.)
+  '/api/auth',   // Better Auth endpoints (owner session, OAuth)
   '/signin',
-  '/signup',
-  '/verify-email',
-  '/forgot-password',
-  '/reset-password',
   '/privacy',
   // Search and social crawlers fetch these before any session exists.
   '/robots.txt',
@@ -44,7 +40,6 @@ const PUBLIC_PATH_PREFIXES = [
 const REGION_UNRESTRICTED_PATHS = new Set(['/ios-privacy', '/desktop-privacy', '/download']);
 const SERVICE_AUTHENTICATED_PATHS = new Set([
   '/api/internal/compute/tts-credentials',
-  '/api/internal/compute/email-execution',
   '/api/internal/compute/limits/policy',
   '/api/internal/compute/limits/consume',
   '/api/internal/compute/limits/complete',
@@ -58,15 +53,6 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === '/') return true;
 
   return PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
-}
-
-function publicRouteResponse(pathname: string): NextResponse {
-  const response = NextResponse.next();
-  if (pathname === '/verify-email' || pathname === '/reset-password') {
-    response.headers.set('Referrer-Policy', 'no-referrer');
-    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  }
-  return response;
 }
 
 function isRichardrDevProductionInstance(): boolean {
@@ -130,20 +116,17 @@ export function proxy(request: NextRequest) {
 
   const hasSession = SESSION_COOKIE_NAMES.some((name) => request.cookies.has(name));
 
-  // Fast-path redirect for signed-in users hitting the public landing page.
-  // This avoids extra server work in the landing page render path.
-  if (pathname === '/' && request.nextUrl.searchParams.get('redirect') !== 'false') {
-    if (hasSession) {
-      const appUrl = request.nextUrl.clone();
-      appUrl.pathname = '/app';
-      appUrl.search = '';
-      return NextResponse.redirect(appUrl);
-    }
+  // The library is the home page.
+  if (pathname === '/') {
+    const appUrl = request.nextUrl.clone();
+    appUrl.pathname = '/app';
+    appUrl.search = '';
+    return NextResponse.redirect(appUrl);
   }
 
   // Public routes are always accessible.
   if (isPublicPath(pathname)) {
-    return publicRouteResponse(pathname);
+    return NextResponse.next();
   }
 
   // Only the cookie's presence is checked here. A stale cookie reaches the page,

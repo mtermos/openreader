@@ -21,7 +21,6 @@ export const TTS_PLAYBACK_EXPORT_JOBS_SUBJECT = 'jobs.tts_playback_export';
 export const DOCUMENT_PREVIEW_JOBS_SUBJECT = 'jobs.document_preview';
 export const DOCUMENT_CONVERSION_JOBS_SUBJECT = 'jobs.document_conversion';
 export const ACCOUNT_EXPORT_JOBS_SUBJECT = 'jobs.account_export';
-export const EMAIL_DELIVERY_JOBS_SUBJECT = 'jobs.email_delivery';
 export const MODEL_DOWNLOAD_JOBS_SUBJECT = 'jobs.model_download';
 export const MAINTENANCE_JOBS_SUBJECT = 'jobs.maintenance';
 export const MAINTENANCE_CONSUMER_NAME = 'compute_maintenance';
@@ -33,8 +32,8 @@ export const TTS_PLAYBACK_EXPORT_CONSUMER_NAME = 'compute_tts_playback_export';
 export const DOCUMENT_PREVIEW_CONSUMER_NAME = 'compute_document_preview';
 export const DOCUMENT_CONVERSION_CONSUMER_NAME = 'compute_document_conversion';
 export const ACCOUNT_EXPORT_CONSUMER_NAME = 'compute_account_export';
-export const EMAIL_DELIVERY_CONSUMER_NAME = 'compute_email_delivery';
 export const MODEL_DOWNLOAD_CONSUMER_NAME = 'compute_model_download';
+const RETIRED_EMAIL_CONSUMER_NAME = 'compute_email_delivery';
 export const EVENTS_STREAM_NAME = 'compute_events';
 export const EXHAUSTED_JOBS_STREAM_NAME = 'compute_exhausted_jobs';
 export const EXHAUSTED_JOBS_CONSUMER_NAME = 'compute_exhausted_jobs';
@@ -70,7 +69,6 @@ export async function ensureJetStreamResources(input: {
       DOCUMENT_PREVIEW_JOBS_SUBJECT,
       DOCUMENT_CONVERSION_JOBS_SUBJECT,
       ACCOUNT_EXPORT_JOBS_SUBJECT,
-      EMAIL_DELIVERY_JOBS_SUBJECT,
       MODEL_DOWNLOAD_JOBS_SUBJECT,
       MAINTENANCE_JOBS_SUBJECT,
     ],
@@ -88,6 +86,9 @@ export async function ensureJetStreamResources(input: {
     await input.jsm.streams.add(streamConfig);
   } catch (error) {
     if (!isAlreadyExistsError(error)) throw error;
+    // Account email left the worker; its consumer filtered a subject the
+    // stream no longer carries, so remove it before narrowing the subjects.
+    await input.jsm.consumers.delete(JOBS_STREAM_NAME, RETIRED_EMAIL_CONSUMER_NAME).catch(() => undefined);
     await input.jsm.streams.update(JOBS_STREAM_NAME, {
       subjects: streamConfig.subjects,
       max_bytes: input.jobsMaxBytes,
@@ -172,7 +173,6 @@ export async function ensureJetStreamResources(input: {
     ensureConsumer(DOCUMENT_PREVIEW_CONSUMER_NAME, DOCUMENT_PREVIEW_JOBS_SUBJECT, WORKER_ACK_WAIT_MS, limits.document_preview),
     ensureConsumer(DOCUMENT_CONVERSION_CONSUMER_NAME, DOCUMENT_CONVERSION_JOBS_SUBJECT, WORKER_ACK_WAIT_MS, limits.document_conversion),
     ensureConsumer(ACCOUNT_EXPORT_CONSUMER_NAME, ACCOUNT_EXPORT_JOBS_SUBJECT, WORKER_ACK_WAIT_MS, limits.account_export),
-    ensureConsumer(EMAIL_DELIVERY_CONSUMER_NAME, EMAIL_DELIVERY_JOBS_SUBJECT, 60_000, limits.email_delivery),
     ensureConsumer(MODEL_DOWNLOAD_CONSUMER_NAME, MODEL_DOWNLOAD_JOBS_SUBJECT, WORKER_ACK_WAIT_MS, limits.model_download),
     ensureConsumer(MAINTENANCE_CONSUMER_NAME, MAINTENANCE_JOBS_SUBJECT, 60_000, limits.maintenance),
   ]);

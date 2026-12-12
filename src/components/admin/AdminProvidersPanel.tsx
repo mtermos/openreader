@@ -21,7 +21,7 @@ import { ProviderLogo } from '@/components/providers/provider-brands';
 import { queryKeys } from '@/lib/client/query-keys';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { useRuntimeConfig } from '@/contexts/RuntimeConfigContext';
-import { computeLocationPhrase } from '@/lib/shared/install-profile';
+import { computeLocationPhrase } from '@/lib/shared/compute-location';
 import { LocalModelCard } from './LocalModelCard';
 import {
   type AdminProviderMasked,

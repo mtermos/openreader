@@ -1,4 +1,3 @@
-import { getResolvedRuntimeConfigForRsc } from '@/lib/server/runtime-config-rsc';
 import type { ReaderDemo } from './reader-demo-timeline';
 import wizardOfOzTimeline from './wizard-of-oz.timeline.json';
 
@@ -72,17 +71,15 @@ export const QUICK_START = [
   { kind: 'comment', text: '# run the maintained Compose example' },
   { kind: 'command', text: 'git clone https://github.com/richardr1126/openreader.git' },
   { kind: 'command', text: 'cd openreader' },
-  { kind: 'comment', text: '# add first-admin credentials to .env' },
+  { kind: 'comment', text: '# set AUTH_SECRET and BASE_URL in .env' },
   { kind: 'command', text: 'docker compose -f examples/docker/compose.yml up -d' },
   { kind: 'comment', text: '# open the reading room' },
   { kind: 'command', text: 'open localhost:3003' },
 ] as const;
 
 export async function getLandingConfig() {
-  const runtimeConfig = await getResolvedRuntimeConfigForRsc();
   const isOfficial = process.env.RICHARDRDEV_PRODUCTION?.trim().toLowerCase() === 'true';
   return {
-    canSignUp: runtimeConfig.signupPolicy !== 'closed',
     isOfficial,
     instanceBadge: isOfficial ? 'Official OpenReader instance' : 'Open-source document reader',
   };

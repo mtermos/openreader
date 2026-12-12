@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// installProfile shapes presentation only. It must never take part in an
-// authorization decision, so it may not appear in API routes, auth code or
-// proxy. The desktop exchange route authorizes with its launch token.
+// desktopApp only chooses what the Electron window shows. It must never take
+// part in an authorization decision, so it may not appear in API routes, auth
+// code or the proxy. The desktop exchange route authorizes with its launch token.
 export const GUARDED_PATHS = ['src/app/api', 'src/lib/server/auth', 'src/proxy.ts'];
-const PATTERN = /install[-_]?profile/i;
+const PATTERN = /desktopApp/i;
 const SOURCE_FILE = /\.(ts|tsx|js|mjs|cjs)$/;
 
 function collect(target, files) {
@@ -21,7 +21,7 @@ function collect(target, files) {
   }
 }
 
-export function findInstallProfileViolations(root) {
+export function findDesktopAppViolations(root) {
   const files = [];
   for (const guarded of GUARDED_PATHS) collect(path.join(root, guarded), files);
   const violations = [];
@@ -35,11 +35,11 @@ export function findInstallProfileViolations(root) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const violations = findInstallProfileViolations(process.cwd());
+  const violations = findDesktopAppViolations(process.cwd());
   if (violations.length > 0) {
-    console.error('[install-profile] installProfile is presentation only; remove it from authorization code:');
+    console.error('[desktop-app] desktopApp is presentation only; remove it from authorization code:');
     for (const violation of violations) console.error(`- ${violation.file}:${violation.line}`);
     process.exit(1);
   }
-  console.info('[install-profile] OK: no API route, auth module or proxy reads installProfile');
+  console.info('[desktop-app] OK: no API route, auth module or proxy reads desktopApp');
 }

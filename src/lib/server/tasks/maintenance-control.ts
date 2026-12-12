@@ -52,9 +52,7 @@ export async function executeMaintenanceStep(raw: unknown): Promise<unknown> {
       return { documentIds: rows.map((row: { id: string }) => row.id) };
     }
     case 'claim-users':
-      return { userIds: await claimUserDeletionBatch({
-        after, idleBefore: body.idleBefore == null ? undefined : number(body.idleBefore),
-      }) };
+      return { userIds: await claimUserDeletionBatch({ after }) };
     case 'finalize-user':
       await finalizeUserDeletion(string(body.userId));
       return { ok: true };

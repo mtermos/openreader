@@ -22,7 +22,6 @@ const USER_SCOPED_DOMAINS = new Set([
   'tts-voices',
   'tts-manifest',
   'parsed-document',
-  'claim-counts',
   'compute-limits',
   'admin',
 ]);

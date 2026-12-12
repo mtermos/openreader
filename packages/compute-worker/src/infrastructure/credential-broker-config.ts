@@ -62,10 +62,3 @@ export function getComputeLimitCompletionBrokerConfig(): TtsCredentialBrokerConf
   url.pathname = '/api/internal/compute/limits/complete';
   return { ...config, url };
 }
-
-export function getEmailExecutionBrokerConfig(): TtsCredentialBrokerConfig {
-  const config = getTtsCredentialBrokerConfig();
-  const url = new URL(config.url);
-  url.pathname = '/api/internal/compute/email-execution';
-  return { ...config, url };
-}

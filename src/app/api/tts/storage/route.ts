@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuthContext } from '@/lib/server/auth/auth';
 import { createRequestLogger } from '@/lib/server/logger';
 import { errorResponse } from '@/lib/server/errors/next-response';
-import { getStorageUsage, storageCapBytes } from '@/lib/server/storage/usage';
-import { getRuntimeConfig } from '@/lib/server/admin/settings';
+import { getStorageUsage } from '@/lib/server/storage/usage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,9 +16,7 @@ export async function GET(request: NextRequest) {
     if (ctxOrRes instanceof Response) return ctxOrRes;
     const userId = ctxOrRes.userId!;
     const usage = (await getStorageUsage([userId])).get(userId)!;
-    return NextResponse.json({
-      ...usage, capBytes: storageCapBytes(await getRuntimeConfig(), Boolean(ctxOrRes.user?.isAnonymous)),
-    }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json(usage, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     return errorResponse(error, {
       logger,

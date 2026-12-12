@@ -35,30 +35,28 @@ afterEach(() => sqlite.exec('DROP TABLE session; DROP TABLE user;'));
 afterAll(() => sqlite.close());
 
 describe('bounded account deletion claims', () => {
-  test('includes stranded deletions and idle guests, while preserving recently active guests and registered accounts', async () => {
-    const cutoff = new Date(Date.now() - 90 * 86_400_000);
-    const old = new Date(cutoff.getTime() - 86_400_000);
-    const recent = new Date();
-    for (const [id, isAnonymous, updatedAt, pending] of [
-      ['a-stranded', true, recent, true], ['b-idle', true, old, false],
-      ['c-returned', true, old, false], ['d-active', true, recent, false],
-      ['e-registered', false, old, false], ['f-pending-account', false, recent, true],
+  test('claims only accounts already marked for deletion and signs them out', async () => {
+    const old = new Date(Date.now() - 100 * 86_400_000);
+    for (const [id, isAnonymous, pending] of [
+      ['a-stranded', true, true], ['b-idle-guest', true, false],
+      ['c-registered', false, false], ['d-pending-account', false, true],
     ] as const) {
       await holder.db.insert(auth.user).values({ id, name: id, email: `${id}@example.test`, isAnonymous,
-        createdAt: old, updatedAt, accessStatus: pending ? 'suspended' : 'active', deletionRequestedAt: pending ? old : null });
+        createdAt: old, updatedAt: old, accessStatus: pending ? 'suspended' : 'active', deletionRequestedAt: pending ? old : null });
     }
-    await holder.db.insert(auth.session).values({ id: 'returned-session', token: 'token', userId: 'c-returned',
-      createdAt: old, updatedAt: recent, expiresAt: new Date(Date.now() + 86_400_000) });
-    const ids = await claimUserDeletionBatch({ idleBefore: cutoff.getTime(), after: null });
-    expect(ids).toEqual(['a-stranded', 'b-idle', 'f-pending-account']);
-    const [idle] = await holder.db.select().from(auth.user).where(eq(auth.user.id, 'b-idle'));
-    expect(idle.deletionRequestedAt).toBeInstanceOf(Date);
-    expect(idle.accessStatus).toBe('suspended');
-    expect(await holder.db.select().from(auth.session)).toHaveLength(1);
-    expect(await claimUserDeletionBatch({ idleBefore: cutoff.getTime(), after: ids.at(-1)! })).toEqual([]);
+    for (const userId of ['a-stranded', 'c-registered']) {
+      await holder.db.insert(auth.session).values({ id: `${userId}-session`, token: userId, userId,
+        createdAt: old, updatedAt: old, expiresAt: new Date(Date.now() + 86_400_000) });
+    }
+    const ids = await claimUserDeletionBatch({ after: null });
+    expect(ids).toEqual(['a-stranded', 'd-pending-account']);
+    expect((await holder.db.select().from(auth.session)).map((row) => row.userId)).toEqual(['c-registered']);
+    const [idle] = await holder.db.select().from(auth.user).where(eq(auth.user.id, 'b-idle-guest'));
+    expect(idle.deletionRequestedAt).toBeNull();
+    expect(await claimUserDeletionBatch({ after: ids.at(-1)! })).toEqual([]);
   });
 
-  test('a recovery run claims existing markers regardless of guest idle policy', async () => {
+  test('a recovery run claims existing markers', async () => {
     await holder.db.insert(auth.user).values({ id: 'pending', name: 'Pending', email: 'pending@example.test',
       createdAt: new Date(), updatedAt: new Date(), isAnonymous: false, deletionRequestedAt: new Date(), accessStatus: 'suspended' });
     expect(await claimUserDeletionBatch({ after: null })).toEqual(['pending']);

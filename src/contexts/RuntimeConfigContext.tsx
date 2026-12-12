@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { ComputeLocation, InstallProfile } from '@/lib/shared/install-profile';
+import type { ComputeLocation } from '@/lib/shared/compute-location';
 
 /**
  * Site-wide runtime config resolved at SSR time and injected via
@@ -16,8 +16,6 @@ export interface RuntimeConfig {
   defaultTtsProvider: string;
   changelogFeedUrl: string;
   appVersion: string;
-  signupPolicy: 'open' | 'approval' | 'closed';
-  allowAnonymousSessions: boolean;
   enableTtsProvidersTab: boolean;
   enableAudiobookExport: boolean;
   enableDocxConversion: boolean;
@@ -27,10 +25,9 @@ export interface RuntimeConfig {
   ttsUpstreamMaxRetries: number;
   ttsUpstreamTimeoutMs: number;
   computeAvailable: boolean;
-  accountEmailsEnabled: boolean;
   gutenbergCatalogEnabled: boolean;
-  /** Derived deployment fact (not an admin setting); presentation only. */
-  installProfile: InstallProfile;
+  /** Running inside the Electron shell (not an admin setting); presentation only. */
+  desktopApp: boolean;
   /** Where compute runs, for wording ("in the cloud", "on this device"). */
   computeLocation: ComputeLocation;
 }
@@ -39,8 +36,6 @@ const RUNTIME_DEFAULTS: RuntimeConfig = {
   defaultTtsProvider: 'custom-openai',
   changelogFeedUrl: 'https://docs.openreader.richardr.dev/changelog/manifest.json',
   appVersion: '0.0.0',
-  signupPolicy: 'open',
-  allowAnonymousSessions: false,
   enableTtsProvidersTab: true,
   enableAudiobookExport: true,
   enableDocxConversion: true,
@@ -50,10 +45,9 @@ const RUNTIME_DEFAULTS: RuntimeConfig = {
   ttsUpstreamMaxRetries: 2,
   ttsUpstreamTimeoutMs: 285_000,
   computeAvailable: true,
-  accountEmailsEnabled: false,
   gutenbergCatalogEnabled: false,
-  installProfile: 'server',
-  computeLocation: 'server',
+  desktopApp: false,
+  computeLocation: 'device',
 };
 
 declare global {

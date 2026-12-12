@@ -7,31 +7,30 @@ import {
   type RuntimeConfigSource,
 } from '@/lib/server/admin/settings';
 import { isComputeWorkerAvailable } from '@/lib/server/compute-worker/client';
-import { isAccountEmailEnabled } from '@/lib/server/admin/email-settings';
 import { isGutenbergCatalogEnabled } from '@/lib/server/admin/gutendex-settings';
 import { configuredDesktopLaunchToken } from '@/lib/server/auth/desktop-launch-token';
-import type { ComputeLocation, InstallProfile } from '@/lib/shared/install-profile';
+import type { ComputeLocation } from '@/lib/shared/compute-location';
 
 export type ResolvedRuntimeConfig = RuntimeConfig & {
   computeAvailable: boolean;
-  accountEmailsEnabled: boolean;
   gutenbergCatalogEnabled: boolean;
-  installProfile: InstallProfile;
+  /** Running inside the Electron shell. Presentation only, never authorization. */
+  desktopApp: boolean;
   computeLocation: ComputeLocation;
 };
 
 /**
- * Derived deployment fact, not an admin setting: `desktop` exactly when the
- * desktop shell configured a launch token. Presentation only.
+ * Derived fact, not an admin setting: true exactly when the desktop shell
+ * configured a launch token. It only chooses what the Electron window shows
+ * (`pnpm check:desktop-app` keeps it out of authorization code).
  */
-export function resolveInstallProfile(): InstallProfile {
-  return configuredDesktopLaunchToken() ? 'desktop' : 'server';
+export function resolveDesktopApp(): boolean {
+  return Boolean(configuredDesktopLaunchToken());
 }
 
 /** Vercel sets `VERCEL` itself; there it reaches a hosted worker. */
-export function resolveComputeLocation(profile: InstallProfile = resolveInstallProfile()): ComputeLocation {
-  if (profile === 'desktop') return 'device';
-  return process.env.VERCEL ? 'cloud' : 'server';
+export function resolveComputeLocation(): ComputeLocation {
+  return process.env.VERCEL ? 'cloud' : 'device';
 }
 
 export type PublicRuntimeConfig = Omit<ResolvedRuntimeConfig, 'computeLimitPolicies'>;
@@ -56,17 +55,15 @@ function assertServerRuntime(caller: string): void {
 export async function getResolvedRuntimeConfig(): Promise<ResolvedRuntimeConfig> {
   assertServerRuntime('getResolvedRuntimeConfig');
   await ensureAdminSeed();
-  const [values, accountEmailsEnabled, gutenbergCatalogEnabled] = await Promise.all([
+  const [values, gutenbergCatalogEnabled] = await Promise.all([
     getRuntimeConfig(),
-    isAccountEmailEnabled().catch(() => false),
     isGutenbergCatalogEnabled().catch(() => false),
   ]);
   return {
     ...values,
     computeAvailable: isComputeWorkerAvailable(),
-    accountEmailsEnabled,
     gutenbergCatalogEnabled,
-    installProfile: resolveInstallProfile(),
+    desktopApp: resolveDesktopApp(),
     computeLocation: resolveComputeLocation(),
   };
 }

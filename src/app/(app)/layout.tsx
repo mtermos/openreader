@@ -9,7 +9,7 @@ import { ConfigProvider } from '@/contexts/ConfigContext';
 import { ReaderAppsProvider } from '@/contexts/ReaderAppsContext';
 import { AppMain, AppShell } from '@/components/layout';
 import { getAuthContext } from '@/lib/server/auth/auth';
-import { getAuthBaseUrl, getOidcPublicAuthConfig, isGithubAuthEnabled } from '@/lib/server/auth/config';
+import { getAuthBaseUrl } from '@/lib/server/auth/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,8 +29,6 @@ export const metadata: Metadata = {
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const authBaseUrl = getAuthBaseUrl();
-  const githubAuthEnabled = isGithubAuthEnabled();
-  const oidcAuth = getOidcPublicAuthConfig();
   const { session, user } = await getAuthContext({ headers: await headers() });
   const initialSession = session && user && {
     user,
@@ -44,8 +42,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <Providers
       authBaseUrl={authBaseUrl}
-      githubAuthEnabled={githubAuthEnabled}
-      oidcAuth={oidcAuth}
       initialSession={initialSession}
     >
       {/* Keep the preferences query/context mounted across library and reader navigation. */}

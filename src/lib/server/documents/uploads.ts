@@ -17,7 +17,6 @@ import { buildDocxConversionRequest, headTempUploadForConversion } from './docx-
 import type { DocumentCaller } from './request';
 import type { BaseDocument } from '@/types/documents';
 import { normalizeAuthor, normalizeLanguage } from './import-metadata';
-import { assertStorageAvailable } from '@/lib/server/storage/usage';
 import { consumeDocumentIntake } from './intake';
 
 type UploadReceipt = { upload: FinalizeUpload; createdAt: number; size: number; requested: boolean; received?: boolean } | { stored: BaseDocument };
@@ -54,7 +53,6 @@ async function createPreparedUpload(caller: DocumentCaller, body: Record<string,
   if (size > maxUploadMb * 1024 * 1024) throw new ApiRequestError(413, 'UPLOAD_TOO_LARGE', 'Upload exceeds the configured maximum size.');
   const contentType = documentContentType(name);
   const id = randomUUID();
-  await assertStorageAvailable(caller.subject, size, config);
   await charge?.(id);
   const value: UploadReceipt = { createdAt: Date.now(), size, requested: false, upload: {
     token: id, name, type: toDocumentTypeFromName(name),

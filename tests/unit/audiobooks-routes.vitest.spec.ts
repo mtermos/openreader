@@ -16,7 +16,6 @@ const hoisted = vi.hoisted(() => ({
   getSession: vi.fn(),
   plan: vi.fn(),
   readPlan: vi.fn(),
-  storageLimit: vi.fn(),
   findPlan: vi.fn(),
   ensurePdf: vi.fn(),
   settingsHash: vi.fn(),
@@ -111,7 +110,6 @@ vi.mock('@/lib/server/reader/playback', () => ({
 }));
 
 vi.mock('@/lib/server/tts/playback-plans', () => ({ readTtsPlaybackPlanArtifact: hoisted.readPlan }));
-vi.mock('@/lib/server/storage/usage', () => ({ storageLimit: hoisted.storageLimit }));
 vi.mock('@/lib/server/storage/s3', () => ({ getS3Config: () => ({ prefix: 'openreader' }) }));
 const planKey = () => `openreader/tts_playback_plan_v1/doc-1/1/${hoisted.readerType.value}/abcdef12.json`;
 
@@ -293,9 +291,8 @@ describe('/api/v1/documents/[id]/audiobooks', () => {
       hoisted.resolveSession, hoisted.resolveArtifact, hoisted.createPlayback, hoisted.createArtifact,
       hoisted.createAdmitted, hoisted.exportProgress, hoisted.cancelSession, hoisted.deleteArtifact, hoisted.artifactId,
       hoisted.getOperation, hoisted.getSession, hoisted.plan,
-      hoisted.readPlan, hoisted.findPlan, hoisted.ensurePdf, hoisted.settingsHash, hoisted.storageLimit,
+      hoisted.readPlan, hoisted.findPlan, hoisted.ensurePdf, hoisted.settingsHash,
     ]) mock.mockReset();
-    hoisted.storageLimit.mockResolvedValue(null);
     // Vite sets BASE_URL to its own base path under test.
     vi.stubEnv('BASE_URL', 'http://localhost:3003');
     hoisted.rows.length = 0;
@@ -462,17 +459,6 @@ describe('/api/v1/documents/[id]/audiobooks', () => {
     expect(json.artifact.state).toBe('stale');
     expect(json.downloadUrl).toBeNull();
     expect(json.webDownloadUrl).toBeNull();
-  });
-
-  test('a full account gets a storage issue instead of a new file', async () => {
-    hoisted.resolveSession.mockResolvedValue(completeSession);
-    hoisted.exportProgress.mockResolvedValue(summary([chapter(0, 0), chapter(1, 0)]));
-    hoisted.storageLimit.mockResolvedValue({ code: 'ACCOUNT_STORAGE_LIMIT_REACHED', message: 'Storage is full.' });
-
-    const { json } = await start();
-
-    expect(hoisted.createArtifact).not.toHaveBeenCalled();
-    expect(json.artifact).toMatchObject({ state: 'failed', issue: { code: 'ACCOUNT_STORAGE_LIMIT_REACHED' } });
   });
 
   test('rechecks generation status before creating the artifact in the same request', async () => {

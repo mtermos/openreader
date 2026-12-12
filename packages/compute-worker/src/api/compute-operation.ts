@@ -8,7 +8,6 @@ import {
   ttsPlaybackExportSubjectFromOperationKey,
   ttsPlaybackPlanSubjectFromOperationKey,
   ttsPlaybackSubjectFromOperationKey,
-  emailDeliverySubjectFromOperationKey,
   modelDownloadSubjectFromOperationKey,
 } from '../operations/keys';
 
@@ -21,7 +20,6 @@ export type ComputeOperationSubject =
   | { kind: 'document_preview'; documentId: string; namespace: string | null; previewKind: 'card' }
   | { kind: 'document_conversion'; conversionId: string; namespace: string | null }
   | { kind: 'account_export'; storageUserId: string; namespace: string | null; artifactId: string }
-  | { kind: 'email_delivery'; deliveryId: string }
   | { kind: 'model_download'; model: DownloadableModel };
 
 export interface ComputeOperation<Result = unknown> {
@@ -81,10 +79,8 @@ export function toComputeOperation<Result>(
                 namespace: null,
                 artifactId: '',
               })
-              : state.kind === 'email_delivery'
-                ? (emailDeliverySubjectFromOperationKey(state.opKey) ?? { kind: 'email_delivery', deliveryId: '' })
-                : state.kind === 'model_download'
-                  ? (modelDownloadSubjectFromOperationKey(state.opKey) ?? { kind: 'model_download', model: 'kokoro-82m' })
+              : state.kind === 'model_download'
+                ? (modelDownloadSubjectFromOperationKey(state.opKey) ?? { kind: 'model_download', model: 'kokoro-82m' })
                 : (ttsPlaybackSubjectFromOperationKey(state.opKey) ?? { kind: 'tts_playback', documentId: '', sessionId: '' });
   return {
     opId: state.opId,

@@ -121,7 +121,7 @@ function ApprovedApps() {
   const { data: session } = useAuthSession();
   const client = useQueryClient();
   const key = ['connected-apps', session?.user.id];
-  const query = useQuery({ queryKey: key, enabled: !!session?.user && !session.user.isAnonymous,
+  const query = useQuery({ queryKey: key, enabled: !!session?.user,
     queryFn: ({ signal }) => requestJson<{ data: App[] }>('/api/user/connected-apps', { signal }, 'Unable to load connected apps') });
   const disconnect = useMutation({ mutationFn: (id: string) => requestJson(`/api/user/connected-apps/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'Unable to disconnect app'),
     onSuccess: () => client.invalidateQueries({ queryKey: key }) });
@@ -162,7 +162,7 @@ function ApprovedApps() {
 export function ConnectedAppsSettingsPanel() {
   const { data: session } = useAuthSession();
   const { baseUrl } = useAuthConfig();
-  const canApprove = !!session?.user && !session.user.isAnonymous;
+  const canApprove = !!session?.user;
   const { available: extensionAvailable } = useBrowserExtensionBeta();
   const desktopShell = useSyncExternalStore(subscribeToDesktopShell, hasDesktopShell, noDesktopShell);
   return <div className="space-y-2">

@@ -119,7 +119,7 @@ function SharingQuestion({ appName, onDone }: { appName: string; onDone: () => v
 
 export function ReaderAppsProvider({ children }: { children: ReactNode }) {
   const { data: session } = useAuthSession();
-  const signedIn = Boolean(session?.user && !session.user.isAnonymous);
+  const signedIn = Boolean(session?.user);
   const sessionId = session?.user?.id ?? 'no-session';
   const { readerSharing, preferencesReady } = useConfig();
   const queryClient = useQueryClient();

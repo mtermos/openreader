@@ -55,12 +55,4 @@ export const TASK_REGISTRY: TaskRegistry = {
       return result.operationId ? { ...result, cursor: String(Date.now()) } : result;
     },
   },
-  'expire-anonymous-users': {
-    name: 'Delete idle guest accounts',
-    description: 'Delete guest accounts and their data after the idle period set under Guest sessions.',
-    defaultIntervalMs: 24 * 60 * 60 * 1000,
-    defaultEnabled: false,
-    maxRunMs: 45_000,
-    run: (context) => enqueueMaintenanceTask('expire-anonymous-users', context),
-  },
 };

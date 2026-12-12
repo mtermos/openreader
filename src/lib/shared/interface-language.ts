@@ -1,6 +1,6 @@
 import { offerReaderLanguage } from '@/lib/shared/reader-languages';
 
-type MenuSectionId = 'api' | 'customize' | 'account' | 'words' | 'connected-apps' | 'storage' | 'about' | 'users' | 'access' | 'providers' | 'features' | 'limits' | 'maintenance';
+type MenuSectionId = 'api' | 'customize' | 'account' | 'words' | 'connected-apps' | 'storage' | 'about' | 'providers' | 'features' | 'maintenance';
 
 export type InterfaceLanguage = 'en' | 'fr' | 'ar';
 
@@ -19,28 +19,21 @@ const MESSAGES = {
   settings: { en: 'Settings', fr: 'Réglages', ar: 'الإعدادات' },
   closeSettings: { en: 'Close settings', fr: 'Fermer les réglages', ar: 'إغلاق الإعدادات' },
   changelog: { en: 'Changelog', fr: 'Nouveautés', ar: 'المستجدات' },
-  privacy: { en: 'Privacy', fr: 'Confidentialité', ar: 'الخصوصية' },
   general: { en: 'General', fr: 'Général', ar: 'عام' },
-  admin: { en: 'Admin', fr: 'Administration', ar: 'الإدارة' },
   advanced: { en: 'Advanced', fr: 'Avancé', ar: 'متقدم' },
   about: { en: 'About', fr: 'À propos', ar: 'حول' },
   modelVoice: { en: 'Model & Voice', fr: 'Modèle et voix', ar: 'النموذج والصوت' },
   voice: { en: 'Voice', fr: 'Voix', ar: 'الصوت' },
   customize: { en: 'Customize', fr: 'Personnaliser', ar: 'تخصيص' },
-  account: { en: 'Account', fr: 'Compte', ar: 'الحساب' },
   wordBank: { en: 'Word bank', fr: 'Banque de mots', ar: 'بنك الكلمات' },
   words: { en: 'Words', fr: 'Mots', ar: 'الكلمات' },
   connectedApps: { en: 'Connected apps', fr: 'Applications connectées', ar: 'التطبيقات المتصلة' },
   apps: { en: 'Apps', fr: 'Applications', ar: 'التطبيقات' },
-  storage: { en: 'Storage', fr: 'Stockage', ar: 'التخزين' },
   libraryAndStorage: { en: 'Library and storage', fr: 'Bibliothèque et stockage', ar: 'المكتبة والتخزين' },
   library: { en: 'Library', fr: 'Bibliothèque', ar: 'المكتبة' },
   profile: { en: 'Profile', fr: 'Profil', ar: 'الملف' },
-  users: { en: 'Users', fr: 'Utilisateurs', ar: 'المستخدمون' },
-  access: { en: 'Access', fr: 'Accès', ar: 'الوصول' },
   providers: { en: 'Providers', fr: 'Fournisseurs', ar: 'المزوّدون' },
   features: { en: 'Features', fr: 'Fonctions', ar: 'الميزات' },
-  limits: { en: 'Limits', fr: 'Limites', ar: 'الحدود' },
   maintenance: { en: 'Maintenance', fr: 'Maintenance', ar: 'الصيانة' },
   search: { en: 'Search', fr: 'Rechercher', ar: 'بحث' },
   searchDocuments: { en: 'Search documents', fr: 'Rechercher des documents', ar: 'البحث في المستندات' },
@@ -93,8 +86,6 @@ const MESSAGES = {
   saving: { en: 'Saving…', fr: 'Enregistrement…', ar: 'جارٍ الحفظ…' },
   discard: { en: 'Discard', fr: 'Annuler les changements', ar: 'تجاهل' },
   unsavedChanges: { en: 'Unsaved changes', fr: 'Modifications non enregistrées', ar: 'تغييرات غير محفوظة' },
-  signOut: { en: 'Sign out', fr: 'Se déconnecter', ar: 'تسجيل الخروج' },
-  accountSettings: { en: 'Account settings', fr: 'Réglages du compte', ar: 'إعدادات الحساب' },
   contents: { en: 'Contents', fr: 'Sommaire', ar: 'المحتويات' },
   bookmarks: { en: 'Bookmarks', fr: 'Signets', ar: 'العلامات' },
   highlights: { en: 'Highlights', fr: 'Surlignages', ar: 'التمييز' },
@@ -189,38 +180,26 @@ export function interfaceText(language: InterfaceLanguage, key: InterfaceMessage
 const SECTION_MESSAGE: Record<MenuSectionId, { label: InterfaceMessageKey; short: InterfaceMessageKey }> = {
   api: { label: 'modelVoice', short: 'voice' },
   customize: { label: 'customize', short: 'customize' },
-  account: { label: 'account', short: 'account' },
+  account: { label: 'profile', short: 'profile' },
   words: { label: 'wordBank', short: 'words' },
   'connected-apps': { label: 'connectedApps', short: 'apps' },
-  storage: { label: 'storage', short: 'storage' },
+  storage: { label: 'libraryAndStorage', short: 'library' },
   about: { label: 'about', short: 'about' },
-  users: { label: 'users', short: 'users' },
-  access: { label: 'access', short: 'access' },
   providers: { label: 'providers', short: 'providers' },
   features: { label: 'features', short: 'features' },
-  limits: { label: 'limits', short: 'limits' },
   maintenance: { label: 'maintenance', short: 'maintenance' },
-};
-
-const DESKTOP_SECTION_MESSAGE: Partial<Record<MenuSectionId, { label: InterfaceMessageKey; short: InterfaceMessageKey }>> = {
-  storage: { label: 'libraryAndStorage', short: 'library' },
-  account: { label: 'profile', short: 'profile' },
 };
 
 export function settingsSectionText(
   language: InterfaceLanguage,
   id: MenuSectionId,
-  installProfile: 'server' | 'desktop',
   field: 'label' | 'short',
 ): string {
-  const desktop = installProfile === 'desktop' ? DESKTOP_SECTION_MESSAGE[id] : undefined;
-  const key = (desktop ?? SECTION_MESSAGE[id])[field];
-  return interfaceText(language, key);
+  return interfaceText(language, SECTION_MESSAGE[id][field]);
 }
 
 export function settingsGroupText(language: InterfaceLanguage, label: string): string {
   if (label === 'General') return interfaceText(language, 'general');
-  if (label === 'Admin') return interfaceText(language, 'admin');
   if (label === 'Advanced') return interfaceText(language, 'advanced');
   if (label === 'About') return interfaceText(language, 'about');
   return label;

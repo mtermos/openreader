@@ -1,7 +1,6 @@
 import type {
   MaintenanceJobResult,
   AccountExportJobResult,
-  EmailDeliveryJobResult,
   ModelDownloadJobResult,
   DocumentPreviewJobResult,
   DocumentConversionJobResult,
@@ -23,7 +22,6 @@ type ComputeResult =
   | DocumentPreviewJobResult
   | DocumentConversionJobResult
   | AccountExportJobResult
-  | EmailDeliveryJobResult
   | ModelDownloadJobResult
   | MaintenanceJobResult;
 type ComputeState = WorkerOperationState<ComputeResult>;

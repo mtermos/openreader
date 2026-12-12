@@ -33,8 +33,9 @@ describe('settings ownership', () => {
     expect(page).toContain("from './settings-sections'");
     expect(page).not.toContain('SETTINGS_SECTIONS');
     expect(sections).toContain("label: 'General'");
-    expect(sections).toContain("label: 'Admin'");
-    expect(page).toContain('<AdminEmailPanel');
+    expect(sections).toContain("label: 'Advanced'");
+    expect(sections).not.toContain("label: 'Admin'");
+    expect(page).not.toContain('<AdminEmailPanel');
     expect(sections).not.toContain("id: 'email'");
     expect(sections).not.toContain('icon: DocumentIcon');
     expect(page).not.toContain('AdminSettingsPanel');
@@ -53,44 +54,26 @@ describe('settings ownership', () => {
     expect(changelog).toContain('Close changelog');
     expect(onboarding).toContain('<ChangelogModal');
     expect(onboarding).toContain('openChangelog');
-    expect(onboarding).toContain('currentUserIdRef.current !== userId');
-    expect(onboarding).toContain('claimModalOwnerId !== userId');
-    expect(onboarding).toContain("activeBlockingModal === 'claim' && claimModalOwnerId === userId");
-    expect(onboarding).toContain('claimDismissedUsersRef.current.add(claimModalOwnerId)');
+    expect(onboarding).not.toContain('ClaimDataModal');
+    expect(onboarding).not.toContain('PrivacyModal');
     expect(onboarding).not.toContain('openreader:privacyAccepted');
   });
 
-  test('keeps account navigation separate from signing out', () => {
-    const userMenu = source('src/components/auth/UserMenu.tsx');
+  test('has one owner: no sign-out, account deletion or multi-user sections', () => {
+    const account = source('src/components/settings/AccountSettingsPanel.tsx');
+    const sections = source('src/components/settings/settings-sections.ts');
+    const page = source('src/components/settings/SettingsPage.tsx');
     const route = source('src/app/(app)/app/settings/page.tsx');
 
-    expect(userMenu).toContain('href="/app/settings?section=account"');
-    expect(userMenu).toContain("text('accountSettings')");
-    expect(userMenu).toContain("text('signOut')");
-    expect(userMenu).toContain('aria-label={text(\'accountSettings\')}');
-    expect(userMenu).toContain('aria-label={text(\'signOut\')}');
-    expect(userMenu).not.toContain('Disconnect account');
+    expect(account).toContain('<AccountSecurityPanel />');
+    expect(account).toContain('<ExportDataTile />');
+    expect(account).not.toContain('Delete Account');
+    expect(account).not.toContain('signOut');
+    for (const id of ['users', 'access', 'limits']) expect(sections).not.toContain(`id: '${id}'`);
+    expect(sections).not.toContain('installProfile');
+    expect(page).not.toContain('AdminLimitsPanel');
+    expect(page).toContain("{isAdmin && activeSection === 'maintenance' ? (");
     expect(route).toContain('initialSection={section}');
-  });
-
-  test('hides multi-user surfaces on the desktop profile without touching auth checks', () => {
-    const userMenu = source('src/components/auth/UserMenu.tsx');
-    const account = source('src/components/settings/AccountSettingsPanel.tsx');
-    const security = source('src/components/settings/AccountSecurityPanel.tsx');
-    const page = source('src/components/settings/SettingsPage.tsx');
-    const sections = source('src/components/settings/settings-sections.ts');
-
-    expect(userMenu).toContain("if (isPending || installProfile === 'desktop') return null;");
-    const desktopAccount = account.match(/if \(runtimeConfig\.installProfile === 'desktop'\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
-    expect(desktopAccount).toContain('<AccountSecurityPanel nameOnly />');
-    expect(desktopAccount).toContain('<ExportDataTile />');
-    expect(desktopAccount).not.toContain('Delete Account');
-    expect(security).toContain('{nameOnly ? null : <>');
-    // Multi-user settings live in server-only sections; panels keep the admin guard.
-    expect(sections).toContain("{ id: 'access', label: 'Access', shortLabel: 'Access', icon: LockIcon, group: 'admin', profiles: ['server'] }");
-    expect(sections).toContain("{ id: 'limits', label: 'Limits', shortLabel: 'Limits', icon: SlidersIcon, group: 'admin', profiles: ['server'] }");
-    expect(page).toContain("{isAdmin && activeSection === 'access' ? (");
-    expect(page).toContain("{isAdmin && activeSection === 'limits' ? <AdminLimitsPanel /> : null}");
   });
 
   test('prevents settings sections from importing one another', () => {
@@ -112,22 +95,18 @@ describe('settings ownership', () => {
     expect(libraryImport).toContain('abortRef.current?.abort()');
     expect(libraryImport).toContain('useEffect(() => cancel, [cancel])');
     expect(uploadDialog).toContain("id: 'library'");
-    expect(uploadDialog).toContain('Browse server library');
+    expect(uploadDialog).toContain('Browse library folder');
     expect(accountExport).toContain('sourceRef.current?.()');
     expect(accountExport).toContain('useEffect(() => closeSource, [closeSource])');
   });
 
-  test('shows TTS generation usage without replacing cached playback controls', () => {
-    const account = source('src/components/settings/AccountSettingsPanel.tsx');
+  test('keeps cached playback controls free of limit state', () => {
     const readers = [
       source('src/app/(app)/epub/[id]/page.tsx'),
       source('src/app/(app)/pdf/[id]/page.tsx'),
       source('src/app/(app)/html/[id]/page.tsx'),
     ];
 
-    expect(account).toContain('Daily TTS generation usage');
-    expect(account).toContain('Replaying cached audio is always free.');
-    expect(account).toContain('New generation pauses at the next uncached segment.');
     for (const reader of readers) {
       expect(reader).toContain('<TTSPlayer');
       expect(reader).not.toContain('isAtLimit');

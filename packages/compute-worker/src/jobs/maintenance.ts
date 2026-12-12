@@ -91,7 +91,7 @@ export function createMaintenanceHandler(input: {
       do {
         await assertActive();
         const { userIds }: { userIds: string[] } = claim
-          ? await database<{ userIds: string[] }>({ action: 'claim-users', after, idleBefore: request.idleBefore })
+          ? await database<{ userIds: string[] }>({ action: 'claim-users', after })
           : { userIds: request.userIds ?? [] };
         if (!userIds.length) break;
         for (const userId of userIds) {
@@ -106,14 +106,14 @@ export function createMaintenanceHandler(input: {
       } while (claim);
     };
 
-    if (request.task === 'delete-users' || request.task === 'expire-anonymous-users') {
-      await deleteAccounts(request.task === 'expire-anonymous-users');
+    if (request.task === 'delete-users') {
+      await deleteAccounts(false);
       return { summary: `Deleted ${completed} account(s); ${failed} failed`, completed, failed };
     }
 
     if (request.task === 'retry-storage-cleanups') {
-      // Without an idle cutoff the claim only finds accounts already marked for
-      // deletion. A failed claim must not keep queued storage cleanup waiting.
+      // The claim finds accounts already marked for deletion. A failed claim
+      // must not keep queued storage cleanup waiting.
       try { await deleteAccounts(true); }
       catch (error) {
         await assertActive();

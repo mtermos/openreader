@@ -28,7 +28,7 @@ async function ensureTaskRows(registry: TaskRegistry = TASK_REGISTRY): Promise<v
   if (registry === TASK_REGISTRY && !await ensureAdminSeed()) return;
   const now = Date.now();
   const rows = Object.entries(registry).map(([key, def]) => ({
-    key, enabled: def.defaultEnabled ?? true, intervalMs: def.defaultIntervalMs,
+    key, enabled: true, intervalMs: def.defaultIntervalMs,
     lastStatus: 'idle', nextRunAt: now,
   }));
   if (rows.length) await db
@@ -290,7 +290,7 @@ export async function updateTask(
     .insert(scheduledTasks)
     .values({
       key,
-      enabled: typeof set.enabled === 'boolean' ? set.enabled : def.defaultEnabled ?? true,
+      enabled: typeof set.enabled === 'boolean' ? set.enabled : true,
       intervalMs: typeof set.intervalMs === 'number' ? set.intervalMs : def.defaultIntervalMs,
       lastStatus: 'idle',
       nextRunAt: now,

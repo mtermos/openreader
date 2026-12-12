@@ -12,7 +12,6 @@ import type {
 } from '../operations/types';
 import type {
   AccountExportJobRequest,
-  EmailDeliveryJobRequest,
   ModelDownloadJobRequest,
   DocumentPreviewJobRequest,
   DocumentConversionJobRequest,
@@ -450,7 +449,6 @@ export interface JetStreamOperationQueueDeps<TPayload> {
   documentPreviewSubject?: string;
   documentConversionSubject?: string;
   accountExportSubject?: string;
-  emailDeliverySubject?: string;
   modelDownloadSubject?: string;
   maintenanceSubject?: string;
   onEnqueued?: (job: QueuedOperation<TPayload>) => Promise<void> | void;
@@ -464,7 +462,6 @@ type JetStreamQueuedPayload =
   | DocumentPreviewJobRequest
   | DocumentConversionJobRequest
   | AccountExportJobRequest
-  | EmailDeliveryJobRequest
   | ModelDownloadJobRequest
   | MaintenanceJobRequest;
 
@@ -478,7 +475,6 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
   private readonly documentPreviewSubject: string;
   private readonly documentConversionSubject: string;
   private readonly accountExportSubject: string;
-  private readonly emailDeliverySubject: string;
   private readonly modelDownloadSubject: string;
   private readonly maintenanceSubject: string;
   private readonly maintenanceCodec = createJsonCodec<QueuedOperation<MaintenanceJobRequest>>();
@@ -490,7 +486,6 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
   private readonly documentPreviewCodec = createJsonCodec<QueuedOperation<DocumentPreviewJobRequest>>();
   private readonly documentConversionCodec = createJsonCodec<QueuedOperation<DocumentConversionJobRequest>>();
   private readonly accountExportCodec = createJsonCodec<QueuedOperation<AccountExportJobRequest>>();
-  private readonly emailDeliveryCodec = createJsonCodec<QueuedOperation<EmailDeliveryJobRequest>>();
   private readonly modelDownloadCodec = createJsonCodec<QueuedOperation<ModelDownloadJobRequest>>();
 
   constructor(deps: JetStreamOperationQueueDeps<JetStreamQueuedPayload>) {
@@ -503,7 +498,6 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
     this.documentPreviewSubject = deps.documentPreviewSubject ?? 'jobs.document_preview';
     this.documentConversionSubject = deps.documentConversionSubject ?? 'jobs.document_conversion';
     this.accountExportSubject = deps.accountExportSubject ?? 'jobs.account_export';
-    this.emailDeliverySubject = deps.emailDeliverySubject ?? 'jobs.email_delivery';
     this.modelDownloadSubject = deps.modelDownloadSubject ?? 'jobs.model_download';
     this.maintenanceSubject = deps.maintenanceSubject ?? 'jobs.maintenance';
     this.onEnqueued = deps.onEnqueued;
@@ -555,12 +549,6 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
       await js.publish(
         this.accountExportSubject,
         this.accountExportCodec.encode(job as QueuedOperation<AccountExportJobRequest>),
-        options,
-      );
-    } else if (job.kind === 'email_delivery') {
-      await js.publish(
-        this.emailDeliverySubject,
-        this.emailDeliveryCodec.encode(job as QueuedOperation<EmailDeliveryJobRequest>),
         options,
       );
     } else if (job.kind === 'model_download') {

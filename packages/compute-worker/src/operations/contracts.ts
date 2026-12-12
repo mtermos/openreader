@@ -293,22 +293,6 @@ export interface AccountExportJobResult {
   timing?: WorkerJobTiming;
 }
 
-export type EmailDeliveryPurpose = 'email_verification' | 'password_reset' | 'admin_test';
-
-export interface EmailDeliveryJobRequest {
-  deliveryId: string;
-  purpose: EmailDeliveryPurpose;
-  envelopeCiphertext: string;
-  envelopeIv: string;
-  expiresAt: number;
-}
-
-export interface EmailDeliveryJobResult {
-  deliveryId: string;
-  status: 'accepted';
-  resendMessageId: string;
-}
-
 /** A model the worker can download ahead of first use. Only local Kokoro today. */
 export type DownloadableModel = 'kokoro-82m';
 
@@ -321,7 +305,7 @@ export interface ModelDownloadJobResult {
 }
 
 export const MAINTENANCE_TASKS = [
-  'delete-users', 'expire-anonymous-users', 'reap-orphaned-blobs',
+  'delete-users', 'reap-orphaned-blobs',
   'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage',
 ] as const;
 export type MaintenanceTask = typeof MAINTENANCE_TASKS[number];
@@ -330,7 +314,6 @@ export interface MaintenanceJobRequest {
   runId: string;
   task: MaintenanceTask;
   userIds?: string[];
-  idleBefore?: number;
   activeSince?: number;
 }
 
@@ -442,15 +425,14 @@ export type WorkerOperationKind =
   | 'document_preview'
   | 'document_conversion'
   | 'account_export'
-  | 'email_delivery'
   | 'model_download'
   | 'maintenance';
 
 /**
- * Kinds outside compute limits: email is queued by the app itself, and model
- * downloads are started by an admin.
+ * Kinds outside compute limits: model downloads are started by an admin, and
+ * maintenance by the app's scheduler.
  */
-type UnlimitedOperationKind = 'email_delivery' | 'model_download' | 'maintenance';
+type UnlimitedOperationKind = 'model_download' | 'maintenance';
 
 /**
  * The two exhaustive sides keep worker operation kinds and the shared compute
@@ -502,7 +484,6 @@ export const WORKER_OPERATION_KIND_POLICY: Record<WorkerOperationKind, {
   document_preview: { reusesSucceeded: false, enforcesQueueDeadline: true, slowJobLogThresholdMs: 120_000 },
   document_conversion: { reusesSucceeded: false, enforcesQueueDeadline: true, slowJobLogThresholdMs: 120_000 },
   account_export: { reusesSucceeded: true, enforcesQueueDeadline: true, slowJobLogThresholdMs: 120_000 },
-  email_delivery: { reusesSucceeded: true, enforcesQueueDeadline: true, slowJobLogThresholdMs: 10_000 },
   // The files on disk are the cache; each request checks them again.
   model_download: { reusesSucceeded: false, enforcesQueueDeadline: true, slowJobLogThresholdMs: 600_000 },
   // Waiting behind a storage sweep does not invalidate durable cleanup intent.
@@ -551,12 +532,6 @@ export interface AccountExportOperationRequest {
   payload: AccountExportJobRequest;
 }
 
-export interface EmailDeliveryOperationRequest {
-  kind: 'email_delivery';
-  opKey: string;
-  payload: EmailDeliveryJobRequest;
-}
-
 export interface ModelDownloadOperationRequest {
   kind: 'model_download';
   opKey: string;
@@ -577,7 +552,6 @@ export type WorkerOperationRequest =
   | DocumentPreviewOperationRequest
   | DocumentConversionOperationRequest
   | AccountExportOperationRequest
-  | EmailDeliveryOperationRequest
   | ModelDownloadOperationRequest
   | MaintenanceOperationRequest;
 

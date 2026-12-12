@@ -27,8 +27,7 @@ export async function resolveOAuthAccess(token: string, resource: string): Promi
       eq(schema.oauthConsent.id, payload.or_grant), eq(schema.oauthConsent.userId, payload.sub), eq(schema.oauthConsent.clientId, payload.client_id),
     )).limit(1);
   const row = rows[0];
-  if (!row || row.user.isAnonymous || row.user.accessStatus !== 'active' || row.user.deletionRequestedAt || row.client.disabled
-    || (auth.options.emailAndPassword?.requireEmailVerification && !row.user.emailVerified)) return null;
+  if (!row || row.user.isAnonymous || row.user.accessStatus !== 'active' || row.user.deletionRequestedAt || row.client.disabled) return null;
   const scopes = payload.scope.split(' ');
   const approved = oauthStringArray(row.consent.scopes);
   if (!oauthStringArray(row.consent.resources).includes(resource) || !scopes.every(scope => approved.includes(scope))) return null;

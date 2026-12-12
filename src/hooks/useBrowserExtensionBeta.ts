@@ -12,8 +12,9 @@ const serverBrowser = () => undefined;
 
 export function useBrowserExtensionBeta() {
   const browser = useSyncExternalStore(subscribe, clientBrowser, serverBrowser);
-  const { installProfile } = useRuntimeConfig();
-  const eligible = installProfile !== 'desktop' && !!browser;
+  // Offered in a real browser, never inside the desktop app's window.
+  const { desktopApp } = useRuntimeConfig();
+  const eligible = !desktopApp && !!browser;
   const downloads = useQuery({
     queryKey: queryKeys.browserExtensionDownloads(),
     queryFn: async ({ signal }) => {
@@ -28,6 +29,6 @@ export function useBrowserExtensionBeta() {
   });
   return {
     available: eligible && !!downloads.data?.includes(browser),
-    pending: installProfile !== 'desktop' && (browser === undefined || (eligible && downloads.isPending)),
+    pending: !desktopApp && (browser === undefined || (eligible && downloads.isPending)),
   };
 }

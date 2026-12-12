@@ -2,7 +2,7 @@ import { closeAppDatabase } from './helpers/close-app-database';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import Database from 'better-sqlite3';
 import { NextRequest } from 'next/server';
 import { beforeAll, afterAll, expect, test, vi } from 'vitest';
@@ -58,6 +58,21 @@ async function grant(scopes = 'documents:read offline_access', target = resource
   expect(token.status).toBe(200);
   return await token.json() as { access_token: string; refresh_token: string };
 }
+/** A signed session cookie, as Better Auth issues one, for a person who is not the local owner. */
+async function sessionFor(id: string): Promise<string> {
+  const session = await (await auth.$context).internalAdapter.createSession(id);
+  const signature = createHmac('sha256', process.env.AUTH_SECRET!).update(session.token).digest('base64');
+  return `better-auth.session_token=${encodeURIComponent(`${session.token}.${signature}`)}`;
+}
+function addPerson(name: string, email: string): string {
+  const id = randomBytes(12).toString('hex');
+  const database = new Database(databasePath);
+  try {
+    database.prepare(`insert into user (id, name, email, email_verified, is_anonymous, is_admin, admin_source, access_status, created_at, updated_at)
+      values (?, ?, ?, 1, 0, 0, 'none', 'active', ?, ?)`).run(id, name, email, Date.now(), Date.now());
+  } finally { database.close(); }
+  return id;
+}
 async function principal(token: string, scope: 'documents:read' | 'documents:write' = 'documents:read') {
   const { resolveApiPrincipal } = await import('@/lib/server/api/principal');
   return resolveApiPrincipal(new NextRequest(`${resource}/me`, { headers: { authorization: `Bearer ${token}` } }), scope);
@@ -73,10 +88,11 @@ beforeAll(async () => {
     .run(randomBytes(16).toString('hex'), identifier, identifier, JSON.stringify(['documents:read', 'documents:write', 'audio:generate', 'offline_access']));
   seeded.close();
   vi.resetModules(); auth = await (await import('@/lib/server/auth/auth')).getAuth();
-  const signup = await call('/sign-up/email', { name: 'OAuth reader', email: 'oauth-reader@example.test', password: 'OAuthFixture#2026' });
-  expect(signup.status).toBe(200);
-  cookie = /better-auth\.session_token=[^;]+/.exec(signup.headers.get('set-cookie')!)![0];
-  userId = sql<{ id: string }>('select id from user where email=?', 'oauth-reader@example.test')[0].id;
+  // The reader is the local owner, signed in by opening the app on this computer.
+  const opened = await auth.handler(new Request(`${origin}/api/auth/local/session`, { headers: { host: 'localhost:3003', 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' } }));
+  expect(opened.status).toBe(302);
+  cookie = /better-auth\.session_token=[^;]+/.exec(opened.headers.get('set-cookie')!)![0];
+  userId = sql<{ id: string }>("select id from user where id != 'unclaimed'")[0].id;
   const registered = await call('/oauth2/register', { client_name: 'OAuth flow fixture', redirect_uris: [redirect], application_type: 'native',
     token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:device_code'],
     scope: 'documents:read documents:write audio:generate offline_access', resources: [resource] });
@@ -429,7 +445,7 @@ test('resources seeded before the reader scopes existed grant them once approved
   await disconnectApp(userId, metadataUrl);
 });
 
-test('suspension, guest conversion and client disabling immediately invalidate access', async () => {
+test('suspension, a guest flag and client disabling immediately invalidate access', async () => {
   const token = await grant();
   const database = new Database(databasePath);
   for (const [change, restore] of [
@@ -446,27 +462,6 @@ test('suspension, guest conversion and client disabling immediately invalidate a
   database.close();
 });
 
-test('the registration switch takes effect and guests cannot consent or approve devices', async () => {
-  const settings = await import('@/lib/server/admin/settings');
-  await settings.setRuntimeConfigKey('allowOAuthClientRegistration', false);
-  auth = await (await import('@/lib/server/auth/auth')).getAuth();
-  expect((await call('/oauth2/register', { client_name: 'Disabled registration', redirect_uris: [redirect], token_endpoint_auth_method: 'none' })).status).toBe(403);
-  const server = await (await import('@/app/.well-known/oauth-authorization-server/api/auth/route')).GET(new Request(`${origin}/.well-known/oauth-authorization-server/api/auth`));
-  expect((await server.json()).client_id_metadata_document_supported).toBeUndefined();
-  const unknown = new URLSearchParams({ client_id: 'https://other.example/client.json', response_type: 'code', redirect_uri: redirect, scope: 'documents:read', resource: mcpResource, code_challenge: 'x'.repeat(43), code_challenge_method: 'S256' });
-  expect((await call(`/oauth2/authorize?${unknown}`, undefined, cookie)).headers.get('location')).toContain('error=');
-  expect(sql('select id from oauth_client where client_id=?', 'https://other.example/client.json')).toHaveLength(0);
-  await settings.setRuntimeConfigKey('allowOAuthClientRegistration', true);
-  await settings.setRuntimeConfigKey('allowAnonymousSessions', true);
-  auth = await (await import('@/lib/server/auth/auth')).getAuth();
-  const guest = await call('/sign-in/anonymous', {});
-  expect(guest.status).toBe(200);
-  const guestCookie = /better-auth\.session_token=[^;]+/.exec(guest.headers.get('set-cookie')!)![0];
-  const intent = await authorize();
-  expect((await call('/oauth2/consent', { accept: true, oauth_query: intent.query }, guestCookie)).status).toBe(403);
-  expect((await call('/device/approve', { userCode: 'unexpected-code' }, guestCookie)).status).toBe(403);
-});
-
 test('disconnect invalidates an approved device code before it is exchanged', async () => {
   const requested = await call('/device/code', { client_id: clientId, scope: 'documents:read offline_access', resource }, undefined, true);
   const code = await requested.json();
@@ -480,9 +475,7 @@ test('disconnect invalidates an approved device code before it is exchanged', as
 
 test('connected apps and disconnect are isolated to the approving user', async () => {
   const token = await grant();
-  const signup = await call('/sign-up/email', { name: 'Other reader', email: 'other-reader@example.test', password: 'OAuthFixture#2026' });
-  expect(signup.status).toBe(200);
-  const other = sql<{ id: string }>('select id from user where email=?', 'other-reader@example.test')[0].id;
+  const other = addPerson('Other reader', 'other-reader@example.test');
   const { disconnectApp, listConnectedApps } = await import('@/lib/server/auth/connected-apps');
   expect((await listConnectedApps(other)).data).toHaveLength(0);
   await disconnectApp(other, clientId);
@@ -515,15 +508,6 @@ test.each([false, true])('a device exchange racing disconnect cannot recreate au
   } finally { spy.mockRestore(); }
 });
 
-test('a new account continues a signed authorization request to consent', async () => {
-  const intent = await authorize();
-  const signup = await call('/sign-up/email', { name: 'New OAuth reader', email: 'new-oauth-reader@example.test', password: 'OAuthFixture#2026', oauth_query: intent.query });
-  expect(signup.status).toBe(200);
-  const response = await signup.json();
-  expect(response.redirect).toBe(true);
-  expect(new URL(response.url, origin).pathname).toBe('/oauth/consent');
-});
-
 test('offline refresh remains usable after the browser session expires', async () => {
   const token = await grant();
   const database = new Database(databasePath);
@@ -537,8 +521,7 @@ test('offline refresh remains usable after the browser session expires', async (
 
 test('only a Bearer header is a token attempt', async () => {
   const { resolveApiPrincipal } = await import('@/lib/server/api/principal');
-  const signedIn = await call('/sign-in/email', { email: 'oauth-reader@example.test', password: 'OAuthFixture#2026' });
-  const session = /better-auth\.session_token=[^;]+/.exec(signedIn.headers.get('set-cookie')!)![0];
+  const session = await sessionFor(userId);
   const proxy = await resolveApiPrincipal(new NextRequest(`${resource}/me`, { headers: { cookie: session, authorization: 'Basic dXNlcjpwYXNz' } }), 'documents:read');
   expect(proxy).toMatchObject({ userId });
   for (const authorization of ['Bearer', 'Bearer a b']) {
@@ -547,22 +530,14 @@ test('only a Bearer header is a token attempt', async () => {
   }
 });
 
-test('registration is the only way to manage a client, even with registration off', async () => {
-  const settings = await import('@/lib/server/admin/settings');
-  await settings.setRuntimeConfigKey('allowOAuthClientRegistration', false);
-  try {
-    auth = await (await import('@/lib/server/auth/auth')).getAuth();
-    const created = await call('/oauth2/create-client', { client_name: 'Bypass', redirect_uris: [redirect], token_endpoint_auth_method: 'none' }, cookie);
-    expect(created.status).toBe(404);
-    expect((await call('/oauth2/get-clients', undefined, cookie)).status).toBe(404);
-    expect((await call(`/oauth2/get-client?client_id=${clientId}`, undefined, cookie)).status).toBe(404);
-    expect((await call('/oauth2/update-client', { client_id: clientId, update: { client_name: 'Renamed' } }, cookie)).status).toBe(404);
-    expect((await call('/oauth2/delete-client', { client_id: clientId }, cookie)).status).toBe(404);
-    expect((await call('/oauth2/client/rotate-secret', { client_id: clientId }, cookie)).status).toBe(404);
-  } finally {
-    await settings.setRuntimeConfigKey('allowOAuthClientRegistration', true);
-    auth = await (await import('@/lib/server/auth/auth')).getAuth();
-  }
+test('registration is the only way to manage a client', async () => {
+  const created = await call('/oauth2/create-client', { client_name: 'Bypass', redirect_uris: [redirect], token_endpoint_auth_method: 'none' }, cookie);
+  expect(created.status).toBe(404);
+  expect((await call('/oauth2/get-clients', undefined, cookie)).status).toBe(404);
+  expect((await call(`/oauth2/get-client?client_id=${clientId}`, undefined, cookie)).status).toBe(404);
+  expect((await call('/oauth2/update-client', { client_id: clientId, update: { client_name: 'Renamed' } }, cookie)).status).toBe(404);
+  expect((await call('/oauth2/delete-client', { client_id: clientId }, cookie)).status).toBe(404);
+  expect((await call('/oauth2/client/rotate-secret', { client_id: clientId }, cookie)).status).toBe(404);
   expect(sql<{ name: string }>('select name from oauth_client where client_id=?', clientId)[0].name).toBe('OAuth flow fixture');
 });
 

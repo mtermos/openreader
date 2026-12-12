@@ -28,8 +28,6 @@ import type {
   MaintenanceJobResult,
   AccountExportJobRequest,
   AccountExportJobResult,
-  EmailDeliveryJobRequest,
-  EmailDeliveryJobResult,
   ModelDownloadJobRequest,
   ModelDownloadJobResult,
   DocumentPreviewJobRequest,
@@ -82,7 +80,6 @@ import { listKvKeys } from '../infrastructure/kv-keys';
 import { createMaintenanceHandler } from '../jobs/maintenance';
 import {
   ACCOUNT_EXPORT_JOBS_SUBJECT,
-  EMAIL_DELIVERY_JOBS_SUBJECT,
   MODEL_DOWNLOAD_JOBS_SUBJECT,
   EVENTS_STREAM_NAME,
   DOCUMENT_PREVIEW_JOBS_SUBJECT,
@@ -348,16 +345,15 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
   const documentPreviewJobCodec = createJsonCodec<QueuedJob<DocumentPreviewJobRequest>>();
   const documentConversionJobCodec = createJsonCodec<QueuedJob<DocumentConversionJobRequest>>();
   const accountExportJobCodec = createJsonCodec<QueuedJob<AccountExportJobRequest>>();
-  const emailDeliveryJobCodec = createJsonCodec<QueuedJob<EmailDeliveryJobRequest>>();
   const modelDownloadJobCodec = createJsonCodec<QueuedJob<ModelDownloadJobRequest>>();
   const maintenanceJobCodec = createJsonCodec<QueuedJob<MaintenanceJobRequest>>();
 
-  const defaultOperationStateStore = new JetStreamOperationStateStore<PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | EmailDeliveryJobResult | ModelDownloadJobResult | MaintenanceJobResult>({
+  const defaultOperationStateStore = new JetStreamOperationStateStore<PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | ModelDownloadJobResult | MaintenanceJobResult>({
     getKv: async () => (await ensureConnected()).kv,
     listKeys,
   });
 
-  const defaultOperationEventStream = new JetStreamOperationEventStream<PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | EmailDeliveryJobResult | ModelDownloadJobResult | MaintenanceJobResult>({
+  const defaultOperationEventStream = new JetStreamOperationEventStream<PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | ModelDownloadJobResult | MaintenanceJobResult>({
     getJs: async () => (await ensureConnected()).js,
     getJsm: async () => (await ensureConnected()).jsm,
     eventsStreamName: EVENTS_STREAM_NAME,
@@ -379,7 +375,6 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
     documentPreviewSubject: DOCUMENT_PREVIEW_JOBS_SUBJECT,
     documentConversionSubject: DOCUMENT_CONVERSION_JOBS_SUBJECT,
     accountExportSubject: ACCOUNT_EXPORT_JOBS_SUBJECT,
-    emailDeliverySubject: EMAIL_DELIVERY_JOBS_SUBJECT,
     modelDownloadSubject: MODEL_DOWNLOAD_JOBS_SUBJECT,
   });
   const linkPlaybackOperation = async (job: { kind: string; opId: string; payload: unknown }) => {
@@ -424,7 +419,7 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
       const kind = snapshot.kind;
       const admissionAction = kind === 'tts_playback'
         ? snapshot.opKey.split('|')[7]?.startsWith('document:') ? 'tts_playback_document' : undefined
-        : kind === 'email_delivery' || kind === 'maintenance' || kind === 'model_download' ? undefined : kind;
+        : kind === 'maintenance' || kind === 'model_download' ? undefined : kind;
       return notifyComputeAdmissionTerminal(result, admissionAction, snapshot.updatedAt);
     },
     logger: app.log,
@@ -568,7 +563,6 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
     documentPreviewCodec: documentPreviewJobCodec,
     documentConversionCodec: documentConversionJobCodec,
     accountExportCodec: accountExportJobCodec,
-    emailDeliveryCodec: emailDeliveryJobCodec,
     modelDownloadCodec: modelDownloadJobCodec,
     maintenanceCodec: maintenanceJobCodec,
     isOwnerActive: (owner) => sessionManager.isOwnerActive(owner),
@@ -654,7 +648,6 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
         documentPreview: session.documentPreviewConsumer,
         documentConversion: session.documentConversionConsumer,
         accountExport: session.accountExportConsumer,
-        emailDelivery: session.emailDeliveryConsumer,
         modelDownload: session.modelDownloadConsumer,
         maintenance: session.maintenanceConsumer,
       });

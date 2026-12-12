@@ -22,11 +22,9 @@ test('a signed-out visitor is asked to sign in without any lookup', async () => 
   expect(mocks.scope).not.toHaveBeenCalled();
 });
 
-test('a guest without the document is asked to sign in, an account can switch', async () => {
+test('a signed-in person without the document is denied, by name', async () => {
   mocks.scope.mockResolvedValue(null);
   expect(await open()).toEqual({ access: 'denied', accountName: 'Reader One' });
-  mocks.auth.mockResolvedValue({ user: { id: 'guest', name: 'Guest', isAnonymous: true } });
-  expect(await open()).toEqual({ access: 'sign-in' });
   expect(mocks.file).not.toHaveBeenCalled();
 });
 

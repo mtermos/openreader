@@ -29,8 +29,8 @@ describe('interface language', () => {
     expect(interfaceText('fr', 'allDocuments')).not.toBe(interfaceText('en', 'allDocuments'));
     expect(interfaceText('ar', 'settings')).not.toBe(interfaceText('en', 'settings'));
     expect(interfaceText('fr', 'interfaceLanguageHint')).toMatch(/livre/);
-    expect(settingsSectionText('fr', 'words', 'server', 'label')).toBe('Banque de mots');
-    expect(settingsSectionText('en', 'storage', 'desktop', 'label')).toBe('Library and storage');
+    expect(settingsSectionText('fr', 'words', 'label')).toBe('Banque de mots');
+    expect(settingsSectionText('en', 'storage', 'label')).toBe('Library and storage');
     expect(interfaceItemCount('en', 1)).toBe('1 item');
     expect(interfaceItemCount('fr', 2)).toBe('2 éléments');
     expect(interfaceItemCount('ar', 2)).toBe('عنصران');

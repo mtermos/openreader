@@ -22,7 +22,6 @@ export const queryKeys = {
   /** Every document's cached voices, for a change that can alter which audio a voice reuses. */
   allCachedVoices: () => ['cached-voices'] as const,
   cachedVoices: (sessionId: string, documentId: string) => ['cached-voices', sessionId, documentId] as const,
-  claimCounts: (sessionId: string) => ['claim-counts', sessionId] as const,
   computeLimits: (sessionId: string) => ['compute-limits', sessionId] as const,
   storageUsage: (sessionId: string) => ['storage-usage', sessionId] as const,
   documentStorageUsage: (sessionId: string, documentId: string, settingsKey: string) => (

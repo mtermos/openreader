@@ -2,7 +2,6 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type {
   MaintenanceJobResult,
   AccountExportJobResult,
-  EmailDeliveryJobResult,
   ModelDownloadJobResult,
   DocumentConversionJobResult,
   DocumentPreviewJobResult,
@@ -33,7 +32,6 @@ export type WorkerRouteResult =
   | DocumentPreviewJobResult
   | DocumentConversionJobResult
   | AccountExportJobResult
-  | EmailDeliveryJobResult
   | ModelDownloadJobResult
   | MaintenanceJobResult;
 

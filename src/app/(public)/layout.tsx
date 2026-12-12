@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
 import { GithubIcon } from '@/components/icons/Icons';
-import { getLandingConfig } from './landing';
 import { LINKS } from './links';
 import { getReleaseFeed } from './release-feed';
 import './lumen.css';
@@ -15,7 +14,7 @@ const compactCount = new Intl.NumberFormat('en-US', { notation: 'compact', maxim
 export const revalidate = 60;
 
 export default async function PublicLayout({ children }: { children: ReactNode }) {
-  const [{ canSignUp }, { stars, browserExtensions }] = await Promise.all([getLandingConfig(), getReleaseFeed()]);
+  const { stars, browserExtensions } = await getReleaseFeed();
 
   return (
     <div className="lumen">
@@ -76,7 +75,6 @@ export default async function PublicLayout({ children }: { children: ReactNode }
                 Yours to self-host.
               </p>
               <div className="lu-footer-cta">
-                {canSignUp ? <a href="/signup" className="lu-btn lu-btn-glass lu-btn-sm">Sign up</a> : null}
                 <a href={LINKS.repo} target="_blank" rel="noopener noreferrer" className="lu-btn lu-btn-glass lu-btn-sm">
                   Star on GitHub
                 </a>

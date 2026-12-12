@@ -46,7 +46,6 @@ describe('proxy matcher', () => {
     try {
       for (const path of [
         '/api/internal/compute/tts-credentials',
-        '/api/internal/compute/email-execution',
         '/api/internal/compute/limits/policy',
         '/api/internal/compute/limits/consume',
         '/api/internal/compute/limits/complete',

@@ -58,12 +58,8 @@ export default defineConfig({
       // origin, independent of CI settings or a developer's LAN address.
       BASE_URL: 'http://localhost:3003',
       AUTH_TRUSTED_ORIGINS: 'http://localhost:3003,http://127.0.0.1:3003',
-      BOOTSTRAP_ADMIN_EMAIL: 'admin-e2e@example.test',
-      BOOTSTRAP_ADMIN_PASSWORD: 'InitialAdminSecret#2026',
-      // Anonymous journeys need guest sessions. The empty path overrides any
-      // developer seed file so this inline seed always applies.
+      // The empty path keeps any developer seed file out of the run.
       RUNTIME_SEED_JSON_PATH: '',
-      RUNTIME_SEED_JSON: JSON.stringify({ version: 1, runtimeConfig: { allowAnonymousSessions: true } }),
       // Settings journeys need a shared provider to save against. A developer
       // API_BASE seeds the real one; without it (CI) the same provider points
       // at an unused port, since deterministic journeys never generate audio.

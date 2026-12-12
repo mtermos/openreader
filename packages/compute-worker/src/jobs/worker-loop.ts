@@ -4,8 +4,6 @@ import type {
   MaintenanceJobResult,
   AccountExportJobRequest,
   AccountExportJobResult,
-  EmailDeliveryJobRequest,
-  EmailDeliveryJobResult,
   ModelDownloadJobRequest,
   ModelDownloadJobResult,
   DocumentPreviewJobRequest,
@@ -33,7 +31,6 @@ import type { JobHandlers } from './handlers';
 import { buildQueueWaitTiming, decideRetryAction } from './worker-loop-policy';
 import { toErrorMessage } from '../infrastructure/errors';
 import { TtsCredentialBrokerClientError } from './tts-credential-broker-error';
-import { EmailDeliveryError } from './email-delivery';
 import { TtsProviderFailedError } from './playback/provider-failure';
 import { PlanLayoutChangedError } from './playback/plan';
 import {
@@ -131,7 +128,6 @@ export function createWorkerLoopController(input: {
   documentPreviewCodec?: JsonCodec<QueuedJob<DocumentPreviewJobRequest>>;
   documentConversionCodec?: JsonCodec<QueuedJob<DocumentConversionJobRequest>>;
   accountExportCodec?: JsonCodec<QueuedJob<AccountExportJobRequest>>;
-  emailDeliveryCodec?: JsonCodec<QueuedJob<EmailDeliveryJobRequest>>;
   modelDownloadCodec?: JsonCodec<QueuedJob<ModelDownloadJobRequest>>;
   maintenanceCodec?: JsonCodec<QueuedJob<MaintenanceJobRequest>>;
   isOwnerActive: (owner: object) => boolean;
@@ -336,7 +332,7 @@ export function createWorkerLoopController(input: {
       const kind = context?.decoded.kind ?? 'pdf_layout';
       const inputErrorCode = kind === 'pdf_layout' ? pdfInputErrorCode(error) : undefined;
       const retryable = inputErrorCode ? false
-        : error instanceof TtsCredentialBrokerClientError || error instanceof EmailDeliveryError
+        : error instanceof TtsCredentialBrokerClientError
           || error instanceof TtsProviderFailedError || error instanceof PlanLayoutChangedError
           ? error.retryable : undefined;
       const notStarted = error instanceof ComputeQueueExpiredError || error instanceof ComputeWorkNotStartedError;
@@ -376,12 +372,7 @@ export function createWorkerLoopController(input: {
         }
         if (action !== 'nak_retry') await notifyTerminal(context.decoded.opId, 'failed');
       }
-      if (action === 'nak_retry') {
-        const retryDelayMs = error instanceof EmailDeliveryError
-          ? error.retryAfterMs ?? Math.min(10_000, 500 * (2 ** Math.max(0, deliveryCount - 1)))
-          : undefined;
-        work.msg.nak(retryDelayMs);
-      }
+      if (action === 'nak_retry') work.msg.nak();
       else work.msg.term(errorMessage);
       input.logger.error({
         worker: context?.workerLabel,
@@ -538,7 +529,6 @@ export function createWorkerLoopController(input: {
       documentPreview?: Consumer;
       documentConversion?: Consumer;
       accountExport?: Consumer;
-      emailDelivery?: Consumer;
       modelDownload?: Consumer;
       maintenance?: Consumer;
     }): void {
@@ -604,10 +594,6 @@ export function createWorkerLoopController(input: {
             run: input.handlers.runAccountExport,
             action: 'account_export',
           }
-          : null;
-      const emailDeliveryWork: WorkDefinition<EmailDeliveryJobRequest, EmailDeliveryJobResult> | null =
-        input.emailDeliveryCodec && consumers.emailDelivery && input.handlers.runEmailDelivery
-          ? { codec: input.emailDeliveryCodec, run: input.handlers.runEmailDelivery }
           : null;
       const modelDownloadWork: WorkDefinition<ModelDownloadJobRequest, ModelDownloadJobResult> | null =
         input.modelDownloadCodec && consumers.modelDownload && input.handlers.runModelDownload
@@ -688,14 +674,6 @@ export function createWorkerLoopController(input: {
           }));
         }
       };
-      if (emailDeliveryWork && consumers.emailDelivery) {
-        loops.push(runLoop({
-          owner,
-          consumer: consumers.emailDelivery,
-          ...emailDeliveryWork,
-          workerLabel: 'email-delivery-1',
-        }));
-      }
       // One download at a time is enough: a model is shared by every job.
       if (modelDownloadWork && consumers.modelDownload) {
         loops.push(runLoop({

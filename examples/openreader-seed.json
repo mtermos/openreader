@@ -3,15 +3,6 @@
   "runtimeConfig": {
     "defaultTtsProvider": "default-openai",
     "changelogFeedUrl": "https://docs.openreader.richardr.dev/changelog/manifest.json",
-    "signupPolicy": "open",
-    "allowAnonymousSessions": false,
-    "allowOAuthClientRegistration": true,
-    "anonymousUserIdleDays": 90,
-    "limitNewAccountsPerIp": false,
-    "newAccountsPerIp": 5,
-    "newAccountsPerIpDays": 30,
-    "limitNewGuestsPerIp": false,
-    "newGuestsPerIp": 10,
     "enableTtsProvidersTab": true,
     "enableAudiobookExport": true,
     "enableDocxConversion": true,
@@ -236,12 +227,6 @@
       }
     },
     "maxUploadMb": 200,
-    "limitAccountStorage": false,
-    "accountStorageMb": 10240,
-    "limitGuestStorage": false,
-    "guestStorageMb": 1024,
-    "limitGuestStoragePool": false,
-    "guestStoragePoolMb": 10240,
     "ttsPlaybackBackgroundExtent": "section"
   },
   "providers": [
@@ -254,13 +239,6 @@
       "enabled": true
     }
   ],
-  "accountEmail": {
-    "enabled": false,
-    "senderName": "OpenReader",
-    "senderEmail": "mail@example.com",
-    "replyTo": null,
-    "apiKey": "REPLACE_WITH_RESEND_API_KEY"
-  },
   "gutendex": {
     "enabled": true,
     "serverUrl": "https://gutendex.com",
@@ -272,7 +250,6 @@
     "prune-compute-limits": { "enabled": true, "intervalMs": 86400000 },
     "prune-api-records": { "enabled": true, "intervalMs": 86400000 },
     "retry-storage-cleanups": { "enabled": true, "intervalMs": 86400000 },
-    "repair-storage-usage": { "enabled": true, "intervalMs": 86400000 },
-    "expire-anonymous-users": { "enabled": false, "intervalMs": 86400000 }
+    "repair-storage-usage": { "enabled": true, "intervalMs": 86400000 }
   }
 }

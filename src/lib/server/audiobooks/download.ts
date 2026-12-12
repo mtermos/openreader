@@ -11,10 +11,9 @@ import type { AudiobookDownload } from '@/types/tts-export';
 export async function resolveAudiobookDownload(headers: Headers, rawDocumentId: string, artifactId: string): Promise<AudiobookDownload> {
   const { user } = await getAuthContext({ headers });
   if (!user) return { access: 'sign-in' };
-  const isAnonymous = Boolean(user.isAnonymous);
   const documentId = rawDocumentId.trim().toLowerCase();
-  const scope = await resolveUserDocumentScope({ userId: user.id, isAnonymous }, documentId);
-  if (!scope) return isAnonymous ? { access: 'sign-in' } : { access: 'denied', accountName: user.name };
+  const scope = await resolveUserDocumentScope({ userId: user.id, isAnonymous: false }, documentId);
+  if (!scope) return { access: 'denied', accountName: user.name };
 
   const webPath = `/${scope.readerType}/${documentId}`;
   const artifact = isAudiobookFileId(artifactId)

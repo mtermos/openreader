@@ -2,8 +2,6 @@ import "./globals.css";
 import { ReactNode } from "react";
 import { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { ConsentAwareAnalytics } from "@/components/ConsentAwareAnalytics";
-import { CookieConsentBanner } from "@/components/CookieConsentBanner";
 import { InlineScript } from "@/components/InlineScript";
 import { getResolvedRuntimeConfig, publicRuntimeConfig } from "@/lib/server/runtime-config";
 import { getSiteOrigin } from "@/lib/shared/urls";
@@ -73,13 +71,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body className="antialiased">
         {children}
-        {/* Desktop is a local app with no hosted analytics to consent to. */}
-        {runtimeConfig.installProfile === 'server' ? (
-          <>
-            <CookieConsentBanner />
-            <ConsentAwareAnalytics />
-          </>
-        ) : null}
       </body>
     </html>
   );

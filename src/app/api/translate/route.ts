@@ -103,18 +103,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Choose a translation model first.', code: 'TRANSLATION_MODEL_UNSET' }, { status: 409 });
     }
 
-    const user = ctx.user as { isAdmin?: boolean | null; isAnonymous?: boolean | null } | null;
+    const user = ctx.user as { isAdmin?: boolean | null } | null;
     const local = model.placement === 'local';
     if (local && !user?.isAdmin) {
       return NextResponse.json({
         error: 'Only an administrator can use a model on the server. Choose a provider instead.',
         code: 'TRANSLATION_LOCAL_ADMIN_ONLY',
-      }, { status: 403 });
-    }
-    if (!local && user?.isAnonymous) {
-      return NextResponse.json({
-        error: 'Sign in to translate with a provider.',
-        code: 'TRANSLATION_ACCOUNT_REQUIRED',
       }, { status: 403 });
     }
     let url: string | null = null;

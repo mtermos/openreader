@@ -111,12 +111,11 @@ describe('server-state architecture', () => {
     expect(offenders).toEqual([]);
   });
 
-  test('keeps localStorage limited to theme and analytics consent', () => {
+  test('keeps localStorage limited to the theme', () => {
     const localStorageCall = /\blocalStorage\.(?:getItem|setItem|removeItem|clear)\s*\(/;
     const allowed = new Set([
       'src/app/layout.tsx',
       'src/contexts/ThemeContext.tsx',
-      'src/lib/client/analytics.ts',
     ]);
     const offenders = sourceFiles
       .filter((file) => localStorageCall.test(readFileSync(file, 'utf8')))
@@ -195,12 +194,10 @@ describe('server-state architecture', () => {
     expect(uploadEventsRoute).toContain('operationEventTicketResponse');
   });
 
-  test('loads TTS voice metadata and claims through centralized query hooks', () => {
+  test('loads TTS voice metadata through centralized query hooks', () => {
     const voiceHook = source('src/hooks/audio/useVoiceManagement.ts');
     expect(voiceHook).toContain('queryKeys.ttsVoices');
     expect(voiceHook).toContain('resolveTtsProviderModelPolicy');
-    expect(source('src/components/auth/ClaimDataModal.tsx')).toContain('useClaimData(false)');
-    expect(source('src/contexts/OnboardingFlowContext.tsx')).toContain('useClaimData(');
   });
 
   test('keeps the compute worker API surface on the hard-cut route map', () => {
@@ -227,7 +224,6 @@ describe('server-state architecture', () => {
       'POST /v1/document-conversions/docx/resolve',
       'POST /v1/document-previews/jobs',
       'POST /v1/document-previews/resolve',
-      'POST /v1/email-deliveries/jobs',
       'POST /v1/maintenance/jobs',
       'POST /v1/models/:model/cancel',
       'POST /v1/models/:model/download',
@@ -279,10 +275,6 @@ describe('server-state architecture', () => {
 
   test('keeps the Next API surface on the hard-cut route map', () => {
     expect(collectNextRoutePaths()).toEqual([
-      '/api/account/delete',
-      '/api/admin/email',
-      '/api/admin/email/test',
-      '/api/admin/email/test/event-ticket',
       '/api/admin/gutendex',
       '/api/admin/local-voices',
       '/api/admin/local-voices/cancel',
@@ -297,9 +289,6 @@ describe('server-state architecture', () => {
       '/api/admin/tasks/[key]',
       '/api/admin/tasks/[key]/run',
       '/api/admin/tasks/tick',
-      '/api/admin/users',
-      '/api/admin/users/[id]',
-      '/api/admin/users/delete',
       '/api/auth/[...all]',
       '/api/documents/[id]/annotations',
       '/api/documents/[id]/annotations/[annotationId]',
@@ -312,7 +301,6 @@ describe('server-state architecture', () => {
       '/api/documents/blob/preview/presign',
       '/api/gutenberg/books',
       '/api/gutenberg/import',
-      '/api/internal/compute/email-execution',
       '/api/internal/compute/limits/complete',
       '/api/internal/compute/limits/consume',
       '/api/internal/compute/limits/policy',
@@ -336,7 +324,6 @@ describe('server-state architecture', () => {
       '/api/tts/storage/document/reclaim',
       '/api/tts/storage/reclaim',
       '/api/tts/voice-preview',
-      '/api/user/claim',
       '/api/user/connected-apps',
       '/api/user/connected-apps/[clientId]',
       '/api/user/export',

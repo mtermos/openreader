@@ -776,7 +776,6 @@
                     "type": "string",
                     "enum": [
                       "delete-users",
-                      "expire-anonymous-users",
                       "reap-orphaned-blobs",
                       "cleanup-temp-uploads",
                       "retry-storage-cleanups",
@@ -979,25 +978,6 @@
                   "storageUserId",
                   "namespace",
                   "artifactId"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "email_delivery"
-                    ]
-                  },
-                  "deliveryId": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "deliveryId"
                 ],
                 "additionalProperties": false
               },
@@ -1368,7 +1348,6 @@
                         "type": "string",
                         "enum": [
                           "delete-users",
-                          "expire-anonymous-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -1571,25 +1550,6 @@
                       "storageUserId",
                       "namespace",
                       "artifactId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "email_delivery"
-                        ]
-                      },
-                      "deliveryId": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "deliveryId"
                     ],
                     "additionalProperties": false
                   },
@@ -1989,7 +1949,6 @@
                         "type": "string",
                         "enum": [
                           "delete-users",
-                          "expire-anonymous-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -2192,25 +2151,6 @@
                       "storageUserId",
                       "namespace",
                       "artifactId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "email_delivery"
-                        ]
-                      },
-                      "deliveryId": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "deliveryId"
                     ],
                     "additionalProperties": false
                   },
@@ -2699,7 +2639,6 @@
                         "type": "string",
                         "enum": [
                           "delete-users",
-                          "expire-anonymous-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -2902,25 +2841,6 @@
                       "storageUserId",
                       "namespace",
                       "artifactId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "email_delivery"
-                        ]
-                      },
-                      "deliveryId": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "deliveryId"
                     ],
                     "additionalProperties": false
                   },
@@ -3392,7 +3312,6 @@
                         "type": "string",
                         "enum": [
                           "delete-users",
-                          "expire-anonymous-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -3595,25 +3514,6 @@
                       "storageUserId",
                       "namespace",
                       "artifactId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "email_delivery"
-                        ]
-                      },
-                      "deliveryId": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "deliveryId"
                     ],
                     "additionalProperties": false
                   },
@@ -4069,7 +3969,6 @@
                         "type": "string",
                         "enum": [
                           "delete-users",
-                          "expire-anonymous-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -4272,25 +4171,6 @@
                       "storageUserId",
                       "namespace",
                       "artifactId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "email_delivery"
-                        ]
-                      },
-                      "deliveryId": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "deliveryId"
                     ],
                     "additionalProperties": false
                   },
@@ -4741,7 +4621,6 @@
                         "type": "string",
                         "enum": [
                           "delete-users",
-                          "expire-anonymous-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -4944,25 +4823,6 @@
                       "storageUserId",
                       "namespace",
                       "artifactId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "email_delivery"
-                        ]
-                      },
-                      "deliveryId": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "deliveryId"
                     ],
                     "additionalProperties": false
                   },
@@ -5990,7 +5850,6 @@
                                   "type": "string",
                                   "enum": [
                                     "delete-users",
-                                    "expire-anonymous-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -6193,25 +6052,6 @@
                                 "storageUserId",
                                 "namespace",
                                 "artifactId"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "email_delivery"
-                                  ]
-                                },
-                                "deliveryId": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "deliveryId"
                               ],
                               "additionalProperties": false
                             },
@@ -8270,7 +8110,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -8473,25 +8312,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -8951,7 +8771,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -9154,25 +8973,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -9624,7 +9424,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -9827,25 +9626,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -10412,7 +10192,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -10615,25 +10394,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -11161,7 +10921,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -11364,25 +11123,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -11925,7 +11665,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -12128,25 +11867,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -13070,7 +12790,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -13273,25 +12992,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -13809,7 +13509,6 @@
                                   "type": "string",
                                   "enum": [
                                     "delete-users",
-                                    "expire-anonymous-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -14012,25 +13711,6 @@
                                 "storageUserId",
                                 "namespace",
                                 "artifactId"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "email_delivery"
-                                  ]
-                                },
-                                "deliveryId": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "deliveryId"
                               ],
                               "additionalProperties": false
                             },
@@ -14407,672 +14087,6 @@
         }
       }
     },
-    "/v1/email-deliveries/jobs": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "deliveryId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "purpose": {
-                    "type": "string",
-                    "enum": [
-                      "email_verification",
-                      "password_reset",
-                      "admin_test"
-                    ]
-                  },
-                  "envelopeCiphertext": {
-                    "type": "string",
-                    "minLength": 24,
-                    "maxLength": 32768
-                  },
-                  "envelopeIv": {
-                    "type": "string",
-                    "minLength": 12,
-                    "maxLength": 128
-                  },
-                  "expiresAt": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "deliveryId",
-                  "purpose",
-                  "envelopeCiphertext",
-                  "envelopeIv",
-                  "expiresAt"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "opId": {
-                      "type": "string"
-                    },
-                    "subject": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "maintenance"
-                              ]
-                            },
-                            "task": {
-                              "type": "string",
-                              "enum": [
-                                "delete-users",
-                                "expire-anonymous-users",
-                                "reap-orphaned-blobs",
-                                "cleanup-temp-uploads",
-                                "retry-storage-cleanups",
-                                "repair-storage-usage"
-                              ]
-                            },
-                            "runId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "task",
-                            "runId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "pdf_layout"
-                              ]
-                            },
-                            "documentId": {
-                              "type": "string"
-                            },
-                            "namespace": {
-                              "type": "string",
-                              "nullable": true
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "documentId",
-                            "namespace"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "tts_playback"
-                              ]
-                            },
-                            "documentId": {
-                              "type": "string"
-                            },
-                            "sessionId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "documentId",
-                            "sessionId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "tts_playback_plan"
-                              ]
-                            },
-                            "documentId": {
-                              "type": "string"
-                            },
-                            "settingsHash": {
-                              "type": "string"
-                            },
-                            "planSignature": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "documentId",
-                            "settingsHash",
-                            "planSignature"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "tts_playback_export"
-                              ]
-                            },
-                            "documentId": {
-                              "type": "string"
-                            },
-                            "artifactId": {
-                              "type": "string"
-                            },
-                            "format": {
-                              "type": "string",
-                              "enum": [
-                                "mp3",
-                                "m4b"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "documentId",
-                            "artifactId",
-                            "format"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "document_preview"
-                              ]
-                            },
-                            "documentId": {
-                              "type": "string"
-                            },
-                            "namespace": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "previewKind": {
-                              "type": "string",
-                              "enum": [
-                                "card"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "documentId",
-                            "namespace",
-                            "previewKind"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "document_conversion"
-                              ]
-                            },
-                            "conversionId": {
-                              "type": "string"
-                            },
-                            "namespace": {
-                              "type": "string",
-                              "nullable": true
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "conversionId",
-                            "namespace"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "account_export"
-                              ]
-                            },
-                            "storageUserId": {
-                              "type": "string"
-                            },
-                            "namespace": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "artifactId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "storageUserId",
-                            "namespace",
-                            "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "model_download"
-                              ]
-                            },
-                            "model": {
-                              "type": "string",
-                              "enum": [
-                                "kokoro-82m"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "model"
-                          ],
-                          "additionalProperties": false
-                        }
-                      ]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "queued",
-                        "running",
-                        "succeeded",
-                        "failed"
-                      ]
-                    },
-                    "queuedAt": {
-                      "type": "number"
-                    },
-                    "updatedAt": {
-                      "type": "number"
-                    },
-                    "startedAt": {
-                      "type": "number"
-                    },
-                    "result": {},
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "message": {
-                          "type": "string"
-                        },
-                        "code": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "message"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "timing": {
-                      "type": "object",
-                      "properties": {
-                        "queueWaitMs": {
-                          "type": "number"
-                        },
-                        "s3FetchMs": {
-                          "type": "number"
-                        },
-                        "computeMs": {
-                          "type": "number"
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    "progress": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "phase": {
-                              "type": "string"
-                            },
-                            "completed": {
-                              "type": "number"
-                            },
-                            "failed": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "phase",
-                            "completed",
-                            "failed"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "totalPages": {
-                              "type": "number"
-                            },
-                            "pagesParsed": {
-                              "type": "number"
-                            },
-                            "currentPage": {
-                              "type": "number"
-                            },
-                            "phase": {
-                              "type": "string",
-                              "enum": [
-                                "download_model",
-                                "infer",
-                                "merge"
-                              ]
-                            },
-                            "downloadedBytes": {
-                              "type": "number"
-                            },
-                            "totalBytes": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "totalPages",
-                            "pagesParsed",
-                            "phase"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "completedThroughOrdinal": {
-                              "type": "number"
-                            },
-                            "completedCount": {
-                              "type": "number"
-                            },
-                            "skippedCount": {
-                              "type": "number"
-                            },
-                            "plannedCount": {
-                              "type": "number"
-                            },
-                            "alignedCount": {
-                              "type": "number"
-                            },
-                            "phase": {
-                              "type": "string",
-                              "enum": [
-                                "downloading_model",
-                                "generating",
-                                "checking_cache"
-                              ]
-                            },
-                            "stopReason": {
-                              "type": "string",
-                              "enum": [
-                                "usage_limit"
-                              ]
-                            },
-                            "downloadedBytes": {
-                              "type": "number"
-                            },
-                            "totalBytes": {
-                              "type": "number"
-                            },
-                            "modelComponents": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "totalBytes": {
-                                    "type": "number"
-                                  },
-                                  "downloadedBytes": {
-                                    "type": "number"
-                                  },
-                                  "state": {
-                                    "type": "string",
-                                    "enum": [
-                                      "pending",
-                                      "downloading",
-                                      "verifying",
-                                      "ready",
-                                      "failed"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "name",
-                                  "totalBytes",
-                                  "downloadedBytes",
-                                  "state"
-                                ],
-                                "additionalProperties": false
-                              }
-                            }
-                          },
-                          "required": [
-                            "completedThroughOrdinal",
-                            "completedCount",
-                            "plannedCount"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "phase": {
-                              "type": "string",
-                              "enum": [
-                                "assembling",
-                                "transcoding",
-                                "uploading"
-                              ]
-                            },
-                            "completedSegments": {
-                              "type": "number"
-                            },
-                            "plannedSegments": {
-                              "type": "number"
-                            },
-                            "skippedSegments": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "phase",
-                            "completedSegments",
-                            "plannedSegments"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "phase": {
-                              "type": "string",
-                              "enum": [
-                                "fetching",
-                                "converting",
-                                "uploading"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "phase"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "phase": {
-                              "type": "string",
-                              "enum": [
-                                "assembling",
-                                "uploading"
-                              ]
-                            },
-                            "completedFiles": {
-                              "type": "number"
-                            },
-                            "plannedFiles": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "phase",
-                            "completedFiles",
-                            "plannedFiles"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "downloadedBytes": {
-                              "type": "number"
-                            },
-                            "totalBytes": {
-                              "type": "number"
-                            },
-                            "components": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "totalBytes": {
-                                    "type": "number"
-                                  },
-                                  "downloadedBytes": {
-                                    "type": "number"
-                                  },
-                                  "state": {
-                                    "type": "string",
-                                    "enum": [
-                                      "pending",
-                                      "downloading",
-                                      "verifying",
-                                      "ready",
-                                      "failed"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "name",
-                                  "totalBytes",
-                                  "downloadedBytes",
-                                  "state"
-                                ],
-                                "additionalProperties": false
-                              }
-                            }
-                          },
-                          "required": [
-                            "downloadedBytes",
-                            "totalBytes"
-                          ],
-                          "additionalProperties": false
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "opId",
-                    "subject",
-                    "status",
-                    "queuedAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/models/{model}": {
       "get": {
         "parameters": [
@@ -15149,7 +14163,6 @@
                                   "type": "string",
                                   "enum": [
                                     "delete-users",
-                                    "expire-anonymous-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -15352,25 +14365,6 @@
                                 "storageUserId",
                                 "namespace",
                                 "artifactId"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "email_delivery"
-                                  ]
-                                },
-                                "deliveryId": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "deliveryId"
                               ],
                               "additionalProperties": false
                             },
@@ -15848,7 +14842,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -16051,25 +15044,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -16513,7 +15487,6 @@
                     "type": "string",
                     "enum": [
                       "delete-users",
-                      "expire-anonymous-users",
                       "reap-orphaned-blobs",
                       "cleanup-temp-uploads",
                       "retry-storage-cleanups",
@@ -16528,11 +15501,6 @@
                       "minLength": 1,
                       "maxLength": 256
                     }
-                  },
-                  "idleBefore": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
                   },
                   "activeSince": {
                     "type": "integer",
@@ -16575,7 +15543,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -16778,25 +15745,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -17284,7 +16232,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -17487,25 +16434,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },
@@ -18074,7 +17002,6 @@
                                   "type": "string",
                                   "enum": [
                                     "delete-users",
-                                    "expire-anonymous-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -18277,25 +17204,6 @@
                                 "storageUserId",
                                 "namespace",
                                 "artifactId"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "email_delivery"
-                                  ]
-                                },
-                                "deliveryId": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "deliveryId"
                               ],
                               "additionalProperties": false
                             },
@@ -18765,7 +17673,6 @@
                                   "type": "string",
                                   "enum": [
                                     "delete-users",
-                                    "expire-anonymous-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -18968,25 +17875,6 @@
                                 "storageUserId",
                                 "namespace",
                                 "artifactId"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "email_delivery"
-                                  ]
-                                },
-                                "deliveryId": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "deliveryId"
                               ],
                               "additionalProperties": false
                             },
@@ -19554,7 +18442,6 @@
                                   "type": "string",
                                   "enum": [
                                     "delete-users",
-                                    "expire-anonymous-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -19757,25 +18644,6 @@
                                 "storageUserId",
                                 "namespace",
                                 "artifactId"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "email_delivery"
-                                  ]
-                                },
-                                "deliveryId": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "deliveryId"
                               ],
                               "additionalProperties": false
                             },
@@ -20318,7 +19186,6 @@
                                   "type": "string",
                                   "enum": [
                                     "delete-users",
-                                    "expire-anonymous-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -20521,25 +19388,6 @@
                                 "storageUserId",
                                 "namespace",
                                 "artifactId"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "email_delivery"
-                                  ]
-                                },
-                                "deliveryId": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "deliveryId"
                               ],
                               "additionalProperties": false
                             },
@@ -20955,7 +19803,6 @@
                               "type": "string",
                               "enum": [
                                 "delete-users",
-                                "expire-anonymous-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -21158,25 +20005,6 @@
                             "storageUserId",
                             "namespace",
                             "artifactId"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "email_delivery"
-                              ]
-                            },
-                            "deliveryId": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "deliveryId"
                           ],
                           "additionalProperties": false
                         },

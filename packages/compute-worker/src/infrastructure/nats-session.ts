@@ -4,7 +4,6 @@ import { Kvm } from '@nats-io/kv';
 import { connect, type ConnectionOptions, type NatsConnection } from '@nats-io/transport-node';
 import {
   ACCOUNT_EXPORT_CONSUMER_NAME,
-  EMAIL_DELIVERY_CONSUMER_NAME,
   MODEL_DOWNLOAD_CONSUMER_NAME,
   COMPUTE_STATE_BUCKET,
   COMPUTE_STATE_TTL_MS,
@@ -44,7 +43,6 @@ export interface NatsSession {
   documentPreviewConsumer: Consumer;
   documentConversionConsumer: Consumer;
   accountExportConsumer: Consumer;
-  emailDeliveryConsumer: Consumer;
   modelDownloadConsumer: Consumer;
   maintenanceConsumer: Consumer;
   exhaustedJobsConsumer: Consumer;
@@ -223,7 +221,6 @@ export function createNatsSessionManager(input: {
           documentPreviewConsumer: await js.consumers.get(JOBS_STREAM_NAME, DOCUMENT_PREVIEW_CONSUMER_NAME),
           documentConversionConsumer: await js.consumers.get(JOBS_STREAM_NAME, DOCUMENT_CONVERSION_CONSUMER_NAME),
           accountExportConsumer: await js.consumers.get(JOBS_STREAM_NAME, ACCOUNT_EXPORT_CONSUMER_NAME),
-          emailDeliveryConsumer: await js.consumers.get(JOBS_STREAM_NAME, EMAIL_DELIVERY_CONSUMER_NAME),
           modelDownloadConsumer: await js.consumers.get(JOBS_STREAM_NAME, MODEL_DOWNLOAD_CONSUMER_NAME),
           maintenanceConsumer: await js.consumers.get(JOBS_STREAM_NAME, MAINTENANCE_CONSUMER_NAME),
           exhaustedJobsConsumer: await js.consumers.get(EXHAUSTED_JOBS_STREAM_NAME, EXHAUSTED_JOBS_CONSUMER_NAME),

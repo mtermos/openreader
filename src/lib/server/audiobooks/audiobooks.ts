@@ -40,7 +40,6 @@ import {
   type ParsedTtsPlaybackRequestBody,
 } from '@/lib/server/tts/playback-request';
 import { TTS_PLAYBACK_SESSION_TTL_MS } from '@/lib/server/tts/playback-sessions';
-import { storageLimit } from '@/lib/server/storage/usage';
 import { resolveUserDocumentScope, type ResolvedSegmentDocumentScope } from '@/lib/server/tts/segments-auth';
 import type { Audiobook, AudiobookStatus, TtsExportArtifactState, TtsExportGenerationState, TtsExportIssue } from '@/types/tts-export';
 import { TTS_PLAYBACK_AHEAD_WINDOW } from '@/types/tts';
@@ -555,9 +554,6 @@ async function advanceAudiobook(input: {
     ((command === 'start' || command === 'retry-skipped') && artifactState !== 'ready' && artifactState !== 'building')
     || (command === 'advance' && (artifactState === 'none' || artifactState === 'stale' || failedBeforeLatestRun))
   );
-  // A file counts toward storage like the audio it is built from, so a full account can't add more.
-  const blockedStorage = shouldBuild ? await storageLimit(subject, 0, runtimeConfig) : null;
-  let artifactIssue: TtsExportIssue | null = null;
   // The translations are new speech, so they count against the same character
   // limit as narration. One artifact is charged once however often it is retried.
   const bilingualSpeechAllowed = async (): Promise<boolean> => {
@@ -574,10 +570,7 @@ async function advanceAudiobook(input: {
     if (!usage.allowed) retryAfterMs = usage.retryAfterMs;
     return usage.allowed;
   };
-  if (blockedStorage) {
-    artifactState = 'failed';
-    artifactIssue = { code: blockedStorage.code, message: blockedStorage.message };
-  } else if (shouldBuild && !(await bilingualSpeechAllowed())) {
+  if (shouldBuild && !(await bilingualSpeechAllowed())) {
     artifactState = 'waiting';
   } else if (shouldBuild) {
     try {
@@ -628,7 +621,7 @@ async function advanceAudiobook(input: {
     artifact: {
       state: artifactState,
       operationId: artifact.operation?.opId ?? null,
-      issue: artifactIssue ?? (artifactState === 'failed' ? exportOperationIssue(artifact.operation) : null),
+      issue: artifactState === 'failed' ? exportOperationIssue(artifact.operation) : null,
     },
     downloadUrl: ready ? `/api/v1/documents/${documentId}/audiobooks/files/${artifactId}` : null,
     webDownloadUrl: ready ? webUrl(`/audiobooks/${documentId}/${artifactId}`) : null,

@@ -20,7 +20,6 @@ import {
  */
 
 export type RuntimeConfigSource = 'json-seed' | 'env-seed' | 'admin';
-export type SignupPolicy = 'open' | 'approval' | 'closed';
 
 export interface RuntimeConfigKeyDef<T> {
   /** TS-level default. Used when neither DB nor env have a value. */
@@ -92,18 +91,6 @@ function computeLimitPoliciesValue(): RuntimeConfigKeyDef<ComputeLimitPolicyDocu
 export const RUNTIME_CONFIG_SCHEMA = {
   defaultTtsProvider: stringValue('custom-openai'),
   changelogFeedUrl: stringValue('https://docs.openreader.richardr.dev/changelog/manifest.json'),
-  signupPolicy: enumValue(['open', 'approval', 'closed'] as const, 'open'),
-  // Guest (anonymous) sessions. Off by default; independent of signupPolicy.
-  allowAnonymousSessions: runtimeBoolean(false),
-  allowOAuthClientRegistration: runtimeBoolean(true),
-  // Days without activity before the `expire-anonymous-users` task (off by
-  // default) deletes a guest account and its data.
-  anonymousUserIdleDays: positiveIntValue(90),
-  limitNewAccountsPerIp: runtimeBoolean(false),
-  newAccountsPerIp: positiveIntValue(5),
-  newAccountsPerIpDays: positiveIntValue(30),
-  limitNewGuestsPerIp: runtimeBoolean(false),
-  newGuestsPerIp: positiveIntValue(10),
   // Historically the env semantics were "true unless explicitly 'false'",
   // i.e. the feature defaults to ON.
   enableTtsProvidersTab: booleanFlag(true),
@@ -121,12 +108,6 @@ export const RUNTIME_CONFIG_SCHEMA = {
   computeLimitPolicies: computeLimitPoliciesValue(),
   // Maximum size (MB) accepted for a single document upload.
   maxUploadMb: positiveIntValue(200),
-  limitAccountStorage: runtimeBoolean(false),
-  accountStorageMb: positiveIntValue(10_240),
-  limitGuestStorage: runtimeBoolean(false),
-  guestStorageMb: positiveIntValue(1_024),
-  limitGuestStoragePool: runtimeBoolean(false),
-  guestStoragePoolMb: positiveIntValue(10_240),
   // How far ahead the worker generates a background ("disconnected") TTS playback
   // session. 'section' = just the current PDF page / EPUB chapter; 'document' =
   // the whole document from the current position onward, so background playback
@@ -172,7 +153,7 @@ type RuntimeConfigCacheState = {
   // fallback. A write busts `rows` (so the next read is fresh), but must not
   // erase this — otherwise a transient DB failure on that very next read would
   // leave `readAllRows()` with nothing and snap every key back to its built-in
-  // default (which could, e.g., momentarily reopen signups). It is never
+  // default (which could, e.g., momentarily turn a disabled feature back on). It is never
   // consulted on the normal cache-hit path, only when a read throws.
   lastKnownGood: RuntimeConfigRows | null;
   // Bumped on every invalidation. A read captures the generation before its
@@ -280,8 +261,7 @@ async function readAllRows(options?: { forceFresh?: boolean }): Promise<RuntimeC
     // seeding decides inserts from it, so a fallback snapshot would mislead both.
     if (options?.forceFresh) throw error;
     // Prefer last-known-good config over snapping every key back to its default
-    // during a transient DB blip (which could, e.g., momentarily reopen
-    // signups). A recent write nulls the active cache but leaves the fallback
+    // during a transient DB blip. A recent write nulls the active cache but leaves the fallback
     // snapshot intact, so this still resolves the last successfully-read config.
     if (cacheState.rows) return cacheState.rows.rows;
     if (cacheState.lastKnownGood) return cacheState.lastKnownGood;

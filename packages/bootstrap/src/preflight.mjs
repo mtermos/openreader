@@ -88,7 +88,7 @@ export function evaluateStartupConfig(env, { hasNatsBinary = true } = {}) {
   if (!isBlank(env.ADMIN_EMAILS)) {
     warnings.push({
       message: 'ADMIN_EMAILS is set but no longer used in v5.',
-      fix: 'Existing administrators keep their access. Grant more in Settings → Admin → Users. On a fresh install use BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD once.',
+      fix: 'Remove it. The owner of this app is always its administrator.',
     });
   }
 

@@ -30,7 +30,7 @@ export async function resolveSegmentDocumentScope(
 
   const scope = await resolveUserDocumentScope({
     userId: ctxOrRes.userId,
-    isAnonymous: Boolean(ctxOrRes.user?.isAnonymous),
+    isAnonymous: false,
   }, documentId);
   return scope ?? Response.json({ error: 'Document not found' }, { status: 404 });
 }

@@ -327,7 +327,7 @@ export function ReaderShell<T extends ReaderType>({
   if (result.status === 'pending') {
     status = <ReaderLoader progress={result.progress} />;
   } else if (result.status === 'error' && result.notFound) {
-    status = <AccessRequiredCard subject="document" accountName={session?.user && !session.user.isAnonymous ? session.user.name : null} />;
+    status = <AccessRequiredCard subject="document" accountName={session?.user ? session.user.name : null} />;
   } else if (result.status === 'error') {
     status = (
       <ReaderError

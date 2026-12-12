@@ -14,7 +14,6 @@ import {
   SearchIcon,
   ZoomIcon,
 } from '@/components/icons/Icons';
-import { UserMenu } from '@/components/auth/UserMenu';
 import { useReaderHighlights } from '@/components/reader/ReaderHighlights';
 import { ZoomControl, type ZoomSetting } from '@/components/documents/ZoomControl';
 import {
@@ -202,11 +201,6 @@ export function DocumentHeaderMenu({
                   </div>
                 </>
               ) : null}
-
-              {/* Empty on desktop installs, where there is no account menu. */}
-              <div className="flex justify-center border-t border-line-soft p-1.5 empty:hidden sm:hidden">
-                <UserMenu />
-              </div>
             </PopoverSurface>
           </>
         )}
@@ -249,7 +243,6 @@ export function DocumentHeaderMenu({
             <FileSettingsIcon aria-hidden="true" className="h-4 w-4" />
           </ToolbarButton>
         </Tooltip>
-        <UserMenu />
       </div>
     </div>
   );

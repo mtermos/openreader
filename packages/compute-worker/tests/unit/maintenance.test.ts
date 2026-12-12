@@ -92,16 +92,6 @@ describe('durable maintenance execution', () => {
     expect(tries.get('broken')).toBe(3);
   });
 
-  test('guest cleanup drains bounded database pages including previously marked accounts', async () => {
-    const { run, step, cleanup } = setup();
-    step.mockImplementation(async (body) => body.action !== 'claim-users' ? { ok: true }
-      : body.after === null ? { userIds: ['old-pending', 'recently-idle'] } : { userIds: [] });
-    const result = await run({ task: 'expire-anonymous-users', idleBefore: 1234, runId: 'run' }, 0);
-    expect(result.completed).toBe(2);
-    expect(step).toHaveBeenCalledWith({ action: 'claim-users', after: 'recently-idle', idleBefore: 1234 });
-    expect(cleanup.cleanupUserStorage).toHaveBeenCalledTimes(2);
-  });
-
   test('failed SQL completion is retryable after storage has already been removed', async () => {
     const { run, step, cleanup } = setup();
     step.mockRejectedValueOnce(new Error('database unavailable'));
@@ -170,7 +160,7 @@ describe('durable maintenance execution', () => {
     });
     const result = await run({ task: 'retry-storage-cleanups', runId: 'run' }, 0);
     expect(result).toMatchObject({ completed: 2, failed: 0 });
-    expect(step).toHaveBeenCalledWith({ action: 'claim-users', after: null, idleBefore: undefined });
+    expect(step).toHaveBeenCalledWith({ action: 'claim-users', after: null });
     expect(step.mock.calls.map(([body]) => body.action)).toEqual([
       'claim-users', 'finalize-user', 'claim-users', 'cleanup-next', 'cleanup-settle', 'cleanup-next',
     ]);
@@ -192,10 +182,10 @@ describe('durable maintenance execution', () => {
     expect(step).toHaveBeenCalledWith({ action: 'cleanup-settle', row });
   });
 
-  test('guest expiry requires an idle cutoff', () => {
+  test('accepts only the maintenance tasks the worker runs', () => {
     const runId = '00000000-0000-4000-8000-000000000000';
     expect(maintenanceOperationCreateSchema.safeParse({ task: 'expire-anonymous-users', runId }).success).toBe(false);
-    expect(maintenanceOperationCreateSchema.safeParse({ task: 'expire-anonymous-users', runId, idleBefore: 1 }).success).toBe(true);
+    expect(maintenanceOperationCreateSchema.safeParse({ task: 'delete-users', runId, idleBefore: 1 }).success).toBe(false);
     expect(maintenanceOperationCreateSchema.safeParse({ task: 'retry-storage-cleanups', runId }).success).toBe(true);
   });
 

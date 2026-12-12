@@ -12,7 +12,6 @@ import {
 } from './routes/document-jobs';
 import { registerHealthRoutes } from './routes/health';
 import { registerOperationRoutes } from './routes/operations';
-import { registerEmailDeliveryRoutes } from './routes/email-deliveries';
 import { registerModelRoutes } from './routes/models';
 import { registerMaintenanceRoutes } from './routes/maintenance';
 import { registerPlaybackAudioRoutes } from './routes/playback/audio';
@@ -49,7 +48,6 @@ export function registerComputeWorkerRoutes(context: ComputeWorkerRouteContext) 
   registerPlaybackJobRoutes(context, playbackController);
   registerVoicePreviewRoutes(context);
   registerAccountExportRoutes(context);
-  registerEmailDeliveryRoutes(context);
   registerModelRoutes(context);
   registerMaintenanceRoutes(context);
   registerPlaybackExportJobRoutes(context);

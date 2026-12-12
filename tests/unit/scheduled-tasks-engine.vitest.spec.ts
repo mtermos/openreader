@@ -354,21 +354,6 @@ describe('scheduled task engine', () => {
     expect((await readRow()).lastResultJson).toBe('done');
   });
 
-  test('seeds tasks registered as disabled by default', async () => {
-    const registry: TaskRegistry = {
-      [KEY]: { name: 'Opt-in task', defaultIntervalMs: 1000, defaultEnabled: false, run: vi.fn() },
-    };
-
-    expect((await listTasks(registry))[0].enabled).toBe(false);
-  });
-
-  test('keeps an opt-in task disabled when only its interval is edited', async () => {
-    await updateTask('expire-anonymous-users', { intervalMs: 2000 });
-
-    const [row] = await holder.db.select().from(tasks).where(eq(tasks.key, 'expire-anonymous-users'));
-    expect(row.enabled).toBe(false);
-  });
-
   test('rejects non-positive intervals at the database boundary', async () => {
     await expect(seedRow({ intervalMs: 0 })).rejects.toThrow();
   });

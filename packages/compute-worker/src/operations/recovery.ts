@@ -2,7 +2,6 @@ import type {
   MaintenanceJobResult,
   PdfLayoutJobResult,
   AccountExportJobResult,
-  EmailDeliveryJobResult,
   ModelDownloadJobResult,
   DocumentPreviewJobResult,
   DocumentConversionJobResult,
@@ -16,7 +15,7 @@ import type {
 import { WORKER_OPERATION_KIND_POLICY } from './contracts';
 
 export type StreamedOperationState = WorkerOperationState<
-  PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | EmailDeliveryJobResult | ModelDownloadJobResult | MaintenanceJobResult
+  PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | ModelDownloadJobResult | MaintenanceJobResult
 >;
 
 export interface OrphanRecoveryStateStore {
@@ -64,7 +63,6 @@ export function getOrphanRecoveryThresholdMs(input: {
       || input.state.kind === 'document_preview'
       || input.state.kind === 'document_conversion'
       || input.state.kind === 'account_export'
-      || input.state.kind === 'email_delivery'
       || input.state.kind === 'model_download'
       || input.state.kind === 'maintenance'
       ? input.pdfTimeoutMs
@@ -75,7 +73,6 @@ export function getOrphanRecoveryThresholdMs(input: {
     || input.state.kind === 'document_preview'
     || input.state.kind === 'document_conversion'
     || input.state.kind === 'account_export'
-    || input.state.kind === 'email_delivery'
     || input.state.kind === 'model_download'
     ? input.opStaleMs
     : null;

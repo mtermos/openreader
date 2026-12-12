@@ -5,7 +5,6 @@ import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import type { UploadRequest } from '@/components/doclist/useDocumentListController';
 import { SettingsIcon } from '@/components/icons/Icons';
 import { SidebarNavLink } from '@/components/ui';
-import { UserMenu } from '@/components/auth/UserMenu';
 import { DesktopRestartToUpdateItem } from '@/components/layout/DesktopUpdateItems';
 
 const Brand = () => (
@@ -30,7 +29,6 @@ export function HomeContent({ uploadTo }: { uploadTo?: UploadRequest } = {}) {
         icon={<SettingsIcon className="h-3.5 w-3.5" />}
         label={text('settings')}
       />
-      <UserMenu variant="sidebar" />
     </div>
   );
 

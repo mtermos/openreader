@@ -6,7 +6,6 @@ import { db } from '@openreader/database';
 import { adminProviders, adminSettings, scheduledTasks } from '@openreader/database/schema';
 import { RUNTIME_KEYS, getWorkerRuntimeOverrides, seedRuntimeConfigFromValues } from '../../src/lib/server/admin/settings';
 import { __seedInternals } from '../../src/lib/server/admin/seed';
-import { getAccountEmailSettings } from '../../src/lib/server/admin/email-settings';
 import { cloneComputeLimitPolicyDocument } from '@openreader/runtime-config/compute-limits';
 import { listTasks, updateTask } from '../../src/lib/server/tasks/engine';
 import { TASK_REGISTRY } from '../../src/lib/server/tasks/registry';
@@ -171,7 +170,7 @@ describe('runtime seed JSON parsing', () => {
   test('rejects unknown top-level seed keys', () => {
     const raw = JSON.stringify({
       version: 1,
-      runtimeConfig: { signupPolicy: 'open' },
+      runtimeConfig: { ttsPlaybackBackgroundExtent: 'section' },
       extra: true,
     });
 
@@ -203,29 +202,6 @@ describe('runtime seed JSON parsing', () => {
     expect(parsed.seed.providers?.[0]).not.toHaveProperty('apiKey');
   });
 
-  test('accepts a complete account email seed and rejects unknown email fields', () => {
-    const parsed = __seedInternals.parseRuntimeSeedDocument(JSON.stringify({
-      version: 1,
-      accountEmail: {
-        enabled: true,
-        senderName: 'OpenReader',
-        senderEmail: 'mail@example.com',
-        replyTo: 'support@example.com',
-        apiKey: 'resend_seed_key_1234',
-      },
-    }));
-
-    expect(parsed.seed.accountEmail).toMatchObject({
-      enabled: true,
-      senderEmail: 'mail@example.com',
-      apiKey: 'resend_seed_key_1234',
-    });
-    expect(() => __seedInternals.parseRuntimeSeedDocument(JSON.stringify({
-      version: 1,
-      accountEmail: { enabled: false, unexpected: true },
-    }))).toThrow(/accountEmail.*unknown/i);
-  });
-
   test('accepts a Gutendex catalog seed with an optional key', () => {
     const parsed = __seedInternals.parseRuntimeSeedDocument(JSON.stringify({
       version: 1,
@@ -249,7 +225,7 @@ describe('runtime seed JSON parsing', () => {
 });
 
 describe('scheduled task JSON seeding', () => {
-  const key = 'expire-anonymous-users';
+  const key = 'repair-storage-usage';
   const parse = (tasks: unknown) => __seedInternals.parseRuntimeSeedDocument(JSON.stringify({
     version: 1, scheduledTasks: tasks,
   }));
@@ -276,7 +252,6 @@ describe('scheduled task JSON seeding', () => {
         version: 1, providers: [], scheduledTasks: { [key]: { enabled: true, intervalMs: 90_000_000 } },
       }),
       RUNTIME_SEED_JSON_PATH: undefined,
-      USE_ANONYMOUS_AUTH_SESSIONS: undefined,
     };
     const task = async () => (await listTasks()).find((row) => row.key === key);
     try {
@@ -310,38 +285,38 @@ describe('scheduled task JSON seeding', () => {
 
 describe('runtime config JSON seeding', () => {
   test('seeds validated values with json-seed source and does not overwrite', async () => {
-    const keys: string[] = ['signupPolicy', 'ttsUpstreamMaxRetries'];
+    const keys: string[] = ['ttsPlaybackBackgroundExtent', 'ttsUpstreamMaxRetries'];
     const snapshot = await snapshotSettings(keys);
 
     try {
       await db.delete(adminSettings).where(inArray(adminSettings.key, keys));
 
       const first = await seedRuntimeConfigFromValues({
-        signupPolicy: 'closed',
+        ttsPlaybackBackgroundExtent: 'document',
         ttsUpstreamMaxRetries: 9,
       }, 'json-seed');
 
       expect(first.unknown).toEqual([]);
       expect(first.invalid).toEqual([]);
-      expect(first.seeded.sort()).toEqual(['signupPolicy', 'ttsUpstreamMaxRetries']);
+      expect(first.seeded.sort()).toEqual(['ttsPlaybackBackgroundExtent', 'ttsUpstreamMaxRetries']);
 
       const rowsAfterFirst = await snapshotSettings(keys);
       const byKeyFirst = new Map(rowsAfterFirst.map((row) => [row.key, row]));
 
-      expect(parseStoredValue(byKeyFirst.get('signupPolicy')?.valueJson)).toBe('closed');
+      expect(parseStoredValue(byKeyFirst.get('ttsPlaybackBackgroundExtent')?.valueJson)).toBe('document');
       expect(parseStoredValue(byKeyFirst.get('ttsUpstreamMaxRetries')?.valueJson)).toBe(9);
-      expect(byKeyFirst.get('signupPolicy')?.source).toBe('json-seed');
+      expect(byKeyFirst.get('ttsPlaybackBackgroundExtent')?.source).toBe('json-seed');
       expect(byKeyFirst.get('ttsUpstreamMaxRetries')?.source).toBe('json-seed');
 
       const second = await seedRuntimeConfigFromValues({
-        signupPolicy: 'open',
+        ttsPlaybackBackgroundExtent: 'section',
         ttsUpstreamMaxRetries: 1,
       }, 'json-seed');
 
       expect(second.seeded).toEqual([]);
       const rowsAfterSecond = await snapshotSettings(keys);
       const byKeySecond = new Map(rowsAfterSecond.map((row) => [row.key, row]));
-      expect(parseStoredValue(byKeySecond.get('signupPolicy')?.valueJson)).toBe('closed');
+      expect(parseStoredValue(byKeySecond.get('ttsPlaybackBackgroundExtent')?.valueJson)).toBe('document');
       expect(parseStoredValue(byKeySecond.get('ttsUpstreamMaxRetries')?.valueJson)).toBe(9);
     } finally {
       await restoreSettings(keys, snapshot);
@@ -349,53 +324,21 @@ describe('runtime config JSON seeding', () => {
   });
 
   test('strictly rejects unknown/invalid entries without writes', async () => {
-    const key = 'signupPolicy';
+    const key = 'ttsPlaybackBackgroundExtent';
     const snapshot = await snapshotSettings([key]);
     try {
       await db.delete(adminSettings).where(eq(adminSettings.key, key));
       const result = await seedRuntimeConfigFromValues({
         unknownRuntimeSetting: true,
-        signupPolicy: 'invalid',
+        ttsPlaybackBackgroundExtent: 'invalid',
       }, 'json-seed');
 
       expect(result.unknown).toEqual(['unknownRuntimeSetting']);
-      expect(result.invalid).toEqual(['signupPolicy']);
+      expect(result.invalid).toEqual(['ttsPlaybackBackgroundExtent']);
       expect(result.seeded).toEqual([]);
 
       const rows = await snapshotSettings([key]);
       expect(rows).toHaveLength(0);
-    } finally {
-      await restoreSettings([key], snapshot);
-    }
-  });
-
-  test('carries USE_ANONYMOUS_AUTH_SESSIONS=true into allowAnonymousSessions once', async () => {
-    const key = 'allowAnonymousSessions';
-    const snapshot = await snapshotSettings([key]);
-    try {
-      await db.delete(adminSettings).where(eq(adminSettings.key, key));
-      await withEnv({ USE_ANONYMOUS_AUTH_SESSIONS: 'false', RUNTIME_SEED_JSON: undefined, RUNTIME_SEED_JSON_PATH: undefined }, async () => {
-        await __seedInternals.runSeed();
-      });
-      expect(await snapshotSettings([key])).toHaveLength(0);
-
-      await withEnv({ USE_ANONYMOUS_AUTH_SESSIONS: 'true', RUNTIME_SEED_JSON: undefined, RUNTIME_SEED_JSON_PATH: undefined }, async () => {
-        await __seedInternals.runSeed();
-      });
-      const [seeded] = await snapshotSettings([key]);
-      expect(parseStoredValue(seeded?.valueJson)).toBe(true);
-      expect(seeded?.source).toBe('env-seed');
-
-      // An admin choice is never overwritten by the legacy variable.
-      await db.update(adminSettings)
-        .set({ valueJson: JSON.stringify(false) as never, source: 'admin' })
-        .where(eq(adminSettings.key, key));
-      await withEnv({ USE_ANONYMOUS_AUTH_SESSIONS: 'true', RUNTIME_SEED_JSON: undefined, RUNTIME_SEED_JSON_PATH: undefined }, async () => {
-        await __seedInternals.runSeed();
-      });
-      const [kept] = await snapshotSettings([key]);
-      expect(parseStoredValue(kept?.valueJson)).toBe(false);
-      expect(kept?.source).toBe('admin');
     } finally {
       await restoreSettings([key], snapshot);
     }
@@ -414,12 +357,6 @@ describe('runtime config JSON seeding', () => {
     const fullPayload: Record<string, unknown> = {
       defaultTtsProvider: 'seed-shared-provider',
       changelogFeedUrl: 'https://example.com/changelog/manifest.json',
-      signupPolicy: 'approval',
-      allowAnonymousSessions: true,
-      allowOAuthClientRegistration: true,
-      anonymousUserIdleDays: 30,
-      limitNewAccountsPerIp: false, newAccountsPerIp: 5, newAccountsPerIpDays: 30,
-      limitNewGuestsPerIp: false, newGuestsPerIp: 10,
       enableTtsProvidersTab: false,
       enableAudiobookExport: false,
       enableDocxConversion: false,
@@ -434,7 +371,6 @@ describe('runtime config JSON seeding', () => {
       computeOpStaleMs: 1_800_000,
       computeLimitPolicies: cloneComputeLimitPolicyDocument(),
       maxUploadMb: 150,
-      limitAccountStorage: false, accountStorageMb: 10240, limitGuestStorage: false, guestStorageMb: 1024, limitGuestStoragePool: false, guestStoragePoolMb: 10240,
       ttsPlaybackBackgroundExtent: 'document',
     };
     try {
@@ -454,7 +390,7 @@ describe('runtime config JSON seeding', () => {
       const rows = await snapshotSettings(keys);
       const byKey = new Map(rows.map((row) => [row.key, row]));
       expect(parseStoredValue(byKey.get('defaultTtsProvider')?.valueJson)).toBe('seed-shared-provider');
-      expect(parseStoredValue(byKey.get('signupPolicy')?.valueJson)).toBe('approval');
+      expect(parseStoredValue(byKey.get('ttsPlaybackBackgroundExtent')?.valueJson)).toBe('document');
       expect(parseStoredValue(byKey.get('ttsUpstreamTimeoutMs')?.valueJson)).toBe(120_000);
       expect(parseStoredValue(byKey.get('maxUploadMb')?.valueJson)).toBe(150);
       expect(byKey.get('defaultTtsProvider')?.source).toBe('json-seed');
@@ -533,7 +469,7 @@ describe('provider seeding and fallback precedence', () => {
 
   test('falls back to API_BASE/API_KEY/API_MODEL_NAME when JSON providers are absent', async () => {
     const providerSnapshot = await snapshotProvidersBySlug(testSlugs);
-    const runtimeSeed = JSON.stringify({ version: 1, runtimeConfig: { signupPolicy: 'open' } });
+    const runtimeSeed = JSON.stringify({ version: 1, runtimeConfig: { ttsPlaybackBackgroundExtent: 'section' } });
 
     try {
       await db.delete(adminProviders).where(inArray(adminProviders.slug, testSlugs));
@@ -578,7 +514,7 @@ describe('provider seeding and fallback precedence', () => {
 
   test('falls back to API_BASE with a blank API_KEY', async () => {
     const providerSnapshot = await snapshotProvidersBySlug(testSlugs);
-    const runtimeSeed = JSON.stringify({ version: 1, runtimeConfig: { signupPolicy: 'open' } });
+    const runtimeSeed = JSON.stringify({ version: 1, runtimeConfig: { ttsPlaybackBackgroundExtent: 'section' } });
 
     try {
       await db.delete(adminProviders).where(inArray(adminProviders.slug, testSlugs));
@@ -619,7 +555,7 @@ describe('provider seeding and fallback precedence', () => {
 
   test('does not create a provider from API_MODEL_NAME alone', async () => {
     const providerSnapshot = await snapshotProvidersBySlug(testSlugs);
-    const runtimeSeed = JSON.stringify({ version: 1, runtimeConfig: { signupPolicy: 'open' } });
+    const runtimeSeed = JSON.stringify({ version: 1, runtimeConfig: { ttsPlaybackBackgroundExtent: 'section' } });
 
     try {
       await db.delete(adminProviders).where(inArray(adminProviders.slug, testSlugs));
@@ -688,81 +624,5 @@ describe('provider seeding and fallback precedence', () => {
     }, async () => {
       await expect(__seedInternals.runSeed()).rejects.toThrow(/invalid/i);
     });
-  });
-});
-
-describe('account email seeding', () => {
-  const emailSettingsKey = 'accountEmailDelivery';
-
-  test('seeds an encrypted Resend key once without overwriting later settings', async () => {
-    const snapshot = await snapshotSettings([emailSettingsKey]);
-    const firstSeed = JSON.stringify({
-      version: 1,
-      accountEmail: {
-        enabled: true,
-        senderName: 'OpenReader Mail',
-        senderEmail: 'mail@example.com',
-        replyTo: 'support@example.com',
-        apiKey: 'resend_seed_key_1234',
-      },
-    });
-    const secondSeed = JSON.stringify({
-      version: 1,
-      accountEmail: {
-        enabled: false,
-        senderName: 'Replacement',
-        senderEmail: 'replacement@example.com',
-        replyTo: null,
-        apiKey: 'resend_replacement_key_5678',
-      },
-    });
-
-    try {
-      await db.delete(adminSettings).where(eq(adminSettings.key, emailSettingsKey));
-      await withEnv({
-        RUNTIME_SEED_JSON: firstSeed,
-        RUNTIME_SEED_JSON_PATH: undefined,
-        API_BASE: undefined,
-        API_KEY: undefined,
-        API_MODEL_NAME: undefined,
-        AUTH_SECRET: 'seed-test-auth-secret-email',
-      }, async () => {
-        await __seedInternals.runSeed();
-      });
-
-      const row = (await snapshotSettings([emailSettingsKey]))[0];
-      const stored = parseStoredValue(row.valueJson) as Record<string, unknown>;
-      expect(row.source).toBe('json-seed');
-      expect(stored.apiKeyCiphertext).not.toBe('resend_seed_key_1234');
-      expect(stored.apiKeyLast4).toBe('1234');
-      await withEnv({ AUTH_SECRET: 'seed-test-auth-secret-email' }, async () => {
-        await expect(getAccountEmailSettings()).resolves.toMatchObject({
-          enabled: true,
-          senderName: 'OpenReader Mail',
-          senderEmail: 'mail@example.com',
-          apiKey: 'resend_seed_key_1234',
-        });
-      });
-
-      await withEnv({
-        RUNTIME_SEED_JSON: secondSeed,
-        RUNTIME_SEED_JSON_PATH: undefined,
-        API_BASE: undefined,
-        API_KEY: undefined,
-        API_MODEL_NAME: undefined,
-        AUTH_SECRET: 'seed-test-auth-secret-email',
-      }, async () => {
-        await __seedInternals.runSeed();
-      });
-      await withEnv({ AUTH_SECRET: 'seed-test-auth-secret-email' }, async () => {
-        await expect(getAccountEmailSettings()).resolves.toMatchObject({
-          enabled: true,
-          senderEmail: 'mail@example.com',
-          apiKey: 'resend_seed_key_1234',
-        });
-      });
-    } finally {
-      await restoreSettings([emailSettingsKey], snapshot);
-    }
   });
 });

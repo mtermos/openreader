@@ -24,7 +24,8 @@ export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
   const router = useRouter();
   const { data: session, isPending } = useAuthSession();
   const { baseUrl } = useAuthConfig();
-  const { installProfile } = useRuntimeConfig();
+  // Inside the Electron shell, device approval hands back to the app window.
+  const { desktopApp } = useRuntimeConfig();
   const linkedCode = search.get('user_code')?.trim() || '';
   const linkedReaderOptIn = search.get(EXTENSION_READER_OPT_IN) === '1';
   const [code, setCode] = useState(linkedCode);
@@ -37,7 +38,7 @@ export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
   const [declined, setDeclined] = useState<ReadonlySet<string>>(() => new Set());
   const [decision, setDecision] = useState<'allow' | 'deny' | null>(null);
   const [finished, setFinished] = useState<{ title: string; detail: string } | null>(null);
-  const accountReady = !!session?.user && !session.user.isAnonymous;
+  const accountReady = !!session?.user;
   const busy = decision !== null;
   const accepted = info ? info.scopes.filter(scope => !declined.has(scope)) : [];
   const mounted = useRef(false);
@@ -85,7 +86,7 @@ export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
           await requestJson(`/api/auth/device/approve?${params}`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userCode: checkedCode }),
           }, 'Unable to approve this request');
-          if (installProfile === 'desktop') {
+          if (desktopApp) {
             // Let approval finish even if the owner navigates away, but don't hijack their new page.
             if (mounted.current) {
               toast.success('Access approved. Return to the app you’re connecting.');
@@ -122,14 +123,7 @@ export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
   if (linkedReaderOptIn && code === linkedCode) deviceParams.set(EXTENSION_READER_OPT_IN, '1');
   const signIn = device ? `/signin?returnTo=${encodeURIComponent(`/oauth/device?${deviceParams}`)}` : `/signin?${query}`;
   // Desktop signs its owner in only inside the app window (desktop/src/handoff.mjs).
-  const continueIn = device && installProfile === 'desktop' ? `${DESKTOP_PROTOCOL}://oauth/device?${deviceParams}` : null;
-
-  async function switchAccount() {
-    setError(null);
-    const { error } = await getAuthClient(baseUrl).signOut();
-    if (error) setError(error.message || 'Unable to sign out.');
-    else router.push(signIn);
-  }
+  const continueIn = device && desktopApp ? `${DESKTOP_PROTOCOL}://oauth/device?${deviceParams}` : null;
 
   const failed = !device && !info && !loading && !!error;
   const title = !isPending && !accountReady ? 'Sign in to connect'
@@ -156,10 +150,9 @@ export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
     </div>
   </div>}>
         {isPending ? <LoadingSpinner className="mx-auto h-6 w-6 text-soft" /> : !accountReady ? <>
-          {continueIn ? <ButtonLink href={continueIn} variant="primary" className="w-full">Open OpenReader Desktop</ButtonLink> : <>
-            <p className="text-sm text-soft">Guest sessions can’t approve access.</p>
-            <ButtonLink href={signIn} variant="primary" className="w-full">Sign in</ButtonLink>
-          </>}
+          {continueIn
+            ? <ButtonLink href={continueIn} variant="primary" className="w-full">Open OpenReader Desktop</ButtonLink>
+            : <ButtonLink href={signIn} variant="primary" className="w-full">Sign in</ButtonLink>}
         </> : finished ? <p role="status" className="text-sm text-soft">{finished.detail}</p> : <>
           {device && !info && <form className="flex items-end gap-2" onSubmit={event => { event.preventDefault(); setCheckedCode(code.trim()); setAttempt(count => count + 1); }}>
             <Field label="Code shown on your device" className="flex-1"><Input aria-label="Code shown on your device" className="font-mono" value={code} onChange={event => setCode(event.target.value)} autoComplete="off" autoFocus={!linkedCode} maxLength={64} disabled={loading} /></Field>
@@ -190,11 +183,6 @@ export function OAuthConsentScreen({ device = false }: { device?: boolean }) {
               </ul>
             </div>
             <p className="text-xs leading-relaxed text-soft">It can’t see your provider keys or administer this instance. Disconnect it anytime in Settings → Connected apps.</p>
-            {installProfile !== 'desktop' && session?.user && <div className="flex items-center justify-between gap-3 border-t border-line pt-4 text-sm">
-              <span className="min-w-0 text-soft">Signed in as <span className="wrap-break-word font-medium text-foreground">{session.user.name || session.user.email}</span>
-                {session.user.name && session.user.email && <span className="block break-all text-xs">{session.user.email}</span>}</span>
-              <InlineButton className="shrink-0 whitespace-nowrap" disabled={busy} onClick={() => void switchAccount()}>Switch account</InlineButton>
-            </div>}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" disabled={busy} onClick={() => void decide(false)}>Deny</Button>
               <Button variant="primary" disabled={busy || accepted.length === 0} onClick={() => void decide(true)}>{decision === 'allow' ? 'Connecting…' : 'Allow access'}</Button>

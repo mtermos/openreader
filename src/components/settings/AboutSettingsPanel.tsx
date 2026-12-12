@@ -112,7 +112,8 @@ function AcknowledgementsSections({ data }: { data: AcknowledgementsData }) {
   const [query, setQuery] = useState('');
   const packages = useMemo(() => data.components.filter((component) => component.kind === 'npm'), [data]);
   const filteredPackages = useMemo(() => filterAcknowledgements(packages, query), [packages, query]);
-  const groups = useRuntimeConfig().installProfile === 'desktop' ? DESKTOP_GROUPS : GROUPS;
+  // Only the Electron app bundles the programs with itself.
+  const groups = useRuntimeConfig().desktopApp ? DESKTOP_GROUPS : GROUPS;
 
   return (
     <>

@@ -105,14 +105,6 @@ export const accountExportResolveSchema = accountExportOperationCreateSchema.pic
   manifestHash: true,
 });
 
-export const emailDeliveryOperationCreateSchema = z.object({
-  deliveryId: z.uuid(),
-  purpose: z.enum(['email_verification', 'password_reset', 'admin_test']),
-  envelopeCiphertext: z.string().min(24).max(32_768),
-  envelopeIv: z.string().min(12).max(128),
-  expiresAt: z.number().int().positive(),
-}).strict();
-
 export const modelParamsSchema = z.object({
   model: z.enum(['kokoro-82m']),
 }).strict();
@@ -290,15 +282,10 @@ export const userStorageUsageResponseSchema = z.object({
 
 export const maintenanceOperationCreateSchema = z.object({
   runId: z.string().uuid(),
-  task: z.enum(['delete-users', 'expire-anonymous-users', 'reap-orphaned-blobs', 'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage']),
+  task: z.enum(['delete-users', 'reap-orphaned-blobs', 'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage']),
   userIds: z.array(z.string().min(1).max(256)).max(100).optional(),
-  idleBefore: z.number().int().positive().optional(),
   activeSince: z.number().int().nonnegative().optional(),
-}).strict().refine((body) => body.task !== 'expire-anonymous-users' || body.idleBefore !== undefined, {
-  // Without a cutoff the claim only finds already-marked accounts.
-  message: 'idleBefore is required for expire-anonymous-users',
-  path: ['idleBefore'],
-});
+}).strict();
 
 export const maintenanceProgressSchema = z.object({
   phase: z.string(),
@@ -540,10 +527,6 @@ export const computeOperationSchema = z.object({
       storageUserId: z.string(),
       namespace: z.string().nullable(),
       artifactId: z.string(),
-    }),
-    z.object({
-      kind: z.literal('email_delivery'),
-      deliveryId: z.string(),
     }),
     z.object({
       kind: z.literal('model_download'),

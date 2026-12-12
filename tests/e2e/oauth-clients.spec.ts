@@ -154,8 +154,8 @@ test('connects scoped apps with PKCE and device approval, then revokes their acc
   await page.route('**/oauth/device?**', async route => {
     const response = await route.fetch();
     const html = await response.text();
-    expect(html).toContain('"installProfile":"server"');
-    await route.fulfill({ response, body: html.replace('"installProfile":"server"', '"installProfile":"desktop"') });
+    expect(html).toContain('"desktopApp":false');
+    await route.fulfill({ response, body: html.replace('"desktopApp":false', '"desktopApp":true') });
   });
   const desktopRequest = await request.post(metadata.device_authorization_endpoint, { form: {
     client_id: clientId, scope: 'documents:read offline_access', resource,

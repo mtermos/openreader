@@ -18,9 +18,8 @@ export function oauthUrls(baseUrl: string) {
     mcpResource: `${origin}/api/mcp`, mcpMetadata: `${origin}/.well-known/oauth-protected-resource/api/mcp` };
 }
 
-function assertOAuthUser(user: Record<string, unknown> | null | undefined, requireVerifiedEmail: boolean) {
-  if (!user || user.isAnonymous || (user.accessStatus && user.accessStatus !== 'active') || user.deletionRequestedAt
-    || (requireVerifiedEmail && !user.emailVerified)) {
+function assertOAuthUser(user: Record<string, unknown> | null | undefined) {
+  if (!user || user.isAnonymous || (user.accessStatus && user.accessStatus !== 'active') || user.deletionRequestedAt) {
     throw new APIError('FORBIDDEN', { error: 'access_denied', error_description: 'Sign in to an active, non-guest account to connect an app.' });
   }
 }
@@ -82,14 +81,14 @@ async function approveDeviceGrant(userCode: string, userId: string, selection: s
 }
 
 /** Grant identity makes deleting consent invalidate JWTs even after a later reconnect. */
-function oauthGrantPolicy(requireVerifiedEmail: boolean, resource: string, mcpResource: string): BetterAuthPlugin {
+function oauthGrantPolicy(resource: string, mcpResource: string): BetterAuthPlugin {
   const grants = new WeakMap<Request, { id: string; options: OAuthOptions<string[]> }>();
   const deviceGrants = new WeakMap<Request, string>();
   return {
     id: 'openreader-oauth-grants',
     init(context) {
       extendOAuthProvider(context, { claims: { accessToken: async ({ ctx, opts, user, client, scopes, grantType, referenceId, resources }) => {
-        assertOAuthUser(user, requireVerifiedEmail);
+        assertOAuthUser(user);
         // A grant may cover both APIs, but each token is for one, so a leaked token can't reach the other.
         if (new Set(resources ?? []).size !== 1) {
           throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Name one resource per token request: the public API or the MCP server.' });
@@ -152,7 +151,7 @@ function oauthGrantPolicy(requireVerifiedEmail: boolean, resource: string, mcpRe
           return;
         }
         const session = await getSessionFromCtx(context);
-        assertOAuthUser(session?.user, requireVerifiedEmail);
+        assertOAuthUser(session?.user);
         if (context.path === '/device/approve') {
           const userCode = typeof context.body?.userCode === 'string' ? context.body.userCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() : '';
           const scope = context.request ? new URL(context.request.url).searchParams.get('scope') : null;
@@ -182,14 +181,15 @@ function oauthGrantPolicy(requireVerifiedEmail: boolean, resource: string, mcpRe
   };
 }
 
-export function oauthPlugins(baseUrl: string, allowRegistration: boolean, requireVerifiedEmail: boolean) {
+/** Registration stays open: the browser extension and paired devices register themselves. */
+export function oauthPlugins(baseUrl: string) {
   const urls = oauthUrls(baseUrl);
   return [
     jwt({ disableSettingJwtHeader: true, jwt: { issuer: urls.issuer, audience: [urls.resource, urls.mcpResource], expirationTime: '15m' } }),
     oauthProvider({ loginPage: '/signin', consentPage: '/oauth/consent',
       scopes: [...OAUTH_SCOPES], grantTypes: ['authorization_code', 'refresh_token'],
-      allowDynamicClientRegistration: allowRegistration,
-      allowUnauthenticatedClientRegistration: allowRegistration,
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
       // Connectors often omit application_type on a loopback redirect.
       clientRegistrationDefaultApplicationType: 'infer',
       clientRegistrationRequirePKCE: true, clientRegistrationDefaultScopes: [...OAUTH_SCOPES],
@@ -204,8 +204,8 @@ export function oauthPlugins(baseUrl: string, allowRegistration: boolean, requir
         shouldRedirect: ({ user }) => Boolean(user.isAnonymous || (user.accessStatus && user.accessStatus !== 'active')) },
     }),
     oauthDeviceAuthorization({ verificationUri: '/oauth/device' }),
-    oauthGrantPolicy(requireVerifiedEmail, urls.resource, urls.mcpResource),
+    oauthGrantPolicy(urls.resource, urls.mcpResource),
     // Connected apps can only disconnect a client ID up to this length.
-    ...(allowRegistration ? [cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28', isMetadataDocumentUrlAllowed: url => url.length <= 512 })] : []),
+    cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28', isMetadataDocumentUrlAllowed: url => url.length <= 512 }),
   ];
 }

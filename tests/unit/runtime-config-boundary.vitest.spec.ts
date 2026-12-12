@@ -14,9 +14,6 @@ const storageTransportConsumers = [
 ];
 
 const documentedEnvironmentVariables = [
-  'BOOTSTRAP_ADMIN_EMAIL',
-  'BOOTSTRAP_ADMIN_PASSWORD',
-  'BOOTSTRAP_ADMIN_PASSWORD_FILE',
   'API_BASE',
   'API_KEY',
   'API_MODEL_NAME',
@@ -49,8 +46,6 @@ const documentedEnvironmentVariables = [
   'EMBEDDED_NATS_PORT',
   'EMBEDDED_NATS_STORE_DIR',
   'FFMPEG_BIN',
-  'GITHUB_CLIENT_ID',
-  'GITHUB_CLIENT_SECRET',
   'IMPORT_LIBRARY_DIRS',
   'LOG_FORMAT',
   'LOG_LEVEL',
@@ -151,8 +146,8 @@ describe('shared runtime configuration boundary', () => {
     expect(rootExample).toContain('COMPUTE_WORKER_PUBLIC_URL=');
     expect(rootExample).toContain('TTS_PLAYBACK_TOKEN_SECRET=');
     expect(fullCompose).toContain('AUTH_SECRET: ${AUTH_SECRET:-local-openreader-auth-secret-change-me}');
-    // Legacy guest-session upgrade seed: deployments that set it must keep passing it through.
-    expect(fullCompose).toContain('USE_ANONYMOUS_AUTH_SESSIONS: ${USE_ANONYMOUS_AUTH_SESSIONS:-false}');
+    // Guest sessions are gone, so nothing passes the old seed through.
+    expect(fullCompose).not.toContain('USE_ANONYMOUS_AUTH_SESSIONS');
     const fullWorker = fullCompose.slice(fullCompose.indexOf('\n  compute-worker:'));
     expect(fullWorker).not.toContain('AUTH_SECRET:');
     expect(fullWorker).not.toContain('POSTGRES_URL:');
@@ -165,7 +160,7 @@ describe('shared runtime configuration boundary', () => {
     expect(playwrightWorkflow).toContain('TTS_PLAYBACK_TOKEN_SECRET:');
     for (const slimCompose of slimComposeFiles) {
       expect(slimCompose).toContain('COMPUTE_WORKER_HOST: 0.0.0.0');
-      expect(slimCompose).toContain('USE_ANONYMOUS_AUTH_SESSIONS: ${USE_ANONYMOUS_AUTH_SESSIONS:-false}');
+      expect(slimCompose).not.toContain('USE_ANONYMOUS_AUTH_SESSIONS');
       expect(slimCompose).toContain('COMPUTE_WORKER_PUBLIC_URL: ${COMPUTE_WORKER_PUBLIC_URL:-http://localhost:8081}');
       expect(slimCompose).toContain('- "8081:8081"');
       // Embedded bootstrap generates the broker token; a published default would let

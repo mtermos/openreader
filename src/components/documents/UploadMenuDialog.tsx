@@ -52,7 +52,7 @@ const SIDEBAR_SECTIONS: SidebarSection[] = [
   { id: 'create', label: 'Create Document', icon: FileIcon },
   { id: 'url', label: 'Import from Web', icon: BrowserIcon },
   { id: 'gutenberg', label: 'Project Gutenberg', icon: EPUBIcon },
-  { id: 'library', label: 'Server Library', icon: DownloadIcon },
+  { id: 'library', label: 'Library Folder', icon: DownloadIcon },
 ];
 
 export function UploadMenuDialog({
@@ -61,13 +61,11 @@ export function UploadMenuDialog({
   folderId,
 }: UploadMenuDialogProps) {
   const { refreshDocuments } = useDocuments();
-  const { gutenbergCatalogEnabled, installProfile } = useRuntimeConfig();
-  // On desktop the mounted library is a folder in OpenReader's data folder.
-  const onDevice = installProfile === 'desktop';
+  // In the desktop app the mounted library is a folder in OpenReader's data folder.
+  const { gutenbergCatalogEnabled, desktopApp } = useRuntimeConfig();
   const { available: extensionAvailable } = useBrowserExtensionBeta();
   const sections = SIDEBAR_SECTIONS
-    .filter((section) => gutenbergCatalogEnabled || section.id !== 'gutenberg')
-    .map((section) => (onDevice && section.id === 'library' ? { ...section, label: 'Library Folder' } : section));
+    .filter((section) => gutenbergCatalogEnabled || section.id !== 'gutenberg');
   const libraryImport = useLibraryImport(folderId);
   const [activeTab, setActiveTab] = useState<TabValue>('file');
 
@@ -378,12 +376,12 @@ export function UploadMenuDialog({
         <div className="flex h-full flex-col justify-center rounded-lg border border-line bg-surface-sunken p-6 text-center animate-fade-in">
           <DownloadIcon className="mx-auto h-8 w-8 text-accent" />
           <h3 className="mt-3 text-sm font-semibold text-foreground">
-            {onDevice ? 'Import from the library folder' : 'Import from the server'}
+            Import from the library folder
           </h3>
           <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-soft">
-            {onDevice
+            {desktopApp
               ? 'Browse documents in the library folder inside OpenReader\'s data folder (Settings → Library and storage → Show data folder) and copy selected files into your library.'
-              : 'Browse documents exposed through this OpenReader server\'s mounted library folders and copy selected files into your library.'}
+              : 'Browse documents in the library folders on this computer (IMPORT_LIBRARY_DIRS) and copy selected files into your library.'}
           </p>
           <Button
             variant="primary"
@@ -394,7 +392,7 @@ export function UploadMenuDialog({
               libraryImport.openSelection();
             }}
           >
-            {onDevice ? 'Browse library folder' : 'Browse server library'}
+            Browse library folder
           </Button>
         </div>
       )}
@@ -413,7 +411,7 @@ export function UploadMenuDialog({
         isOpen={libraryImport.isSelectionOpen}
         onClose={libraryImport.closeSelection}
         onConfirm={libraryImport.importDocuments}
-        title={onDevice ? "Import from Library Folder" : "Import from Server Library"}
+        title="Import from Library Folder"
         confirmLabel="Import"
         isProcessing={libraryImport.isImporting}
         defaultSelected={false}
