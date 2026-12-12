@@ -44,20 +44,6 @@ describe('desktopApp derivation', () => {
   test('is not an admin-editable runtime setting', async () => {
     const { RUNTIME_CONFIG_SCHEMA } = await import('@/lib/server/admin/settings');
     expect(Object.keys(RUNTIME_CONFIG_SCHEMA)).not.toContain('desktopApp');
-    expect(Object.keys(RUNTIME_CONFIG_SCHEMA)).not.toContain('computeLocation');
-  });
-});
-
-describe('computeLocation derivation', () => {
-  test('says cloud only on Vercel and this device otherwise', async () => {
-    const { resolveComputeLocation } = await import('@/lib/server/runtime-config');
-    const { computeLocationPhrase } = await import('@/lib/shared/compute-location');
-    vi.stubEnv('VERCEL', '');
-    expect(resolveComputeLocation()).toBe('device');
-    expect(computeLocationPhrase('device')).toBe('on this device');
-    vi.stubEnv('VERCEL', '1');
-    expect(resolveComputeLocation()).toBe('cloud');
-    expect(computeLocationPhrase('cloud')).toBe('in the cloud');
   });
 });
 

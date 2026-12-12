@@ -1,15 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { fileURLToPath } from 'node:url';
-import { LANDING_CORNER_RATIO, loadBrand, renderBrand, renderSafariAppIcon } from '../scripts/icons.mjs';
+import { loadBrand, renderBrand, renderSafariAppIcon } from '../scripts/icons.mjs';
 
-test('rounded artwork matches the landing header and stays transparent at every icon scale', async () => {
-  const css = await readFile(new URL('../../../src/app/(public)/lumen.css', import.meta.url), 'utf8');
-  const logoStyle = css.match(/\.lu-logo img\s*\{([^}]+)\}/)?.[1] ?? '';
-  const measure = name => Number(logoStyle.match(new RegExp('(?:^|;)' + '\\s*' + name + '\\s*:\\s*([\\d.]+)rem'))?.[1]);
-  assert.equal(LANDING_CORNER_RATIO, measure('border-radius') / measure('width'));
+test('rounded artwork stays transparent at every icon scale', async () => {
   const art = await loadBrand(fileURLToPath(new URL('..', import.meta.url)));
   for (const size of [16, 32, 48, 128, 192]) {
     const icon = await loadImage(renderBrand(art, size));

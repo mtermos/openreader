@@ -20,8 +20,6 @@ import {
 import { ProviderLogo } from '@/components/providers/provider-brands';
 import { queryKeys } from '@/lib/client/query-keys';
 import { useAuthSession } from '@/hooks/useAuthSession';
-import { useRuntimeConfig } from '@/contexts/RuntimeConfigContext';
-import { computeLocationPhrase } from '@/lib/shared/compute-location';
 import { LocalModelCard } from './LocalModelCard';
 import {
   type AdminProviderMasked,
@@ -131,8 +129,6 @@ async function deleteAdminProvider(id: string): Promise<void> {
 }
 
 export function AdminProvidersPanel() {
-  const { computeLocation } = useRuntimeConfig();
-  const where = computeLocationPhrase(computeLocation);
   const { data: session } = useAuthSession();
   const sessionId = session?.user?.id ?? 'no-session';
   const adminProvidersQueryKey = queryKeys.admin(sessionId, 'providers');
@@ -237,12 +233,11 @@ export function AdminProvidersPanel() {
 
   return (
     <div className="space-y-6">
-      <Section title="Local models" variant="group" subtitle={`Run ${where} with no account or key.`}>
+      <Section title="Local models" variant="group" subtitle="Run on this device with no account or key.">
         {isLoading ? (
           <ProvidersListSkeleton rows={1} />
         ) : (
           <LocalModelCard
-            where={where}
             offered={localOffered}
             isDefault={localDefault}
             busy={localOfferMutation.isPending || setDefaultMutation.isPending}

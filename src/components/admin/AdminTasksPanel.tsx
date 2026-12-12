@@ -30,16 +30,10 @@ interface TaskView {
   running: boolean;
 }
 
-interface TaskSchedulerInfo {
-  mode: 'self-hosted' | 'vercel-cron';
-  tickIntervalMs: number;
-  minimumIntervalMs: number;
-}
-
-export async function fetchTasks(): Promise<{ tasks: TaskView[]; scheduler: TaskSchedulerInfo }> {
+export async function fetchTasks(): Promise<{ tasks: TaskView[]; minimumIntervalMs: number }> {
   const res = await fetch('/api/admin/tasks');
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as { tasks: TaskView[]; scheduler: TaskSchedulerInfo };
+  return (await res.json()) as { tasks: TaskView[]; minimumIntervalMs: number };
 }
 
 const TASK_ICONS: Record<string, ReactNode> = {
@@ -109,7 +103,7 @@ export function AdminTasksPanel() {
 
   // Interval edits wait for the save bar; switches and Run now act at once.
   const [intervalDrafts, setIntervalDrafts] = useState<Record<string, string>>({});
-  const minimumIntervalMs = data?.scheduler.minimumIntervalMs ?? 60_000;
+  const minimumIntervalMs = data?.minimumIntervalMs ?? 60_000;
   const dirtyIntervals = (data?.tasks ?? []).flatMap((task) => {
     const draft = intervalDrafts[task.key];
     if (draft === undefined) return [];
@@ -172,9 +166,6 @@ export function AdminTasksPanel() {
       <Section
         variant="group"
         title="Scheduled tasks"
-        footer={data?.scheduler.mode === 'vercel-cron'
-          ? 'Vercel Hobby runs scheduled tasks once daily, so shorter intervals do not apply here.'
-          : undefined}
       >
         {isLoading ? (
           <TasksSkeleton />
@@ -184,7 +175,6 @@ export function AdminTasksPanel() {
               <TaskRow
                 key={task.key}
                 task={task}
-                schedulerMode={data?.scheduler.mode ?? 'self-hosted'}
                 minimumIntervalMs={minimumIntervalMs}
                 minutes={intervalDrafts[task.key] ?? String(task.intervalMs / 60000)}
                 onMinutesChange={(minutes) => setIntervalDrafts((current) => ({ ...current, [task.key]: minutes }))}
@@ -239,7 +229,6 @@ function TasksSkeleton() {
 
 function TaskRow({
   task,
-  schedulerMode,
   minimumIntervalMs,
   minutes,
   onMinutesChange,
@@ -250,7 +239,6 @@ function TaskRow({
   onSettled,
 }: {
   task: TaskView;
-  schedulerMode: TaskSchedulerInfo['mode'];
   minimumIntervalMs: number;
   minutes: string;
   onMinutesChange: (minutes: string) => void;
@@ -288,10 +276,10 @@ function TaskRow({
             <span className="sr-only">Last run </span>
             {formatRelative(task.lastRunAt)}
           </span>
-          {task.enabled && (schedulerMode === 'vercel-cron' || task.nextRunAt != null) && (
+          {task.enabled && task.nextRunAt != null && (
             <span className="inline-flex items-center gap-1 text-faint">
               <RefreshIcon className="size-3" />
-              {schedulerMode === 'vercel-cron' ? 'next daily cron' : `next ${formatRelative(task.nextRunAt)}`}
+              {`next ${formatRelative(task.nextRunAt)}`}
             </span>
           )}
         </div>

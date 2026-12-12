@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useDocuments } from '@/contexts/DocumentContext';
@@ -28,6 +27,7 @@ import { GutenbergCatalogPanel } from './GutenbergCatalogPanel';
 import { useLibraryImport } from './useLibraryImport';
 import { StorageLimitMessage } from '@/components/StorageLimitMessage';
 import { useBrowserExtensionBeta } from '@/hooks/useBrowserExtensionBeta';
+import { BROWSER_EXTENSION_RELEASES_URL } from '@/lib/shared/browser-extension';
 
 interface UploadMenuDialogProps {
   isOpen: boolean;
@@ -318,7 +318,7 @@ export function UploadMenuDialog({
               </p>
               {extensionAvailable && importStep === 'idle' && (
                 <p className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-soft">
-                  Already reading the article? <Link href="/extension" className="font-semibold text-accent underline" target="_blank" rel="noopener noreferrer">Get the browser extension</Link> to save and play it on the page.
+                  Already reading the article? <a href={BROWSER_EXTENSION_RELEASES_URL} className="font-semibold text-accent underline" target="_blank" rel="noopener noreferrer">Get the browser extension</a> to save and play it on the page.
                 </p>
               )}
             </div>
@@ -349,7 +349,7 @@ export function UploadMenuDialog({
                         <button type="button" onClick={() => setImportStep('idle')} className="inline-flex items-center gap-1 hover:underline">
                           <RefreshIcon className="h-3 w-3" /> Try Again
                         </button>
-                        {extensionAvailable && <Link href="/extension" target="_blank" rel="noopener noreferrer" className="hover:underline">Get the browser extension</Link>}
+                        {extensionAvailable && <a href={BROWSER_EXTENSION_RELEASES_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">Get the browser extension</a>}
                       </div>
                     </div>
                   </div>

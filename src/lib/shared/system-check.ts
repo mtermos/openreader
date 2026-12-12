@@ -10,8 +10,8 @@ export interface SystemCheckItem {
 
 /**
  * Server-side results plus the two addresses only the admin's browser can judge:
- * whether it can reach the worker's public audio URL and whether it opened the app
- * at an address sign-in accepts.
+ * whether it can reach the worker's audio URL and whether it opened the app at an
+ * address sign-in accepts.
  */
 export interface SystemCheckReport {
   checks: SystemCheckItem[];
@@ -23,11 +23,6 @@ export interface SystemCheckReport {
 
 export type WorkerProbeResult = 'reachable' | 'unreachable';
 
-function isLoopbackHost(hostname: string): boolean {
-  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  return host === 'localhost' || host === '::1' || /^127(?:\.\d{1,3}){3}$/.test(host);
-}
-
 function parseUrl(value: string | null): URL | null {
   if (!value) return null;
   try {
@@ -35,11 +30,6 @@ function parseUrl(value: string | null): URL | null {
   } catch {
     return null;
   }
-}
-
-/** True when the browser would block loading `target` from a page at `page` as mixed content. */
-export function isBlockedMixedContent(page: URL, target: URL): boolean {
-  return page.protocol === 'https:' && target.protocol === 'http:' && !isLoopbackHost(target.hostname);
 }
 
 export function evaluateBrowserChecks(input: {
@@ -71,15 +61,7 @@ export function evaluateBrowserChecks(input: {
   }
 
   if (page && worker) {
-    if (isBlockedMixedContent(page, worker)) {
-      items.push({
-        id: 'worker-public-url',
-        label: 'Playback audio URL (this browser)',
-        status: 'error',
-        detail: `This page is https but playback audio loads from ${worker.origin} over http, which browsers block as mixed content.`,
-        fix: 'Serve the worker over https and set COMPUTE_WORKER_PUBLIC_URL to that address.',
-      });
-    } else if (input.workerProbe === 'reachable') {
+    if (input.workerProbe === 'reachable') {
       items.push({
         id: 'worker-public-url',
         label: 'Playback audio URL (this browser)',
@@ -92,7 +74,7 @@ export function evaluateBrowserChecks(input: {
         label: 'Playback audio URL (this browser)',
         status: 'error',
         detail: `This browser cannot reach ${worker.origin}, so playback audio will not load.`,
-        fix: 'Publish worker port 8081 and set COMPUTE_WORKER_PUBLIC_URL to an address this browser can reach, for example http://<host>:8081. In a container, also make sure the worker listens on all interfaces (COMPUTE_WORKER_HOST=0.0.0.0).',
+        fix: 'Open OpenReader in a browser on the computer that runs it.',
       });
     }
   }

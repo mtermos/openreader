@@ -1,7 +1,6 @@
 'use client';
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { ComputeLocation } from '@/lib/shared/compute-location';
 
 /**
  * Site-wide runtime config resolved at SSR time and injected via
@@ -28,8 +27,6 @@ export interface RuntimeConfig {
   gutenbergCatalogEnabled: boolean;
   /** Running inside the Electron shell (not an admin setting); presentation only. */
   desktopApp: boolean;
-  /** Where compute runs, for wording ("in the cloud", "on this device"). */
-  computeLocation: ComputeLocation;
 }
 
 const RUNTIME_DEFAULTS: RuntimeConfig = {
@@ -47,7 +44,6 @@ const RUNTIME_DEFAULTS: RuntimeConfig = {
   computeAvailable: true,
   gutenbergCatalogEnabled: false,
   desktopApp: false,
-  computeLocation: 'device',
 };
 
 declare global {

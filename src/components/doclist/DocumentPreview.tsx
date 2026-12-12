@@ -75,9 +75,8 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
-  // Guards a single re-resolve after an image load error (e.g. an expired
-  // presigned URL), reset whenever the preview identity changes.
-  // The preview key whose broken image was already re-resolved once.
+  // Guards a single re-resolve after an image load error, reset whenever the
+  // preview identity changes: the preview key already re-resolved once.
   const previewErrorRetriedRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
   const [isVisible, setIsVisible] = useState(false);
@@ -173,18 +172,7 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
     let closePreviewEvents: (() => void) | null = null;
 
     const applyReadyPreview = async (status: DocumentPreviewReady) => {
-      // Presigned transport: render straight from the S3 URL so the image load
-      // never hits the Vercel presign route, and cache it so remounts/scroll-back
-      // reuse the same URL for the life of its (now 1h) signature.
-      if (status.directUrl) {
-        setInMemoryDocumentPreviewUrl(previewKey, status.directUrl);
-        setImagePreview(status.directUrl);
-        setTextPreview(null);
-        return;
-      }
-
-      // Proxy transport: fetch the image bytes once and persist them in Cache
-      // Storage. Key by lastModified so the write matches the warm-cache peek
+      // Fetch the image bytes once and persist them in Cache Storage. Key by lastModified so the write matches the warm-cache peek
       // (and the component's previewKey identity); otherwise the next-session
       // lookup misses and forces an unnecessary ensure request.
       const primedUrl = await primeDocumentPreviewCache(
@@ -201,8 +189,8 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
         return;
       }
 
-      setInMemoryDocumentPreviewUrl(previewKey, status.presignUrl);
-      setImagePreview(status.presignUrl);
+      setInMemoryDocumentPreviewUrl(previewKey, status.url);
+      setImagePreview(status.url);
       setTextPreview(null);
     };
 
@@ -211,8 +199,7 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
       let keepGeneratingForEvents = false;
       try {
         if (doc.type === 'pdf' || doc.type === 'epub') {
-          // Warm-cache fast path only — never fetches, so a cold preview in
-          // presigned mode doesn't fire a doomed request at the proxy route.
+          // Warm-cache fast path only; it never fetches.
           const persistedUrl = await peekDocumentPreviewUrl(
             doc.id,
             Number(doc.lastModified),
@@ -368,14 +355,14 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
             onError={() => {
               if (!imagePreview) return;
               setLoadedImage(null);
-              // A cached presigned S3 URL may have expired; re-resolve it once
-              // via the status endpoint rather than looping on the same URL.
+              // Re-resolve once via the status endpoint rather than looping on
+              // the same URL.
               if (previewErrorRetriedRef.current === previewKey) return;
               previewErrorRetriedRef.current = previewKey;
               void getDocumentPreviewStatus(doc.id)
                 .then((status) => {
                   if (status.kind !== 'ready') return;
-                  const nextUrl = status.directUrl || status.presignUrl;
+                  const nextUrl = status.url;
                   setInMemoryDocumentPreviewUrl(previewKey, nextUrl);
                   setImagePreview(nextUrl);
                 })

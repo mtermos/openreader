@@ -1867,7 +1867,7 @@
           "Documents"
         ],
         "summary": "Get the file",
-        "description": "Downloads the file OpenReader reads from. In presigned mode the response redirects to a short-lived storage URL.",
+        "description": "Downloads the file OpenReader reads from.",
         "x-required-scope": "documents:read",
         "security": [
           {
@@ -1890,17 +1890,6 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
-                }
-              }
-            }
-          },
-          "307": {
-            "description": "Follow the short-lived signed storage URL; never persist it.",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string",
-                  "format": "uri"
                 }
               }
             }
@@ -2158,7 +2147,7 @@
             "description": "Completed; no response body."
           },
           "409": {
-            "description": "UPLOAD_IN_PROGRESS: another transfer or submit for this upload is running. UPLOAD_ALREADY_SUBMITTED, PROXY_UPLOAD_DISABLED.",
+            "description": "UPLOAD_IN_PROGRESS: another transfer or submit for this upload is running. UPLOAD_ALREADY_SUBMITTED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2208,7 +2197,7 @@
             }
           }
         },
-        "description": "Use the prepared descriptor instead of constructing this URL. The body must match its declared byte length. Presigned mode rejects proxy transfers."
+        "description": "Use the prepared descriptor instead of constructing this URL. The body must match its declared byte length."
       }
     },
     "/uploads/{uploadId}/event-ticket": {
@@ -4921,17 +4910,6 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
-                }
-              }
-            }
-          },
-          "303": {
-            "description": "Follow the short-lived signed storage URL; never persist it.",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string",
-                  "format": "uri"
                 }
               }
             }

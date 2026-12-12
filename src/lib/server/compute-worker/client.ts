@@ -122,9 +122,9 @@ export function getComputeWorkerConfigFromEnv(): { baseUrl: string; token: strin
   };
 }
 
+/** The browser reaches the embedded worker at the same loopback address as the app. */
 export function getComputeWorkerPublicBaseUrl(): string {
-  const publicUrl = process.env.COMPUTE_WORKER_PUBLIC_URL?.trim();
-  return normalizeWorkerBaseUrl(publicUrl || readRequiredEnv('COMPUTE_WORKER_URL'));
+  return normalizeWorkerBaseUrl(readRequiredEnv('COMPUTE_WORKER_URL'));
 }
 
 export function isComputeWorkerAvailable(): boolean {

@@ -2,9 +2,8 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
 } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { isMissingBlobError, isValidDocumentId } from '@/lib/server/documents/blobstore';
-import { getS3Client, getS3Config, getS3InternalClient } from '@/lib/server/storage/s3';
+import { getS3Config, getS3InternalClient } from '@/lib/server/storage/s3';
 
 const SAFE_NAMESPACE_REGEX = /^[a-zA-Z0-9._-]{1,128}$/;
 const DEFAULT_NAMESPACE_SEGMENT = '_default';
@@ -99,25 +98,6 @@ export async function getDocumentPreviewBuffer(documentId: string, namespace: st
   const key = documentPreviewKey(documentId, namespace);
   const res = await client.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: key }));
   return bodyToBuffer(res.Body);
-}
-
-export async function presignDocumentPreviewGet(
-  documentId: string,
-  namespace: string | null,
-  options?: { expiresInSeconds?: number },
-): Promise<string> {
-  const cfg = getS3Config();
-  const client = getS3Client();
-  const key = documentPreviewKey(documentId, namespace);
-  return getSignedUrl(
-    client,
-    new GetObjectCommand({
-      Bucket: cfg.bucket,
-      Key: key,
-      ResponseContentType: DOCUMENT_PREVIEW_CONTENT_TYPE,
-    }),
-    { expiresIn: Math.max(30, Math.min(options?.expiresInSeconds ?? 300, 3600)) },
-  );
 }
 
 export { isMissingBlobError };

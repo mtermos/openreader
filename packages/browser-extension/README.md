@@ -17,7 +17,7 @@ From the monorepo root, after installing the locked dependencies:
 
 When iterating on Safari, verify the *painted popup*, not just its accessibility tree. Safari uses the popup document’s dimensions to size its native panel; the root states a minimum width and opaque background. Use a local fixture or dedicated test account, not the owner's library. Verify actual narrated playback separately from a fixture acknowledgement.
 
-Browser and Mac icons are generated from the default artwork layer of the native app’s `OpenReader.icon`. The source layer is vendored so CI does not need the iOS repo or Icon Composer. It is flattened on the landing-page red, clipped to the same proportional corner radius, and exported with transparent corners. The Safari companion uses the plain mark inside its window and a white frame with a puzzle piece for its macOS app icon. Update the source layer and its position in `scripts/icons.mjs` together if the native brand changes.
+Browser and Mac icons are generated from the default artwork layer of the native app’s `OpenReader.icon`. The source layer is vendored so CI does not need the iOS repo or Icon Composer. It is flattened on the brand red, clipped to the same proportional corner radius, and exported with transparent corners. The Safari companion uses the plain mark inside its window and a white frame with a puzzle piece for its macOS app icon. Update the source layer and its position in `scripts/icons.mjs` together if the native brand changes.
 
 ## Browser sign-in
 
@@ -32,7 +32,7 @@ the Desktop library; browser playback still uses the Public API.
 
 ## Beta rollout
 
-The **Browser Extension** workflow follows Desktop's release trigger. A GitHub release builds from its exact tag and attaches `OpenReader-Chrome-<version>.zip` and `OpenReader-Safari-<version>.dmg` after verifying both packages carry that version. The docs site's cached release feed discovers those assets for the landing page, `/extension`, and the in-app banner. Existing unversioned downloads remain supported. The links may take time to appear as the caches refresh. A merge alone does not publish anything.
+The **Browser Extension** workflow follows Desktop's release trigger. A GitHub release builds from its exact tag and attaches `OpenReader-Chrome-<version>.zip` and `OpenReader-Safari-<version>.dmg` after verifying both packages carry that version. The app's extension offers link to this repository's GitHub releases. A merge alone does not publish anything.
 
 - **Rehearse without publishing:** manually run **Browser Extension** on `main`, leave `release_tag` blank, and set `sign_safari` if you need a real notarized DMG. The workflow leaves downloads as Actions artifacts. Clean-install both before publishing the first beta.
 - **Recover a failed release build:** rerun it or dispatch on `main` with that exact existing published tag. The workflow validates that the tag matches the tagged root package version before signing and requires both build artifacts before upload.

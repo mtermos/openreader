@@ -39,21 +39,14 @@ export default defineConfig({
       // SQL rows, object blobs, or terminal JetStream operations from a prior
       // run while leaving the developer's normal docstore untouched.
       SQLITE_DB_PATH: resolve(e2eRuntimeDir, 'sqlite3.db'),
-      USE_EMBEDDED_WEED_MINI: 'true',
       WEED_MINI_DIR: resolve(e2eRuntimeDir, 'seaweedfs'),
       EMBEDDED_NATS_STORE_DIR: resolve(e2eRuntimeDir, 'nats'),
       S3_ACCESS_KEY_ID: 'openreader-e2e',
       S3_SECRET_ACCESS_KEY: 'openreader-e2e-secret',
       S3_BUCKET: 'openreader-e2e',
       S3_REGION: 'us-east-1',
-      S3_INTERNAL_ENDPOINT: 'http://127.0.0.1:8333',
-      // A leftover v4 setting the system check flags, so the first administrator
-      // always meets the setup check. Embedded storage ignores it.
-      S3_ENDPOINT: 'http://127.0.0.1:8333',
-      S3_BROWSER_TRANSPORT: 'proxy',
       S3_FORCE_PATH_STYLE: 'true',
       S3_PREFIX: 'openreader-e2e',
-      RUN_V4_DECOMMISSION: 'false',
       // OAuth discovery, issuer and resource identifiers must match the browser
       // origin, independent of CI settings or a developer's LAN address.
       BASE_URL: 'http://localhost:3003',

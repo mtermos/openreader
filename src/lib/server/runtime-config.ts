@@ -9,14 +9,12 @@ import {
 import { isComputeWorkerAvailable } from '@/lib/server/compute-worker/client';
 import { isGutenbergCatalogEnabled } from '@/lib/server/admin/gutendex-settings';
 import { configuredDesktopLaunchToken } from '@/lib/server/auth/desktop-launch-token';
-import type { ComputeLocation } from '@/lib/shared/compute-location';
 
 export type ResolvedRuntimeConfig = RuntimeConfig & {
   computeAvailable: boolean;
   gutenbergCatalogEnabled: boolean;
   /** Running inside the Electron shell. Presentation only, never authorization. */
   desktopApp: boolean;
-  computeLocation: ComputeLocation;
 };
 
 /**
@@ -26,11 +24,6 @@ export type ResolvedRuntimeConfig = RuntimeConfig & {
  */
 export function resolveDesktopApp(): boolean {
   return Boolean(configuredDesktopLaunchToken());
-}
-
-/** Vercel sets `VERCEL` itself; there it reaches a hosted worker. */
-export function resolveComputeLocation(): ComputeLocation {
-  return process.env.VERCEL ? 'cloud' : 'device';
 }
 
 export type PublicRuntimeConfig = Omit<ResolvedRuntimeConfig, 'computeLimitPolicies'>;
@@ -64,7 +57,6 @@ export async function getResolvedRuntimeConfig(): Promise<ResolvedRuntimeConfig>
     computeAvailable: isComputeWorkerAvailable(),
     gutenbergCatalogEnabled,
     desktopApp: resolveDesktopApp(),
-    computeLocation: resolveComputeLocation(),
   };
 }
 

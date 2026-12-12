@@ -288,7 +288,6 @@ describe('server-state architecture', () => {
       '/api/admin/tasks',
       '/api/admin/tasks/[key]',
       '/api/admin/tasks/[key]/run',
-      '/api/admin/tasks/tick',
       '/api/auth/[...all]',
       '/api/documents/[id]/annotations',
       '/api/documents/[id]/annotations/[annotationId]',
@@ -298,7 +297,6 @@ describe('server-state architecture', () => {
       '/api/documents/blob/preview',
       '/api/documents/blob/preview/ensure',
       '/api/documents/blob/preview/event-ticket',
-      '/api/documents/blob/preview/presign',
       '/api/gutenberg/books',
       '/api/gutenberg/import',
       '/api/internal/compute/limits/complete',
@@ -384,15 +382,14 @@ describe('server-state architecture', () => {
     expect(accountExportRoute).toContain('resolveAccountExport');
     expect(accountExportRoute).toContain('resolveAccountExportReference');
     expect(accountExportRoute).toContain('getS3InternalClient().send(new PutObjectCommand');
-    expect(accountExportRoute).not.toContain('getS3Client().send(new PutObjectCommand');
     expect(accountExportRoute).toContain('/api/user/export/download');
     expect(accountExportRoute).not.toContain('createAccountExportDownloadToken');
     expect(accountExportDownloadRoute).toContain('sendStorageArtifact');
     expect(accountExportDownloadRoute).toContain('resolveAccountExport');
     expect(accountExportDownloadRoute).toContain('resolveAccountExportReference');
     const artifactDownloadHelper = source('src/lib/server/storage/artifact-download.ts');
-    expect(artifactDownloadHelper).toContain('getSignedUrl');
-    expect(artifactDownloadHelper).toContain('NextResponse.redirect');
+    expect(artifactDownloadHelper).toContain('getS3InternalClient().send(new GetObjectCommand');
+    expect(artifactDownloadHelper).not.toContain('NextResponse.redirect');
     expect(accountExportRoute).not.toContain("archiver('zip'");
     expect(accountExportRoute).not.toContain('Readable.toWeb');
     expect(accountExportEventsRoute).toContain("operation.subject.kind !== 'account_export'");
@@ -537,15 +534,6 @@ describe('server-state architecture', () => {
     expect(streamSessionRoute).toContain('audioUrl: buildWorkerPlaybackAudioUrl');
     expect(streamSessionRoute).not.toContain('downloadUrl');
     expect(existsSync(path.join(root, 'src/app/api/tts/stream/[sessionId]/audio/route.ts'))).toBe(false);
-    for (const composePath of [
-      'examples/docker/compose.yml',
-      'examples/docker/compose.local-slim.yml',
-    ]) {
-      const slimCompose = source(composePath);
-      expect(slimCompose, composePath).toContain('COMPUTE_WORKER_HOST: 0.0.0.0');
-      expect(slimCompose, composePath).toContain('COMPUTE_WORKER_PUBLIC_URL: ${COMPUTE_WORKER_PUBLIC_URL:-http://localhost:8081}');
-      expect(slimCompose, composePath).toContain('- "8081:8081"');
-    }
     expect(clientTts).toContain('/api/v1/documents/');
     expect(audiobooks).toContain('buildTtsPlaybackExportArtifactId');
     expect(audiobooks).toContain('createTtsPlaybackExportArtifactOperation');

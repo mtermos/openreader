@@ -143,9 +143,9 @@ export function useMediaSession(input: MediaSessionInput) {
 
 /**
  * The document preview as media artwork, resolved once per document after
- * playback first starts. Only an already-ready preview is used: the proxy URL
- * is same-origin and cookie-authenticated, and the direct URL is a short-lived
- * presigned GET, so neither carries a credential the page does not already hold.
+ * playback first starts. Only an already-ready preview is used: its URL is
+ * same-origin and cookie-authenticated, so it carries no credential the page
+ * does not already hold.
  */
 export function useDocumentArtworkUrl(
   documentId: string | null,
@@ -164,7 +164,7 @@ export function useDocumentArtworkUrl(
         if (controller.signal.aborted) return;
         setArtwork({
           documentId,
-          url: status.kind === 'ready' ? (status.directUrl ?? status.presignUrl) : null,
+          url: status.kind === 'ready' ? status.url : null,
         });
       })
       .catch(() => {

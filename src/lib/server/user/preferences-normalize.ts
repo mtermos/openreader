@@ -20,13 +20,13 @@ import { normalizeSkipKinds } from '@/lib/shared/document-settings';
 import { isReaderSharingDefault } from '@/lib/shared/reader-sharing';
 import { normalizeOpenRouterOptions } from '@openreader/tts/openrouter';
 
-// Dropped on write. `iosBetaBannerDismissed` belonged to the first iOS banner;
-// retiring it shows the current banner again to users who dismissed the old one.
+// Dropped on write: fields of retired document-list features.
 const OBSOLETE_DOCUMENT_LIST_FIELDS = new Set([
   'folders',
   'collapsedFolders',
   'showHint',
   'iosBetaBannerDismissed',
+  'iosBannerDismissed',
 ]);
 
 export interface PreferenceNormalizationContext {

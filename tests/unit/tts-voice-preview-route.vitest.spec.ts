@@ -36,8 +36,6 @@ vi.mock('@/lib/server/compute-limits/admission', () => ({
 
 vi.mock('@/lib/server/compute-limits/usage', () => ({ consumeComputeUsage: hoisted.consume }));
 
-vi.mock('@/lib/server/rate-limit/request-ip', () => ({ getClientIp: vi.fn(() => '127.0.0.1') }));
-
 
 const { POST } = await import('@/app/api/tts/voice-preview/route');
 

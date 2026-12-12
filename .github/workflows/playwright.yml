@@ -11,11 +11,9 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     env:
-      USE_EMBEDDED_WEED_MINI: true
       BASE_URL: http://127.0.0.1:3003
       AUTH_SECRET: ci-auth-secret-change-me-not-for-production
       TTS_PLAYBACK_TOKEN_SECRET: ci-tts-playback-token-secret-not-for-production
-      S3_INTERNAL_ENDPOINT: http://127.0.0.1:8333
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -39,21 +37,26 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y libreoffice-writer-nogui
           soffice --version
-      - name: Install SeaweedFS weed binary
+      - name: Install the pinned SeaweedFS and NATS binaries
+        # The same pins and SHA-256 checks the desktop app bundles.
         run: |
-          WEED_PATH=$(docker run --rm --entrypoint sh chrislusf/seaweedfs:4.48 -lc 'command -v weed')
-          CID=$(docker create chrislusf/seaweedfs:4.48)
-          docker cp "${CID}:${WEED_PATH}" ./weed
-          docker rm "${CID}"
-          sudo install -m 0755 ./weed /usr/local/bin/weed
-          rm -f ./weed
+          node --input-type=module -e "
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { downloadVerified, extractArchive } from './packaging/download.mjs';
+          const pins = JSON.parse(fs.readFileSync('desktop/runtime-binaries.json', 'utf8'));
+          for (const name of ['weed', 'nats']) {
+            const { url, sha256 } = pins[name].targets['linux-x64'];
+            const dir = path.join(process.env.RUNNER_TEMP, name);
+            fs.mkdirSync(dir, { recursive: true });
+            const archive = path.join(dir, path.basename(url));
+            await downloadVerified(url, archive, sha256);
+            extractArchive(archive, dir);
+          }
+          "
+          sudo install -m 0755 "$RUNNER_TEMP/weed/weed" /usr/local/bin/weed
+          sudo install -m 0755 "$(find "$RUNNER_TEMP/nats" -type f -name nats-server | head -n 1)" /usr/local/bin/nats-server
           weed version
-      - name: Install NATS server binary
-        run: |
-          curl -fsSL -o /tmp/nats-server.tar.gz \
-            https://github.com/nats-io/nats-server/releases/download/v2.12.1/nats-server-v2.12.1-linux-amd64.tar.gz
-          tar -xzf /tmp/nats-server.tar.gz -C /tmp
-          sudo install -m 0755 /tmp/nats-server-v2.12.1-linux-amd64/nats-server /usr/local/bin/nats-server
           nats-server -v
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

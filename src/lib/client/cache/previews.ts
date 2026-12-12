@@ -1,11 +1,10 @@
-import { documentPreviewPresignUrl } from '@/lib/client/api/documents';
+import { documentPreviewUrl } from '@/lib/client/api/documents';
 import { getCachedBlob, matchCachedBlob, previewBlobCacheKey } from '@/lib/client/cache/blob-cache';
 
 const inMemoryPreviewUrlCache = new Map<string, string>();
 const inFlightPreviewPrime = new Map<string, Promise<string | null>>();
-// Holds resolved preview URLs (blob: URLs in proxy mode, presigned S3 URLs in
-// presigned mode) so scroll-back and remounts reuse them without re-hitting the
-// network. Sized for large libraries so scrolling doesn't evict still-visible
+// Holds resolved preview URLs (blob: URLs, or the same-origin preview route) so
+// scroll-back and remounts reuse them without re-hitting the network. Sized for large libraries so scrolling doesn't evict still-visible
 // cards and force a refetch.
 const MAX_IN_MEMORY_PREVIEWS = 300;
 
@@ -41,7 +40,7 @@ export function clearInMemoryDocumentPreviewCache(): void {
 }
 
 async function fetchPreviewSource(docId: string, signal?: AbortSignal): Promise<Response> {
-  return fetch(documentPreviewPresignUrl(docId), { signal, cache: 'no-store' });
+  return fetch(documentPreviewUrl(docId), { signal, cache: 'no-store' });
 }
 
 function isReadyPreviewImage(response: Response): boolean {

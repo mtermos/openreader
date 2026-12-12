@@ -158,7 +158,6 @@ export function getAppConfigDefaults(): AppConfigValues {
     documentListState: {
       sortBy: 'name',
       sortDirection: 'asc',
-      iosBannerDismissed: false,
       viewMode: 'grid',
     },
   };

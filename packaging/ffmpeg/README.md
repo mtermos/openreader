@@ -2,7 +2,7 @@
 
 OpenReader's compute worker spawns ffmpeg to normalize provider audio, probe
 durations, decode audio for Whisper alignment, and export audiobooks. Everything
-OpenReader distributes (Docker images and desktop packages) ships an **LGPL**
+OpenReader distributes (the desktop packages) ships an **LGPL**
 ffmpeg that OpenReader builds itself from the official sources: only the audio
 components OpenReader uses, statically linked with LAME, about 5 MB per binary.
 No GPL or nonfree ffmpeg is ever shipped.
@@ -30,8 +30,6 @@ No GPL or nonfree ffmpeg is ever shipped.
 
 The worker reads one variable, `FFMPEG_BIN` (`packages/tts/src/ffmpeg-bin.ts`).
 
-- **Docker images** fetch the Linux target in an `ffmpeg-fetch` stage, copy it to
-  `/opt/ffmpeg`, and set `FFMPEG_BIN=/opt/ffmpeg/ffmpeg`.
 - **Desktop packages** run `fetch.mjs --target <target> --out <dir>` for each
   platform they build, ship that directory as an unpacked resource, and set
   `FFMPEG_BIN` to it. On macOS, the app's code signing re-signs the binary with
@@ -56,8 +54,7 @@ separate process, so OpenReader itself stays MIT.
    the release.
 3. Copy the `sha256` block the workflow prints into `manifest.json`.
 
-Until step 3, Docker image builds fail at the `ffmpeg-fetch` stage with a message
-saying the target is not pinned.
+Until step 3, desktop staging fails with a message saying the target is not pinned.
 
 **Adding an ffmpeg operation.** Add it to `smoke-test.mjs`. If the build lacks a
 component the operation needs, the smoke test fails; enable that component in

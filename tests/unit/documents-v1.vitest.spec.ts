@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 vi.mock('next/server', async original => ({ ...await original<typeof import('next/server')>(), after: () => undefined }));
 vi.mock('@openreader/database', () => ({ get db() { return state.db; } }));
 vi.mock('@/lib/server/auth/auth', () => ({ getAuthContext: async () => ({ userId: state.userId, user: { isAnonymous: false } }), getTrustedOrigins: () => ['http://localhost'] }));
-vi.mock('@/lib/server/storage/s3', () => ({ isS3Configured: () => true, getBrowserStorageTransport: () => 'proxy' }));
+vi.mock('@/lib/server/storage/s3', () => ({ isS3Configured: () => true }));
 vi.mock('@/lib/server/runtime-config', () => ({ getResolvedRuntimeConfig: async () => ({ maxUploadMb: 10, computeLimitPolicies: { actions: { document_intake: { enabled: false } } } }) }));
 vi.mock('@/lib/server/documents/web-loader', () => ({ fetchUrlSource: state.article }));
 vi.mock('@/lib/server/documents/previews', () => ({ enqueueDocumentPreview: async () => undefined }));

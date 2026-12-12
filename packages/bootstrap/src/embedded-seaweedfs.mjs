@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
@@ -53,42 +52,8 @@ export async function ensureS3Bucket(env, client = createS3Client(env)) {
   return { bucket, created: true };
 }
 
-function isPrivateIPv4(address) {
-  if (!address) return false;
-  if (address.startsWith('10.')) return true;
-  if (address.startsWith('192.168.')) return true;
-  const match = /^172\.(\d+)\./.exec(address);
-  if (!match) return false;
-  const second = Number.parseInt(match[1], 10);
-  return second >= 16 && second <= 31;
-}
-
 export function hasWeedBinary() {
   return !spawnSync('weed', ['version'], { stdio: 'ignore' }).error;
-}
-
-export function detectHostForDefaultEndpoint() {
-  const ipv4 = Object.values(os.networkInterfaces())
-    .flatMap((entries) => entries || [])
-    .filter((entry) => entry && !entry.internal && String(entry.family) === 'IPv4')
-    .map((entry) => entry.address);
-
-  return ipv4.find(isPrivateIPv4) || ipv4[0] || '127.0.0.1';
-}
-
-export function resolveWeedMiniAdvertiseHost(
-  bindHost,
-  configuredAdvertiseHost,
-  detectedHost = detectHostForDefaultEndpoint(),
-) {
-  const explicit = configuredAdvertiseHost?.trim();
-  if (explicit) return explicit;
-
-  const bind = bindHost?.trim() || '127.0.0.1';
-  if (bind === '0.0.0.0' || bind === '::' || bind === '[::]') {
-    return detectedHost;
-  }
-  return bind;
 }
 
 export async function waitForEndpoint(url, timeoutSeconds, serviceName = 'service', fetchImpl = fetch) {

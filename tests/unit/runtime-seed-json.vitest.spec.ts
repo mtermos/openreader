@@ -231,14 +231,9 @@ describe('scheduled task JSON seeding', () => {
   }));
 
   test('validates scheduler intervals, known tasks and selectable fields', async () => {
-    await withEnv({ VERCEL: undefined }, async () => {
-      expect(parse({ [key]: { intervalMs: 60_000.8, enabled: false } }).seed.scheduledTasks)
-        .toEqual({ [key]: { intervalMs: 60_000, enabled: false } });
-      expect(() => parse({ [key]: { intervalMs: 59_999 } })).toThrow(/60000/);
-    });
-    await withEnv({ VERCEL: '1' }, async () => {
-      expect(() => parse({ [key]: { intervalMs: 60_000 } })).toThrow(/86400000/);
-    });
+    expect(parse({ [key]: { intervalMs: 60_000.8, enabled: false } }).seed.scheduledTasks)
+      .toEqual({ [key]: { intervalMs: 60_000, enabled: false } });
+    expect(() => parse({ [key]: { intervalMs: 59_999 } })).toThrow(/60000/);
     expect(() => parse({ missing: { enabled: true } })).toThrow(/unknown task/);
     expect(() => parse({ [key]: { enabled: true, bogus: 1 } })).toThrow(/unknown field/);
     expect(() => parse({ [key]: { enabled: 'true' } })).toThrow(/boolean/);

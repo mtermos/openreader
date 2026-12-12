@@ -3,7 +3,7 @@
 // manifest.json, verifies its SHA-256, and writes ffmpeg (or ffmpeg.exe),
 // LICENSE.txt and SOURCE.txt into --out. When the
 // target can run on this machine, it also runs the licence and operation smoke
-// test. Docker images and desktop packages ship exactly this output.
+// test. Desktop packages ship exactly this output.
 //
 // Usage: node packaging/ffmpeg/fetch.mjs --out <dir> [--target <name>]
 //   <name> is a key of manifest.json's targets; the default is this machine.

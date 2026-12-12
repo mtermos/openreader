@@ -19,7 +19,7 @@ import {
 const TIP_URL = 'https://buymeacoffee.com/rich2556';
 
 const GROUPS: { kind: AcknowledgementKind; title: string; subtitle: string }[] = [
-  { kind: 'binary', title: 'Programs', subtitle: 'Bundled with the Docker image.' },
+  { kind: 'binary', title: 'Programs', subtitle: 'Run by the app beside its own server.' },
   { kind: 'model', title: 'Models', subtitle: 'Downloaded by the compute worker when first needed.' },
   { kind: 'npm', title: 'Packages', subtitle: 'npm production dependencies of the app, compute worker and startup.' },
 ];

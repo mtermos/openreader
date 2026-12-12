@@ -2,7 +2,6 @@ import type { WorkerGenerationSettings, WorkerJobSettings } from '@openreader/ru
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import swagger from '@fastify/swagger';
 import {
-  credsAuthenticator,
   type ConnectionOptions,
 } from '@nats-io/transport-node';
 import {
@@ -122,7 +121,6 @@ import {
   ttsPlaybackExportArtifactResolutionSchema,
   ttsSentenceAlignmentSchema,
 } from './schemas';
-import { resolveStorageTransport } from '@openreader/runtime-config/storage-transport';
 
 const INITIAL_POLICY_RETRY_MS = 5_000;
 
@@ -150,9 +148,9 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
   const workerToken = options.workerToken ?? requireEnv('COMPUTE_WORKER_TOKEN');
   const disableWorkers = options.disableWorkers ?? false;
   // Test/control-plane instances intentionally disable all object access. A
-  // real worker validates the shared browser/server storage contract at startup.
+  // real worker validates its storage and broker settings at startup.
   if (!disableWorkers) {
-    resolveStorageTransport(process.env);
+    requireEnv('S3_INTERNAL_ENDPOINT');
     getTtsCredentialBrokerConfig();
     requireEnv('TTS_PLAYBACK_TOKEN_SECRET');
   }
@@ -215,18 +213,6 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
   const opStaleMs = () => jobSettings.computeOpStaleMs ?? getComputeOpStaleMs(whisperTimeoutMs(), pdfTimeoutMs());
 
   const connectOpts: ConnectionOptions = { servers: natsServers };
-  const natsCreds = process.env.NATS_CREDS?.trim();
-  const natsCredsFile = process.env.NATS_CREDS_FILE?.trim();
-
-  if (natsCreds) {
-    console.log('[compute-worker] Connecting to NATS using credentials string from NATS_CREDS');
-    connectOpts.authenticator = credsAuthenticator(new TextEncoder().encode(natsCreds));
-  } else if (natsCredsFile) {
-    console.log(`[compute-worker] Connecting to NATS using credentials file: ${natsCredsFile}`);
-    const { readFileSync } = await import('node:fs');
-    const credsData = readFileSync(natsCredsFile);
-    connectOpts.authenticator = credsAuthenticator(credsData);
-  }
 
   let stopping = false;
   let inFlightHttp = 0;
@@ -604,8 +590,8 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
       ? Math.min(intervalMs, INITIAL_POLICY_RETRY_MS * 2 ** initialPolicyRetries++)
       : intervalMs;
     computePolicyRefreshTimer = setTimeout(() => {
-      // A disconnected worker has no active queue consumers. Broker traffic here
-      // would prevent Railway from sleeping even though the worker is idle.
+      // A disconnected worker has no active queue consumers, so it skips
+      // broker traffic until it reconnects.
       if (!sessionManager.isConnected()) {
         scheduleComputePolicyRefresh();
         return;

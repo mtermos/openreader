@@ -13,10 +13,8 @@ import type { MaintenanceResult } from '@/lib/server/compute-worker/protocol';
 // A task still marked 'running' after this long is assumed abandoned (process
 // crashed mid-run) and may be reclaimed by the next tick.
 const STALE_RUNNING_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-// Next control-plane invocations must remain comfortably below Vercel's
-// request ceiling. Handlers must observe the supplied AbortSignal so a future
-// larger maintenance job is moved to the worker instead of stretching a route.
+// Handlers must observe the supplied AbortSignal so a larger maintenance job
+// is moved to the worker instead of stretching a control-plane run.
 const DEFAULT_TASK_MAX_RUN_MS = 45_000;
 
 /**
@@ -105,12 +103,6 @@ async function finishTask(
   finishedAt = Date.now(),
 ): Promise<void> {
   const now = Date.now();
-  // Hobby cron runs once daily at midnight UTC. Anchor that cadence to the
-  // run's UTC day so execution latency and late reconciliation cannot skip a
-  // day. Long-lived installations keep their completion-based interval.
-  const scheduleFrom = process.env.VERCEL
-    ? Math.floor(outcome.startedAt / DAY_MS) * DAY_MS
-    : finishedAt;
   await db
     .update(scheduledTasks)
     .set({
@@ -121,7 +113,7 @@ async function finishTask(
       // A failed run keeps the cursor it started from so progress is not lost.
       lastResultJson: encodeStoredResult(outcome.status === 'ok' ? outcome.summary : null, outcome.cursor),
       // Schedule the next run off the row's (possibly user-edited) interval.
-      nextRunAt: sql`${scheduleFrom} + ${scheduledTasks.intervalMs}`,
+      nextRunAt: sql`${finishedAt} + ${scheduledTasks.intervalMs}`,
       leaseOwner: null,
       runningSince: null,
       updatedAt: now,
@@ -223,7 +215,7 @@ async function executeTask(key: string, def: TaskDef, leaseOwner: string): Promi
 /**
  * Run every task that is due (interval elapsed or a manual run was requested),
  * claiming each first so concurrent ticks don't double-run. Safe to call from
- * any trigger: the self-host interval, a Vercel cron route, or a manual run.
+ * any trigger: the scheduler interval or a manual run.
  *
  * Every due task is claimed before any runs. `sequential` runs them one after
  * another: on SQLite a task holding the transaction connection would otherwise

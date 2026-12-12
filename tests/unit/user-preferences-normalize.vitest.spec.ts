@@ -122,7 +122,6 @@ describe('sanitizePreferencesPatch — inherit-by-default provider model', () =>
     expect(patch.documentListState).toEqual({
       sortBy: 'name',
       sortDirection: 'asc',
-      iosBannerDismissed: true,
     });
   });
 });

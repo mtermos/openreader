@@ -2,8 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createCanvas, loadImage, Path2D } from '@napi-rs/canvas';
 import { resolve } from 'node:path';
 
-// Match the public header's 0.45rem rounding on its 1.6rem logo tile.
-export const LANDING_CORNER_RATIO = 0.45 / 1.6;
+// The brand tile's corner rounding: 0.45 of a 1.6 tile edge.
+export const CORNER_RATIO = 0.45 / 1.6;
 const BROWSER_SIZES = [16, 32, 48, 128];
 const MAC_SIZES = [16, 32, 128, 256, 512];
 
@@ -13,7 +13,7 @@ export async function loadBrand(root) {
   const flat = createCanvas(size, size);
   const context = flat.getContext('2d');
   // Flatten the iOS Icon Composer default layer, keeping its original scale
-  // and offset. Use the landing logo's red without Apple's glass or lighting.
+  // and offset. Use the brand red without Apple's glass or lighting.
   context.fillStyle = '#ee3342';
   context.fillRect(0, 0, size, size);
   const scale = 0.72;
@@ -26,7 +26,7 @@ function brandTile(image, size) {
   const canvas = createCanvas(size, size);
   const context = canvas.getContext('2d');
   context.beginPath();
-  context.roundRect(0, 0, size, size, size * LANDING_CORNER_RATIO);
+  context.roundRect(0, 0, size, size, size * CORNER_RATIO);
   context.clip();
   context.drawImage(image, 0, 0, size, size);
   return canvas;
@@ -47,7 +47,7 @@ export function renderSafariAppIcon(image, size) {
   const tile = Math.round(size * 0.82);
   const offset = (size - tile) / 2;
   const frame = new Path2D();
-  frame.roundRect(offset, offset, tile, tile, tile * LANDING_CORNER_RATIO);
+  frame.roundRect(offset, offset, tile, tile, tile * CORNER_RATIO);
   context.fillStyle = '#ffffff';
   context.fill(frame);
   context.strokeStyle = '#d8dbe0';

@@ -1,19 +1,16 @@
 import { S3Client } from '@aws-sdk/client-s3';
-import { resolveStorageTransport } from '@openreader/runtime-config/storage-transport';
 
+/** The embedded SeaweedFS that bootstrap starts and describes in these variables. */
 type S3Config = {
   bucket: string;
   region: string;
   internalEndpoint: string;
-  publicEndpoint?: string;
-  browserTransport: 'proxy' | 'presigned';
   accessKeyId: string;
   secretAccessKey: string;
   forcePathStyle: boolean;
   prefix: string;
 };
 
-let cachedPublicClient: S3Client | null = null;
 let cachedInternalClient: S3Client | null = null;
 let cachedConfig: S3Config | null = null;
 
@@ -32,19 +29,17 @@ function normalizePrefix(prefix: string | undefined): string {
 function loadS3ConfigFromEnv(): S3Config | null {
   const bucket = process.env.S3_BUCKET?.trim();
   const region = process.env.S3_REGION?.trim();
+  const internalEndpoint = process.env.S3_INTERNAL_ENDPOINT?.trim();
   const accessKeyId = process.env.S3_ACCESS_KEY_ID?.trim();
   const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY?.trim();
-  if (!bucket || !region || !accessKeyId || !secretAccessKey) {
+  if (!bucket || !region || !internalEndpoint || !accessKeyId || !secretAccessKey) {
     return null;
   }
-  const transport = resolveStorageTransport(process.env);
 
   return {
     bucket,
     region,
-    internalEndpoint: transport.internalEndpoint,
-    publicEndpoint: transport.publicEndpoint,
-    browserTransport: transport.mode as 'proxy' | 'presigned',
+    internalEndpoint,
     accessKeyId,
     secretAccessKey,
     forcePathStyle: parseBool(process.env.S3_FORCE_PATH_STYLE),
@@ -61,37 +56,11 @@ export function getS3Config(): S3Config {
   const config = loadS3ConfigFromEnv();
   if (!config) {
     throw new Error(
-      'S3 is not configured. Required env vars: S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY.',
+      'S3 is not configured. Required env vars: S3_BUCKET, S3_REGION, S3_INTERNAL_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY.',
     );
   }
   cachedConfig = config;
   return config;
-}
-
-export function getS3Client(): S3Client {
-  return getS3PublicClient();
-}
-
-export function getS3PublicClient(): S3Client {
-  if (cachedPublicClient) return cachedPublicClient;
-  const config = getS3Config();
-  if (!config.publicEndpoint) {
-    throw new Error('Direct browser object transfer is disabled because S3_BROWSER_TRANSPORT=proxy.');
-  }
-
-  cachedPublicClient = new S3Client({
-    region: config.region,
-    endpoint: config.publicEndpoint,
-    forcePathStyle: config.forcePathStyle,
-    requestChecksumCalculation: 'WHEN_REQUIRED',
-    responseChecksumValidation: 'WHEN_REQUIRED',
-    credentials: {
-      accessKeyId: config.accessKeyId,
-      secretAccessKey: config.secretAccessKey,
-    },
-  });
-
-  return cachedPublicClient;
 }
 
 export function getS3InternalClient(): S3Client {
@@ -109,8 +78,4 @@ export function getS3InternalClient(): S3Client {
     },
   });
   return cachedInternalClient;
-}
-
-export function getBrowserStorageTransport(): 'proxy' | 'presigned' {
-  return getS3Config().browserTransport;
 }

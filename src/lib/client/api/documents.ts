@@ -401,14 +401,12 @@ export type DocumentPreviewPending = {
   kind: 'pending';
   status: 'queued' | 'processing' | 'failed';
   opId: string | null;
-  presignUrl: string;
-  directUrl?: string;
+  url: string;
 };
 
 export type DocumentPreviewReady = {
   kind: 'ready';
-  presignUrl: string;
-  directUrl?: string;
+  url: string;
   previewVersion: string;
 };
 
@@ -418,7 +416,7 @@ function documentPreviewEnsureUrl(id: string): string {
   return `/api/documents/blob/preview/ensure?id=${encodeURIComponent(id)}`;
 }
 
-export function documentPreviewPresignUrl(id: string): string {
+export function documentPreviewUrl(id: string): string {
   return `/api/documents/blob/preview?id=${encodeURIComponent(id)}`;
 }
 
@@ -442,28 +440,22 @@ export async function getDocumentPreviewStatus(
     const data = (await res.json().catch(() => null)) as {
       status?: 'queued' | 'processing' | 'failed';
       opId?: string | null;
-      presignUrl?: string;
-      directUrl?: string;
     } | null;
     return {
       kind: 'pending',
       status: data?.status ?? 'queued',
       opId: data?.opId || null,
-      presignUrl: data?.presignUrl || documentPreviewPresignUrl(id),
-      directUrl: data?.directUrl,
+      url: documentPreviewUrl(id),
     };
   }
 
   if (res.ok) {
     const data = (await res.json().catch(() => null)) as {
-      presignUrl?: string;
-      directUrl?: string;
       previewVersion?: string;
     } | null;
     return {
       kind: 'ready',
-      presignUrl: data?.presignUrl || documentPreviewPresignUrl(id),
-      directUrl: data?.directUrl,
+      url: documentPreviewUrl(id),
       previewVersion: data?.previewVersion || '',
     };
   }
@@ -481,7 +473,7 @@ export async function getDocumentPreviewStatus(
         kind: 'pending',
         status: 'failed',
         opId: null,
-        presignUrl: documentPreviewPresignUrl(id),
+        url: documentPreviewUrl(id),
       };
     }
     throw new Error(data?.error || data?.lastError || `Failed to load preview status (status ${res.status})`);

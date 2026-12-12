@@ -40,59 +40,15 @@ describe('proxy matcher', () => {
     expect(location('/pdf/abc', '__Secure-better-auth.session_token=stale')).toBeNull();
   });
 
-  test('passes service-authenticated compute callbacks to their bearer-token route', () => {
-    const previous = process.env.RICHARDRDEV_PRODUCTION;
-    process.env.RICHARDRDEV_PRODUCTION = 'true';
-    try {
-      for (const path of [
-        '/api/internal/compute/tts-credentials',
-        '/api/internal/compute/limits/policy',
-        '/api/internal/compute/limits/consume',
-        '/api/internal/compute/limits/complete',
-      ]) {
-        const response = proxy(new NextRequest(`http://localhost${path}`, { method: 'POST' }));
-        expect(response.headers.get('x-middleware-next')).toBe('1');
-      }
-    } finally {
-      if (previous === undefined) delete process.env.RICHARDRDEV_PRODUCTION;
-      else process.env.RICHARDRDEV_PRODUCTION = previous;
-    }
-  });
-  test('the region gate answers v1 in the API error shape', async () => {
-    const previous = process.env.RICHARDRDEV_PRODUCTION;
-    process.env.RICHARDRDEV_PRODUCTION = 'true';
-    try {
-      const gated = (pathname: string) => proxy(new NextRequest(`http://localhost${pathname}`, {
-        headers: { 'x-vercel-ip-country': 'DE' },
-      }));
-      const v1 = gated('/api/v1/documents');
-      expect(v1.status).toBe(451);
-      expect(await v1.json()).toEqual({ error: { code: 'REGION_UNAVAILABLE', message: expect.any(String) } });
-      expect(await gated('/api/documents').json()).toEqual({ error: expect.any(String) });
-    } finally {
-      if (previous === undefined) delete process.env.RICHARDRDEV_PRODUCTION;
-      else process.env.RICHARDRDEV_PRODUCTION = previous;
-    }
-  });
-
-  test('serves the app privacy policies and downloads outside the production region gate without a session', () => {
-    const previous = process.env.RICHARDRDEV_PRODUCTION;
-    process.env.RICHARDRDEV_PRODUCTION = 'true';
-    try {
-      for (const pathname of ['/ios-privacy', '/desktop-privacy', '/download']) {
-        const page = proxy(new NextRequest(`http://localhost${pathname}`, {
-          headers: { 'x-vercel-ip-country': 'DE' },
-        }));
-        expect(page.headers.get('x-middleware-next')).toBe('1');
-      }
-
-      const webPolicy = proxy(new NextRequest('http://localhost/privacy', {
-        headers: { 'x-vercel-ip-country': 'DE' },
-      }));
-      expect(webPolicy.status).toBe(451);
-    } finally {
-      if (previous === undefined) delete process.env.RICHARDRDEV_PRODUCTION;
-      else process.env.RICHARDRDEV_PRODUCTION = previous;
+  test('passes compute callbacks through to their bearer-token routes', () => {
+    for (const path of [
+      '/api/internal/compute/tts-credentials',
+      '/api/internal/compute/limits/policy',
+      '/api/internal/compute/limits/consume',
+      '/api/internal/compute/limits/complete',
+    ]) {
+      const response = proxy(new NextRequest(`http://localhost${path}`, { method: 'POST' }));
+      expect(response.headers.get('x-middleware-next')).toBe('1');
     }
   });
 });

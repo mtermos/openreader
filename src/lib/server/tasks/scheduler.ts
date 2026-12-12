@@ -8,9 +8,8 @@ const INITIAL_DELAY_MS = 10_000;
 let started = false;
 
 /**
- * Start the in-process scheduler loop. Intended for the long-lived self-hosted
- * server only — on Vercel a cron route drives the ticks instead. Idempotent:
- * repeated calls (e.g. dev HMR) start a single loop.
+ * Start the in-process scheduler loop. Idempotent: repeated calls (e.g. dev
+ * HMR) start a single loop.
  */
 export function startTaskScheduler(): void {
   if (started) return;

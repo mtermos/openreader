@@ -214,7 +214,7 @@ async function registerConvertedDocx(input: {
   return stored;
 }
 
-/** A presigned PUT stays usable after submit, so the bytes can change until finalize reads them. */
+/** The stored bytes must still match the size the upload declared. */
 function assertDeclaredSize(actual: number, declared: number) {
   if (actual !== declared) throw new ApiRequestError(400, 'UPLOAD_INCOMPLETE', 'Upload does not match its declared size.');
 }

@@ -10,7 +10,6 @@ import type {
 export type NormalizedDocumentListState = {
   sortBy: SortBy;
   sortDirection: SortDirection;
-  iosBannerDismissed: boolean;
   browserExtensionBannerDismissed: boolean;
   viewMode: ViewMode;
   iconSize: IconSize;
@@ -22,7 +21,6 @@ export type NormalizedDocumentListState = {
 export const DEFAULT_DOCUMENT_LIST_STATE: NormalizedDocumentListState = {
   sortBy: 'name',
   sortDirection: 'asc',
-  iosBannerDismissed: false,
   browserExtensionBannerDismissed: false,
   viewMode: 'icons',
   iconSize: 'md',
@@ -48,8 +46,6 @@ export function normalizeDocumentListState(
   return {
     sortBy: normalizeSortBy(stored?.sortBy),
     sortDirection: stored?.sortDirection ?? DEFAULT_DOCUMENT_LIST_STATE.sortDirection,
-    iosBannerDismissed:
-      stored?.iosBannerDismissed ?? DEFAULT_DOCUMENT_LIST_STATE.iosBannerDismissed,
     browserExtensionBannerDismissed: stored?.browserExtensionBannerDismissed === true,
     viewMode: normalizeViewMode(stored?.viewMode),
     iconSize: stored?.iconSize ?? DEFAULT_DOCUMENT_LIST_STATE.iconSize,
@@ -65,7 +61,6 @@ export function serializeDocumentListState(
   return {
     sortBy: state.sortBy,
     sortDirection: state.sortDirection,
-    iosBannerDismissed: state.iosBannerDismissed,
     ...(state.browserExtensionBannerDismissed ? { browserExtensionBannerDismissed: true } : {}),
     viewMode: state.viewMode,
     iconSize: state.iconSize,

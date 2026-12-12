@@ -66,7 +66,7 @@ const DESCRIPTIONS: Record<string, string> = {
   getDocument: 'Returns metadata and whether the document is ready to read. This read starts no work and does not change recent activity.',
   updateDocument: 'Renames a document, moves it, or both. Neither invalidates its generated audio.',
   deleteDocument: 'Deletes the document with its generated audio and audiobooks. This cannot be undone.',
-  getDocumentFile: 'Downloads the file OpenReader reads from. In presigned mode the response redirects to a short-lived storage URL.',
+  getDocumentFile: 'Downloads the file OpenReader reads from.',
   prepareUpload: 'Reserves an upload and returns where to send the bytes. Pending uploads expire after 24 hours.',
   getUpload: 'Returns the state of an upload. For a converted DOCX, this read registers the resulting PDF and returns it as `document`.',
   getUploadEvents: 'Streams progress for an upload as server-sent events. Pass the `operationId` of the upload as `opId`.',
@@ -91,7 +91,6 @@ function operation(operationId: string, tag: Tag, summary: string, scope: string
     responses: { ...responses, ...(scope ? { default: errorResponse, '429': limitedResponse } : {}) }, ...extra };
 }
 const fileResponse = { description: 'File bytes in proxy mode, always sent as an attachment.', content: { '*/*': { schema: { type: 'string', format: 'binary' } } } };
-const redirectResponse = { description: 'Follow the short-lived signed storage URL; never persist it.', headers: { Location: { schema: { type: 'string', format: 'uri' } } } };
 const eventTicketResponse = response('Use url to open the worker SSE stream directly without forwarding credentials. On reconnect, get a fresh ticket and append sinceEventId from the last snapshot of this operation.', ref('OperationEventTicket'));
 const audiobookBody = object({ provider: { ...string, maxLength: 200, description: 'Shared provider slug. Omit to use the saved provider.' },
   model: { ...string, maxLength: 512, description: 'Model ID. Omit to use the saved model, or the default model of the named provider.' },
@@ -201,7 +200,7 @@ export const publicApiSpec = {
       }, ['segmentKey', 'segmentOrdinal'])), description: 'Updates the saved resume point. It does not seek or control a live reader.' }),
     },
     '/documents/{id}/file': { parameters: [parameter('id', 'path', docId)],
-      get: operation('getDocumentFile', 'Documents', 'Get the file', 'documents:read', { '200': fileResponse, '307': redirectResponse }) },
+      get: operation('getDocumentFile', 'Documents', 'Get the file', 'documents:read', { '200': fileResponse }) },
     '/uploads': { post: operation('prepareUpload', 'Uploads', 'Prepare an upload', 'documents:write', { '201': response('Transfer descriptor. PUT bytes to url using every returned header, then POST /documents.', ref('PreparedUpload')) },
       { requestBody: body(object({ name: { ...string, minLength: 1 }, size: { type: 'integer', minimum: 1 },
         lastModified: { type: 'integer', minimum: 1 }, author: string, language: string }, ['name', 'size']),
@@ -209,8 +208,8 @@ export const publicApiSpec = {
     '/uploads/{uploadId}': { parameters: [parameter('uploadId', 'path', { type: 'string', format: 'uuid' })],
       get: operation('getUpload', 'Uploads', 'Get an upload', 'documents:write', { '200': response('Upload resource. A successful conversion needs this read to register its document.', ref('Upload')) }) },
     '/uploads/{uploadId}/file': { parameters: [parameter('uploadId', 'path', { type: 'string', format: 'uuid' })],
-      put: operation('putUploadFile', 'Uploads', 'Send the file', 'documents:write', { '204': noContent, '409': { ...errorResponse, description: 'UPLOAD_IN_PROGRESS: another transfer or submit for this upload is running. UPLOAD_ALREADY_SUBMITTED, PROXY_UPLOAD_DISABLED.' } },
-        { requestBody: { required: true, content: { '*/*': { schema: { type: 'string', format: 'binary' } } } }, description: 'Use the prepared descriptor instead of constructing this URL. The body must match its declared byte length. Presigned mode rejects proxy transfers.' }) },
+      put: operation('putUploadFile', 'Uploads', 'Send the file', 'documents:write', { '204': noContent, '409': { ...errorResponse, description: 'UPLOAD_IN_PROGRESS: another transfer or submit for this upload is running. UPLOAD_ALREADY_SUBMITTED.' } },
+        { requestBody: { required: true, content: { '*/*': { schema: { type: 'string', format: 'binary' } } } }, description: 'Use the prepared descriptor instead of constructing this URL. The body must match its declared byte length.' }) },
     '/uploads/{uploadId}/event-ticket': { parameters: [parameter('uploadId', 'path', { type: 'string', format: 'uuid' }), parameter('opId', 'query', string, true)],
       get: operation('getUploadEventTicket', 'Uploads', 'Authorize upload progress', 'documents:read', { '200': eventTicketResponse },
         { description: 'Use eventTicketUrl from a processing upload. The app validates the upload and its linked conversion operation.' }) },
@@ -355,7 +354,7 @@ export const publicApiSpec = {
       get: operation('getAudiobookEventTicket', 'Audiobooks', 'Authorize audiobook progress', 'documents:read', { '200': eventTicketResponse },
         { description: 'Use the active generation or artifact operation ID from this audiobook. The app validates ownership and the operation admission.' }) },
     '/documents/{id}/audiobooks/files/{artifactId}': { parameters: [parameter('id', 'path', docId), parameter('artifactId', 'path', { type: 'string', pattern: '^[a-fA-F0-9]{8,128}$' })],
-      get: operation('getAudiobookFile', 'Audiobooks', 'Download an audiobook', 'documents:read', { '200': fileResponse, '303': redirectResponse }) },
+      get: operation('getAudiobookFile', 'Audiobooks', 'Download an audiobook', 'documents:read', { '200': fileResponse }) },
   },
   components: {
     securitySchemes: { sessionCookie: { type: 'apiKey', in: 'cookie', name: 'better-auth.session_token', description: 'Existing Better Auth session on HTTP deployments.' },

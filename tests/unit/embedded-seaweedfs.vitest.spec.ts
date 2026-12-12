@@ -8,7 +8,6 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   ensureS3Bucket,
   reconcileWeedMiniKek,
-  resolveWeedMiniAdvertiseHost,
   resolveWeedMiniInternalPorts,
   unwrapWeedFilerKek,
   WEED_MINI_DISABLED_COMPONENTS,
@@ -22,20 +21,7 @@ const embeddedS3Env = {
   S3_SECRET_ACCESS_KEY: 'secret-key',
 };
 
-describe('embedded SeaweedFS addressing', () => {
-  test('advertises the loopback address used by the default bind', () => {
-    expect(resolveWeedMiniAdvertiseHost('127.0.0.1', undefined, '192.168.0.151')).toBe('127.0.0.1');
-  });
-
-  test('uses the detected host when binding all interfaces', () => {
-    expect(resolveWeedMiniAdvertiseHost('0.0.0.0', undefined, '192.168.0.151')).toBe('192.168.0.151');
-  });
-
-  test('honors an explicit advertised hostname', () => {
-    expect(resolveWeedMiniAdvertiseHost('0.0.0.0', 'storage.reader.test', '192.168.0.151'))
-      .toBe('storage.reader.test');
-  });
-
+describe('embedded SeaweedFS bucket', () => {
   test('keeps an existing embedded bucket', async () => {
     const send = vi.fn().mockResolvedValue({});
     const client = { send } as unknown as S3Client;

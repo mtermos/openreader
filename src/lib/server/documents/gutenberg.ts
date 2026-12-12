@@ -5,10 +5,8 @@ import { createServerAppError } from '@/lib/server/errors/contract';
  * Project Gutenberg catalog, searched through a Gutendex server.
  *
  * Both halves run on the server. gutenberg.org sends no CORS headers, so the
- * browser cannot fetch a book itself; and a Vercel Function cannot hand one
- * back either, because responses are capped at 4.5 MB and illustrated EPUBs
- * run past 25 MB. So the import downloads the book here and stages it as a
- * temp upload, and the browser finalizes it like any other upload, which keeps
+ * browser cannot fetch a book itself. So the import downloads the book here
+ * and stages it as a temp upload, and the browser finalizes it like any other upload, which keeps
  * folders, previews and the upload receipts on the one path.
  */
 

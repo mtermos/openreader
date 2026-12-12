@@ -132,6 +132,21 @@ mechanical; the SQLite migration journal is untouched.
   (no migration); `oauthGrantPolicy` refuses any token for it. The extension
   dropped its hosted CIMD client ID and always registers. Docs: `/reference/mcp`
   redirects to Connected apps.
+- Phase 3 done: Vercel (config, cron tick route, `VERCEL` branches, the
+  `'cloud'` compute location, `@vercel/analytics`), the public site
+  (`src/app/(public)`, robots, sitemap, OG images, iOS banner, region gate),
+  Docker (Dockerfiles, `examples/docker`, `compose*` scripts,
+  `docker-publish.yml`), external worker mode (`COMPUTE_WORKER_URL` override,
+  `COMPUTE_WORKER_PUBLIC_URL`, `NATS_CREDS*`), external S3 and presigned
+  transport (`S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_BROWSER_TRANSPORT`,
+  `S3_AUTO_CREATE_BUCKET`, `USE_EMBEDDED_WEED_MINI`, the
+  `@openreader/runtime-config/storage-transport` module, the preview presign
+  route, `@aws-sdk/s3-request-presigner`) and the v4 notice/decommission are
+  gone. Bootstrap always runs `weed mini` and the worker on loopback, and stops
+  with a preflight error when `weed` or `nats-server` is missing. The extension
+  offers link to the GitHub releases page. Playwright CI installs `weed` and
+  `nats-server` from `desktop/runtime-binaries.json` with SHA-256 checks. The
+  OpenAPI spec lost the 307/303 storage redirects of the two file downloads.
 
 ## Remaining work found along the way
 

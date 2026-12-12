@@ -184,10 +184,6 @@ vi.mock('@/lib/server/compute-limits/run-admitted', () => ({
   createAdmittedComputeOperation: hoisted.createAdmitted,
 }));
 
-vi.mock('@/lib/server/rate-limit/request-ip', () => ({
-  getClientIp: vi.fn(() => '127.0.0.1'),
-}));
-
 
 vi.mock('@/lib/server/compute-limits/admission', () => ({
   buildTtsPlaybackAdmissionRequestKey: vi.fn(() => 'playback-request-1'),

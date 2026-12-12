@@ -48,7 +48,7 @@ async function checkWorker(deps: SystemCheckDeps): Promise<SystemCheckItem> {
       label,
       status: 'error',
       detail: 'No compute worker is configured for this app.',
-      fix: 'Leave COMPUTE_WORKER_URL unset to use the embedded worker, or set COMPUTE_WORKER_URL and COMPUTE_WORKER_TOKEN for an external one.',
+      fix: 'Start OpenReader through its launcher (pnpm dev, pnpm start or the desktop app), which starts the worker.',
     };
   }
   try {
@@ -60,7 +60,7 @@ async function checkWorker(deps: SystemCheckDeps): Promise<SystemCheckItem> {
       label,
       status: 'error',
       detail: `The app cannot reach the worker at ${new URL(baseUrl).origin}: ${describeError(error)}`,
-      fix: 'Check the worker logs. The embedded worker starts with the app; an external worker must be running and reachable from the app server.',
+      fix: 'Check the worker logs. The worker starts with the app.',
     };
   }
 }
@@ -73,7 +73,7 @@ async function checkStorage(deps: SystemCheckDeps): Promise<SystemCheckItem> {
       label,
       status: 'error',
       detail: 'S3 storage is not configured.',
-      fix: 'Set S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or use the embedded SeaweedFS defaults.',
+      fix: 'Start OpenReader through its launcher (pnpm dev, pnpm start or the desktop app), which starts SeaweedFS and configures it.',
     };
   }
   try {
@@ -85,7 +85,7 @@ async function checkStorage(deps: SystemCheckDeps): Promise<SystemCheckItem> {
       label,
       status: 'error',
       detail: `The bucket could not be reached: ${describeError(error)}`,
-      fix: 'Check S3_INTERNAL_ENDPOINT, the credentials, and that the bucket exists. See Object / Blob Storage in the docs.',
+      fix: 'Check the SeaweedFS (weed) output in the app logs.',
     };
   }
 }
@@ -97,7 +97,7 @@ function checkPlaybackSecret(deps: SystemCheckDeps): SystemCheckItem {
       id: 'playback-secret',
       label,
       status: 'ok',
-      detail: 'Configured. With an external worker it must be the same value on the worker.',
+      detail: 'Configured.',
     };
   }
   return {
@@ -105,19 +105,7 @@ function checkPlaybackSecret(deps: SystemCheckDeps): SystemCheckItem {
     label,
     status: 'error',
     detail: 'TTS_PLAYBACK_TOKEN_SECRET is not set, so playback audio cannot be signed.',
-    fix: 'Set it to a stable random value (openssl rand -base64 32) on the app and the worker.',
-  };
-}
-
-/** v4's S3_ENDPOINT still works, but only this check tells an admin to replace it. */
-function checkLegacyStorageEndpoint(deps: SystemCheckDeps): SystemCheckItem | null {
-  if (!deps.env.S3_ENDPOINT?.trim()) return null;
-  return {
-    id: 's3-endpoint',
-    label: 'S3_ENDPOINT setting',
-    status: 'warn',
-    detail: 'S3_ENDPOINT is deprecated. It still works for now, but a future version will stop reading it.',
-    fix: 'With embedded storage, remove it. With external storage, rename it to S3_INTERNAL_ENDPOINT, and set S3_PUBLIC_ENDPOINT if browsers download from storage directly.',
+    fix: 'Set AUTH_SECRET so the launcher can derive it, or set it to a stable random value (openssl rand -base64 32).',
   };
 }
 
@@ -152,8 +140,6 @@ export async function runSystemCheck(deps: SystemCheckDeps = defaultDeps): Promi
     Promise.resolve(checkPlaybackSecret(deps)),
     checkProviders(deps),
   ]);
-  const legacyEndpoint = checkLegacyStorageEndpoint(deps);
-  if (legacyEndpoint) checks.push(legacyEndpoint);
   let workerPublicUrl: string | null = null;
   try {
     workerPublicUrl = getComputeWorkerPublicBaseUrl();

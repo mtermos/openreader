@@ -76,7 +76,6 @@ export type SidebarFilter = string;
 export interface DocumentListState {
   sortBy: SortBy;
   sortDirection: SortDirection;
-  iosBannerDismissed?: boolean;
   browserExtensionBannerDismissed?: boolean;
   viewMode?: ViewMode | 'grid';
   iconSize?: IconSize;

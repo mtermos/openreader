@@ -7,10 +7,10 @@ import { NextRequest } from 'next/server';
 import { beforeAll, beforeEach, afterAll, expect, test, vi } from 'vitest';
 import { runMigrations } from '@openreader/database/migrate';
 
-const mocks = vi.hoisted(() => ({ fetchUrl: vi.fn(), receipt: vi.fn(), presign: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetchUrl: vi.fn(), receipt: vi.fn() }));
 vi.mock('@/lib/server/documents/web-loader', () => ({ fetchUrlSource: mocks.fetchUrl }));
-vi.mock('@/lib/server/storage/s3', () => ({ getBrowserStorageTransport: () => 'presigned', isS3Configured: () => true }));
-vi.mock('@/lib/server/documents/blobstore', () => ({ putTempDocumentFinalizeReceipt: mocks.receipt, presignTempPut: mocks.presign }));
+vi.mock('@/lib/server/storage/s3', () => ({ isS3Configured: () => true }));
+vi.mock('@/lib/server/documents/blobstore', () => ({ putTempDocumentFinalizeReceipt: mocks.receipt }));
 
 const directory = mkdtempSync(join(tmpdir(), 'openreader-storage-ledger-'));
 const databasePath = join(directory, 'sqlite.db');
@@ -48,7 +48,6 @@ beforeEach(() => {
     ('account','Account','account@example.test',1,0,0,'none','active',1,1), ('guest','Guest','guest@example.test',0,1,0,'none','active',1,1), ('other-guest','Other','other@example.test',0,1,0,'none','active',1,1);`);
   settings.invalidateRuntimeConfigCache();
   vi.clearAllMocks();
-  mocks.presign.mockResolvedValue({ url: 'https://storage.example/upload', headers: {} });
 });
 afterAll(async () => {
   await closeAppDatabase();

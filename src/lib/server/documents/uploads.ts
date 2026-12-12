@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { ApiRequestError } from '@/lib/server/api/responses';
 import { getResolvedRuntimeConfig } from '@/lib/server/runtime-config';
-import { getBrowserStorageTransport } from '@/lib/server/storage/s3';
 import type { DocumentUploadResource, PreparedDocumentUpload } from '@/types/document-api';
 import { createAdmittedComputeOperation } from '@/lib/server/compute-limits/run-admitted';
 import { ComputeAdmissionLimitedError } from '@/lib/server/compute-limits/run-admitted';
 import { createOrReuseCurrentPdfParseOperation, resolveCurrentPdfParse } from '@/lib/server/pdf-parse/operation';
 import { getComputeWorkerClient, isComputeWorkerAvailable, isComputeWorkerUnavailableError } from '@/lib/server/compute-worker/client';
 import { TEMP_DOCUMENT_UPLOAD_TTL_MS, getTempDocumentFinalizeReceipt, putTempDocumentFinalizeReceipt,
-  putTempDocumentBlob, presignTempPut, isValidTempUploadToken, headTempDocumentBlob, verifyDocumentBlobIntegrity } from './blobstore';
+  putTempDocumentBlob, isValidTempUploadToken, headTempDocumentBlob, verifyDocumentBlobIntegrity } from './blobstore';
 import { renewDocumentBlobLease, tryAcquireDocumentBlobLease, type DocumentBlobLease } from './blob-lease';
 import { finalizeUploadedDocument, verifyUploadFolder, type FinalizeUpload } from './finalize-upload';
 import { describeDocument, requireDocument } from './resources';
@@ -63,11 +62,12 @@ async function createPreparedUpload(caller: DocumentCaller, body: Record<string,
     },
   } };
   await saveReceipt(caller, id, value);
-  const proxy = getBrowserStorageTransport() === 'proxy';
-  const transfer = proxy
-    ? { url: `/api/v1/uploads/${id}/file`, headers: { 'Content-Type': contentType } }
-    : await presignTempPut(id, caller.principal.userId, contentType, null, { contentLength: size });
-  return { id, ...transfer, expiresAt: value.createdAt + (proxy ? TEMP_DOCUMENT_UPLOAD_TTL_MS : 5 * 60 * 1000) };
+  return {
+    id,
+    url: `/api/v1/uploads/${id}/file`,
+    headers: { 'Content-Type': contentType },
+    expiresAt: value.createdAt + TEMP_DOCUMENT_UPLOAD_TTL_MS,
+  };
 }
 
 /** Receipt changes for one upload hold this lease, so a stale read never overwrites a newer state. */
@@ -78,7 +78,6 @@ const uploadLeaseKey = (id: string) => `upload:${id}`;
  * lease, so the transfer can be retried.
  */
 export async function receiveDocumentUpload(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null): Promise<void> {
-  if (getBrowserStorageTransport() !== 'proxy') throw new ApiRequestError(409, 'PROXY_UPLOAD_DISABLED', 'Use the prepared storage URL for this upload.');
   const lease = await tryAcquireDocumentBlobLease(uploadLeaseKey(id), { leaseMs: TEMP_DOCUMENT_UPLOAD_TTL_MS });
   if (!lease) throw uploadInProgress();
   try {

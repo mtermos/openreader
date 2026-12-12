@@ -129,13 +129,8 @@ const RUNTIME_KEYS = Object.keys(RUNTIME_CONFIG_SCHEMA) as RuntimeConfigKey[];
 // getRuntimeConfig() and getRuntimeConfigWithSources() previously issued a fresh
 // `SELECT * FROM admin_settings` on every call. The hot internal broker routes
 // (compute limit policy/consume) and the tts routes call getRuntimeConfig() on
-// every request, so that round trip was inflating each function invocation's
-// wall-clock duration — which is exactly what Vercel Fluid Compute bills for.
-// A warm Fluid instance serves many concurrent invocations in the same process,
-// so a short module-level cache collapses that round trip across them. Staleness
-// is bounded by the TTL per instance; every admin write busts the cache in the
-// process that served it, so an admin sees their own edit immediately and other
-// instances catch up within one TTL.
+// every request, so a short module-level cache collapses that round trip.
+// Every admin write busts the cache, so an admin sees their own edit immediately.
 type RuntimeConfigRows = Map<string, { value: unknown; source: string }>;
 
 const RUNTIME_CONFIG_CACHE_TTL_MS = (() => {
