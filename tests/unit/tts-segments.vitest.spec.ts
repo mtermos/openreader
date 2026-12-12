@@ -94,39 +94,27 @@ describe('tts segment helpers', () => {
     expect(buildTtsPlaybackSettingsHash({ ...settings, voice: 'verse' }, baseSegmentation)).not.toBe(base);
   });
 
-  test('builds SQLite settings JSON with worker-readable keys', () => {
-    const previousPostgresUrl = process.env.POSTGRES_URL;
-    delete process.env.POSTGRES_URL;
-    try {
-      const json = buildTtsSegmentSettingsJson({
-        providerRef: 'supertonic',
-        providerType: 'custom-openai',
-        ttsModel: 'sonic',
-        voice: 'narrator',
-        nativeSpeed: 1,
-        ttsInstructions: 'calm',
-        language: 'en',
-      });
-      expect(typeof json).toBe('string');
-      const parsed = JSON.parse(json as string);
-      expect(parsed).toMatchObject({
-        providerRef: 'supertonic',
-        providerType: 'custom-openai',
-        ttsModel: 'sonic',
-        voice: 'narrator',
-        nativeSpeed: 1,
-        ttsInstructions: 'calm',
-        language: 'en',
-      });
-      expect(parsed).not.toHaveProperty('model');
-      expect(parsed).not.toHaveProperty('speed');
-    } finally {
-      if (previousPostgresUrl === undefined) {
-        delete process.env.POSTGRES_URL;
-      } else {
-        process.env.POSTGRES_URL = previousPostgresUrl;
-      }
-    }
+  test('builds settings JSON with worker-readable keys', () => {
+    const parsed = JSON.parse(buildTtsSegmentSettingsJson({
+      providerRef: 'supertonic',
+      providerType: 'custom-openai',
+      ttsModel: 'sonic',
+      voice: 'narrator',
+      nativeSpeed: 1,
+      ttsInstructions: 'calm',
+      language: 'en',
+    }));
+    expect(parsed).toMatchObject({
+      providerRef: 'supertonic',
+      providerType: 'custom-openai',
+      ttsModel: 'sonic',
+      voice: 'narrator',
+      nativeSpeed: 1,
+      ttsInstructions: 'calm',
+      language: 'en',
+    });
+    expect(parsed).not.toHaveProperty('model');
+    expect(parsed).not.toHaveProperty('speed');
   });
 
   test('builds deterministic playback audio content hash', () => {

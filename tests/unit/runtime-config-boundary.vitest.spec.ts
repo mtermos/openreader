@@ -36,7 +36,6 @@ const documentedEnvironmentVariables = [
   'LOG_LEVEL',
   'PDF_LAYOUT_MODEL_BASE_URL',
   'PORT',
-  'POSTGRES_URL',
   'RUNTIME_SEED_JSON',
   'RUNTIME_SEED_JSON_PATH',
   'RUN_DRIZZLE_MIGRATIONS',

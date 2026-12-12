@@ -5,13 +5,11 @@ import { setSessionCookie } from 'better-auth/cookies';
 import { and, asc, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { runInDbTransaction } from '@openreader/database/run-in-transaction';
 import { adminSettings } from '@openreader/database/schema';
-import * as authSchemaSqlite from '@openreader/database/schema-auth-sqlite';
-import * as authSchemaPostgres from '@openreader/database/schema-auth-postgres';
+import * as authSchema from '@openreader/database/schema-auth-sqlite';
 import { serverLogger } from '@/lib/server/logger';
 import { logServerError } from '@/lib/server/errors/logging';
 import { localSessionTarget } from '@/lib/shared/sign-in-return';
 
-const authSchema = process.env.POSTGRES_URL ? authSchemaPostgres : authSchemaSqlite;
 
 /**
  * The owner's address when the owner is created here. `.localhost` is reserved

@@ -1,7 +1,6 @@
 import { and, eq, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { db } from '@openreader/database';
-import * as sqlite from '@openreader/database/schema-auth-sqlite';
-import * as postgres from '@openreader/database/schema-auth-postgres';
+import { oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, deviceCode } from '@openreader/database/schema-auth-sqlite';
 import { pruneSettledAudiobookRequests } from '@/lib/server/audiobooks/audiobooks';
 import type { TaskContext, TaskResult } from '../types';
 
@@ -9,8 +8,6 @@ const UNUSED_CLIENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Registration is open, so a client nobody ever approved must not stay forever. */
 async function pruneOAuthRecords(now: Date): Promise<number> {
-  const schema = process.env.POSTGRES_URL ? postgres : sqlite;
-  const { oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, deviceCode } = schema;
   const removed = await Promise.all([
     db.delete(oauthAccessToken).where(lt(oauthAccessToken.expiresAt, now)).returning({ id: oauthAccessToken.id }),
     db.delete(deviceCode).where(lt(deviceCode.expiresAt, now)).returning({ id: deviceCode.id }),

@@ -265,7 +265,7 @@ async function readAllRows(options?: { forceFresh?: boolean }): Promise<RuntimeC
 }
 
 function parseStoredValue(stored: unknown): unknown {
-  // Postgres jsonb returns the parsed value; SQLite text stores JSON strings.
+  // Values are stored as JSON text.
   if (typeof stored === 'string') {
     try {
       return JSON.parse(stored);
@@ -277,9 +277,6 @@ function parseStoredValue(stored: unknown): unknown {
 }
 
 function serializeForStorage(value: unknown): unknown {
-  // Use JSON.stringify for SQLite-friendly text storage; Postgres jsonb
-  // accepts a JS object, but a JSON string is equally valid (Postgres parses
-  // it). Storing as string makes the two dialects behave identically.
   return JSON.stringify(value);
 }
 

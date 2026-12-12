@@ -1,8 +1,7 @@
 import { and, asc, eq, exists, gt, gte, isNull, or } from 'drizzle-orm';
 import { db } from '@openreader/database';
 import { documents, documentAudioUsage } from '@openreader/database/schema';
-import * as authSqlite from '@openreader/database/schema-auth-sqlite';
-import * as authPostgres from '@openreader/database/schema-auth-postgres';
+import { user, session } from '@openreader/database/schema-auth-sqlite';
 import { claimUserDeletionBatch, finalizeUserDeletion } from '@/lib/server/admin/users';
 import { deleteDocumentPreviewRows } from '@/lib/server/documents/previews';
 import { releaseDocumentBlobLease, renewDocumentBlobLease, tryAcquireDocumentBlobLease } from '@/lib/server/documents/blob-lease';
@@ -12,7 +11,6 @@ import {
 } from '@/lib/server/storage/cleanups';
 
 export class InvalidMaintenanceStep extends Error {}
-const { user, session } = process.env.POSTGRES_URL ? authPostgres : authSqlite;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const database = db as any;
 

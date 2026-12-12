@@ -1,13 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '@openreader/database';
-import * as sqlite from '@openreader/database/schema-auth-sqlite';
-import * as postgres from '@openreader/database/schema-auth-postgres';
+import * as schema from '@openreader/database/schema-auth-sqlite';
 import { getAuth } from './auth';
 import { API_SCOPES } from '@/lib/shared/api-scopes';
 import type { ApiPrincipal } from '@/lib/server/api/principal';
 import { oauthStringArray } from './oauth-values';
 
-const schema = process.env.POSTGRES_URL ? postgres : sqlite;
 
 /** Verify locally with the auth-owned JWKS, then check current authorization. */
 export async function resolveOAuthAccess(token: string, resource: string): Promise<ApiPrincipal | null> {

@@ -30,7 +30,7 @@ export function applyEmbeddedPlaybackSecret(env) {
 // provider credentials, and the playback secret is derived from it above before
 // any child starts. Workers never reach the application database. The desktop
 // launch token is the shell-to-app boundary.
-const APP_ONLY_ENV = ['AUTH_SECRET', 'POSTGRES_URL', 'SQLITE_DB_PATH', 'DESKTOP_LAUNCH_TOKEN'];
+const APP_ONLY_ENV = ['AUTH_SECRET', 'SQLITE_DB_PATH', 'DESKTOP_LAUNCH_TOKEN'];
 
 /** Environment for an embedded child service, without app-only settings. */
 export function embeddedServiceEnv(env, overrides = {}) {

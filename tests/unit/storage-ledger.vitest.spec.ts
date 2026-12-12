@@ -35,10 +35,10 @@ async function audio(userId: string, documentId: string, audioBytes: number) {
   await ledger.reportAudioMeasurement({ userId, documentId, revision: revision!, audioBytes });
 }
 beforeAll(async () => {
-  process.env.SQLITE_DB_PATH = databasePath; delete process.env.POSTGRES_URL; delete process.env.DESKTOP_LAUNCH_TOKEN;
+  process.env.SQLITE_DB_PATH = databasePath; delete process.env.DESKTOP_LAUNCH_TOKEN;
   process.env.BASE_URL = 'http://localhost:3003'; process.env.AUTH_SECRET = 'storage-test-secret-at-least-32-characters';
   process.env.COMPUTE_CREDENTIAL_BROKER_TOKEN = 'storage-test-broker';
-  await runMigrations({ cwd: directory, env: { ...process.env, POSTGRES_URL: '', SQLITE_DB_PATH: databasePath } });
+  await runMigrations({ cwd: directory, env: { ...process.env, SQLITE_DB_PATH: databasePath } });
   vi.resetModules();
   ledger = await import('@/lib/server/storage/usage'); settings = await import('@/lib/server/admin/settings');
 });
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 afterAll(async () => {
   await closeAppDatabase();
-  for (const key of ['SQLITE_DB_PATH', 'POSTGRES_URL', 'DESKTOP_LAUNCH_TOKEN', 'BASE_URL', 'AUTH_SECRET', 'COMPUTE_CREDENTIAL_BROKER_TOKEN']) {
+  for (const key of ['SQLITE_DB_PATH', 'DESKTOP_LAUNCH_TOKEN', 'BASE_URL', 'AUTH_SECRET', 'COMPUTE_CREDENTIAL_BROKER_TOKEN']) {
     if (original[key] === undefined) delete process.env[key]; else process.env[key] = original[key];
   }
   rmSync(directory, { recursive: true, force: true });

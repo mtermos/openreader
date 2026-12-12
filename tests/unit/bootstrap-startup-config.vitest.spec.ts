@@ -53,13 +53,12 @@ describe('embedded service environment', () => {
     const env = {
       AUTH_SECRET: 'a',
       DESKTOP_LAUNCH_TOKEN: 'shell-secret',
-      POSTGRES_URL: 'postgres://app',
       SQLITE_DB_PATH: '/data/app.db',
       COMPUTE_WORKER_TOKEN: 'w',
     };
     const serviceEnv = embeddedServiceEnv(env, { PORT: '8081' });
     expect(serviceEnv).not.toHaveProperty('DESKTOP_LAUNCH_TOKEN');
-    for (const name of ['AUTH_SECRET', 'POSTGRES_URL', 'SQLITE_DB_PATH']) {
+    for (const name of ['AUTH_SECRET', 'SQLITE_DB_PATH']) {
       expect(serviceEnv).not.toHaveProperty(name);
     }
     expect(serviceEnv).toMatchObject({ COMPUTE_WORKER_TOKEN: 'w', PORT: '8081' });

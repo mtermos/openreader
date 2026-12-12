@@ -1,16 +1,9 @@
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@openreader/database';
 import { runInDbTransaction } from '@openreader/database/run-in-transaction';
-import * as authSchemaSqlite from '@openreader/database/schema-auth-sqlite';
-import * as authSchemaPostgres from '@openreader/database/schema-auth-postgres';
+import { user, session } from '@openreader/database/schema-auth-sqlite';
 import { deleteUserDatabaseData } from '@/lib/server/user/data-cleanup';
 
-const authSchema = process.env.POSTGRES_URL ? authSchemaPostgres : authSchemaSqlite;
-const { user, session } = authSchema;
-// The selected auth schema is a runtime dialect union. Drizzle cannot express
-// that union statically, while every query below uses columns shared by both.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const database = db as any;
 
 /**
  * Accounts marked for deletion (by earlier multi-user versions) are finished by
@@ -25,12 +18,12 @@ export class UserDeletionError extends Error {
 
 /** SQL-only completion called by the authenticated worker after storage cleanup. */
 export async function finalizeUserDeletion(targetUserId: string): Promise<void> {
-  const rows = await database.select({ deletionRequestedAt: user.deletionRequestedAt })
+  const rows = await db.select({ deletionRequestedAt: user.deletionRequestedAt })
     .from(user).where(eq(user.id, targetUserId)).limit(1) as Array<{ deletionRequestedAt: unknown }>;
   if (!rows[0]) return;
   if (rows[0].deletionRequestedAt == null) throw new UserDeletionError('User is not marked for deletion.', 409);
   await deleteUserDatabaseData(targetUserId);
-  await database.delete(user).where(and(eq(user.id, targetUserId), isNotNull(user.deletionRequestedAt)));
+  await db.delete(user).where(and(eq(user.id, targetUserId), isNotNull(user.deletionRequestedAt)));
 }
 
 /** Bounded database step. The worker owns iteration and storage work. */

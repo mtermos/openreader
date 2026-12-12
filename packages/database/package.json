@@ -14,12 +14,9 @@
     "./sqlite-path": "./src/sqlite-path.js",
     "./schema": "./src/schema.ts",
     "./library-text": "./src/library-text.ts",
-    "./schema-postgres": "./src/schema_postgres.ts",
     "./schema-sqlite": "./src/schema_sqlite.ts",
-    "./schema-auth-postgres": "./src/schema_auth_postgres.ts",
     "./schema-auth-sqlite": "./src/schema_auth_sqlite.ts",
-    "./run-in-transaction": "./src/run-in-transaction.ts",
-    "./advisory-lock": "./src/advisory-lock.ts"
+    "./run-in-transaction": "./src/run-in-transaction.ts"
   },
   "bin": {
     "openreader-migrate": "./bin/migrate.mjs"
@@ -30,7 +27,6 @@
   "dependencies": {
     "better-sqlite3": "^12.11.1",
     "dotenv": "^18.0.9",
-    "drizzle-orm": "^0.45.4",
-    "pg": "^8.23.1"
+    "drizzle-orm": "^0.45.4"
   }
 }

@@ -7,8 +7,7 @@
 
 import { db } from '@openreader/database';
 import { computeLimitBuckets } from '@openreader/database/schema';
-import * as authSchemaSqlite from '@openreader/database/schema-auth-sqlite';
-import * as authSchemaPostgres from '@openreader/database/schema-auth-postgres';
+import * as authSchema from '@openreader/database/schema-auth-sqlite';
 import { and, eq } from 'drizzle-orm';
 import { isS3Configured } from '@/lib/server/storage/s3';
 import { hashForLog, serverLogger } from '@/lib/server/logger';
@@ -24,7 +23,6 @@ export async function deleteUserDatabaseData(userId: string): Promise<void> {
   const failures: unknown[] = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const database = db as any;
-  const authSchema = process.env.POSTGRES_URL ? authSchemaPostgres : authSchemaSqlite;
   // A playback job that was mid-write can land an object after the worker's
   // `delete-users` storage sweep. A delayed second pass clears it once the account row is gone; if
   // the delete is abandoned the queued row sees the user and drops itself.

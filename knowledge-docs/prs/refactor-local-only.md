@@ -147,6 +147,12 @@ mechanical; the SQLite migration journal is untouched.
   offers link to the GitHub releases page. Playwright CI installs `weed` and
   `nats-server` from `desktop/runtime-binaries.json` with SHA-256 checks. The
   OpenAPI spec lost the 307/303 storage redirects of the two file downloads.
+- Phase 4 done: SQLite only. `migrations/postgres`, the Postgres schemas,
+  `drizzle.config.pg.ts`, the node-postgres migrator/driver/transaction paths,
+  `advisory-lock.ts` (only the audiobook lock used it; the in-process queue
+  stays), `AUDIOBOOK_BUSY` and its retry, `pg`/`@types/pg` and every
+  `POSTGRES_URL` branch are gone; JSON columns are written with
+  `JSON.stringify` as SQLite did. `migrations/sqlite` is untouched.
 
 ## Remaining work found along the way
 

@@ -129,9 +129,7 @@ export function validateSlug(slug: unknown): string {
 }
 
 function rowToRecord(row: Record<string, unknown>): AdminProviderRecord {
-  // The `enabled` column is integer (0/1) in SQLite and integer in Postgres
-  // (we modeled it as integer there too). Either way, treat any truthy value
-  // as enabled. Booleans go straight through.
+  // The `enabled` column is an integer (0/1). Booleans go straight through.
   const enabled = row.enabled === true || row.enabled === 1 || row.enabled === '1';
   return {
     id: String(row.id),

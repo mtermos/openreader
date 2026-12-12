@@ -2,11 +2,9 @@ import { and, count, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '@openreader/database';
 import { runInDbTransaction } from '@openreader/database/run-in-transaction';
 import { documents, documentAudioUsage } from '@openreader/database/schema';
-import * as sqlite from '@openreader/database/schema-auth-sqlite';
-import * as postgres from '@openreader/database/schema-auth-postgres';
+import { user } from '@openreader/database/schema-auth-sqlite';
 import { WORKER_STORAGE_TIMEOUT_MS } from '@/lib/server/compute-worker/protocol';
 
-const { user } = process.env.POSTGRES_URL ? postgres : sqlite;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const database = () => db as any;
 export type StorageUsage = {

@@ -1,8 +1,7 @@
 import { and, asc, eq, lte, sql } from 'drizzle-orm';
 import { db } from '@openreader/database';
 import { documents, storageCleanups } from '@openreader/database/schema';
-import * as authSchemaSqlite from '@openreader/database/schema-auth-sqlite';
-import * as authSchemaPostgres from '@openreader/database/schema-auth-postgres';
+import * as authSchema from '@openreader/database/schema-auth-sqlite';
 import { deleteDocumentTtsSegmentCache } from '@/lib/server/tts/segments-cache';
 import { hashForLog, serverLogger } from '@/lib/server/logger';
 import { logDegraded } from '@/lib/server/errors/logging';
@@ -16,7 +15,6 @@ import { logDegraded } from '@/lib/server/errors/logging';
  * their own isolated prefixes inline.
  */
 
-const authSchema = process.env.POSTGRES_URL ? authSchemaPostgres : authSchemaSqlite;
 const RETRY_BASE_MS = 5 * 60 * 1000;
 const RETRY_MAX_MS = 24 * 60 * 60 * 1000;
 

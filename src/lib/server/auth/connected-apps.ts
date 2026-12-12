@@ -2,8 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@openreader/database';
 import { runInDbTransaction } from '@openreader/database/run-in-transaction';
-import * as sqlite from '@openreader/database/schema-auth-sqlite';
-import * as postgres from '@openreader/database/schema-auth-postgres';
+import * as schema from '@openreader/database/schema-auth-sqlite';
 import { apiRequest } from '@/lib/server/api/request';
 import { ApiRequestError } from '@/lib/server/api/responses';
 import { hasBearerAuthorization, type ApiPrincipal } from '@/lib/server/api/principal';
@@ -15,7 +14,6 @@ import { OAUTH_SCOPES } from '@/lib/shared/api-scopes';
 import { EXTENSION_APP_NAME, EXTENSION_INITIAL_STATE_PREFIX, EXTENSION_READER_OPT_IN, EXTENSION_READER_SCOPES, EXTENSION_RETURN_PATH } from '@/lib/shared/extension-consent';
 import { oauthRedirectDestination, oauthStringArray } from './oauth-values';
 
-const schema = process.env.POSTGRES_URL ? postgres : sqlite;
 export function oauthCookieRequest(request: NextRequest, run: (principal: ApiPrincipal) => Promise<Response>) {
   if (hasBearerAuthorization(request)) return Promise.resolve(NextResponse.json({ error: { code: 'COOKIE_REQUIRED', message: 'Use your signed-in browser to manage connected apps.' } }, { status: 403 }));
   return apiRequest(request, request.method === 'GET' ? 'documents:read' : 'documents:write', async principal => {

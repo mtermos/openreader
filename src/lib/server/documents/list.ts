@@ -12,34 +12,9 @@ import { documentId } from './resources';
 const pattern = (value: string) => `%${value.replace(/[!%_]/g, '!$&')}%`;
 const invalidCursor = () => new ApiRequestError(400, 'REQUEST_INVALID', 'Invalid cursor for this document query.');
 
-// Use the same Unicode mark category as foldLibraryText without requiring unaccent.
-let unicodeMarks: string | undefined;
-function librarySearchMarks() {
-  if (unicodeMarks !== undefined) return unicodeMarks;
-  const mark = /\p{M}/u;
-  const characters: string[] = [];
-  for (let code = 0; code <= 0x10ffff; code++) {
-    const character = String.fromCodePoint(code);
-    if (mark.test(character)) characters.push(character);
-  }
-  return unicodeMarks = characters.join('');
-}
-
-function foldedText(value: SQL) {
-  return process.env.POSTGRES_URL
-    ? sql`lower(translate(normalize(${value}, NFD), ${librarySearchMarks()}, ''))`
-    : sql`openreader_fold(${value})`;
-}
-
-function naturalKey(value: SQL) {
-  if (!process.env.POSTGRES_URL) return sql<string>`openreader_natural_key(${value})`;
-  return sql<string>`(coalesce((select string_agg(
-      case when part[1] ~ '^[0-9]' then
-        lpad(length(coalesce(nullif(ltrim(part[1], '0'), ''), '0'))::text, 4, '0') ||
-        coalesce(nullif(ltrim(part[1], '0'), ''), '0')
-      else part[1] end, '' order by n)
-    from regexp_matches(${foldedText(value)}, '[0-9]+|[^0-9]+', 'g') with ordinality as parts(part, n)), '') collate "C")`;
-}
+// SQL functions registered on the SQLite connection by @openreader/database.
+const foldedText = (value: SQL) => sql`openreader_fold(${value})`;
+const naturalKey = (value: SQL) => sql<string>`openreader_natural_key(${value})`;
 
 type OrderedCursor = { id: string; value: number | string; name: string; missing: number };
 

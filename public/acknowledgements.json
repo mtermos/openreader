@@ -5395,128 +5395,6 @@
       ]
     },
     {
-      "name": "pg",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "PostgreSQL client - pure javascript & libpq with the same API",
-      "url": "https://github.com/brianc/node-postgres",
-      "versions": [
-        "8.23.1"
-      ],
-      "copyright": [
-        "Copyright (c) 2010 - 2021 Brian Carlson"
-      ],
-      "textIds": [
-        "1847e0e06981"
-      ]
-    },
-    {
-      "name": "pg-cloudflare",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "A socket implementation that can run on Cloudflare Workers using native TCP connections.",
-      "url": "https://github.com/brianc/node-postgres",
-      "versions": [
-        "1.4.1"
-      ],
-      "copyright": [
-        "Copyright (c) 2010 - 2021 Brian Carlson"
-      ],
-      "textIds": [
-        "1847e0e06981"
-      ]
-    },
-    {
-      "name": "pg-connection-string",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "Functions for dealing with a PostgreSQL connection string",
-      "url": "https://github.com/brianc/node-postgres/tree/master/packages/pg-connection-string",
-      "versions": [
-        "2.14.1"
-      ],
-      "copyright": [
-        "Copyright (c) 2014 Iced Development"
-      ],
-      "textIds": [
-        "62b9b932cf5e"
-      ]
-    },
-    {
-      "name": "pg-int8",
-      "kind": "npm",
-      "license": "ISC",
-      "role": "64-bit big-endian signed integer-to-string conversion",
-      "url": "https://github.com/charmander/pg-int8",
-      "versions": [
-        "1.0.1"
-      ],
-      "copyright": [
-        "Copyright © 2017, Charmander <~@charmander.me>"
-      ],
-      "textIds": [
-        "872fb9f28221"
-      ]
-    },
-    {
-      "name": "pg-pool",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "Connection pool for node-postgres",
-      "url": "https://github.com/brianc/node-postgres/tree/master/packages/pg-pool#readme",
-      "versions": [
-        "3.14.0"
-      ],
-      "copyright": [
-        "Copyright (c) 2017 Brian M. Carlson"
-      ],
-      "textIds": [
-        "1847e0e06981"
-      ]
-    },
-    {
-      "name": "pg-protocol",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "The postgres client/server binary protocol, implemented in TypeScript",
-      "url": "https://github.com/brianc/node-postgres",
-      "versions": [
-        "1.16.1"
-      ],
-      "copyright": [
-        "Copyright (c) 2010 - 2021 Brian Carlson"
-      ],
-      "textIds": [
-        "1847e0e06981"
-      ]
-    },
-    {
-      "name": "pg-types",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "Query result type converters for node-postgres",
-      "url": "https://github.com/brianc/node-pg-types",
-      "versions": [
-        "2.2.0"
-      ],
-      "notice": "By Brian M. Carlson.",
-      "copyright": [],
-      "textIds": []
-    },
-    {
-      "name": "pgpass",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "Module for reading .pgpass",
-      "url": "https://github.com/hoegaarden/pgpass",
-      "versions": [
-        "1.0.5"
-      ],
-      "notice": "By Hannes Hörl.",
-      "copyright": [],
-      "textIds": []
-    },
-    {
       "name": "picocolors",
       "kind": "npm",
       "license": "ISC",
@@ -5627,70 +5505,6 @@
       ],
       "textIds": [
         "680a7e91e048"
-      ]
-    },
-    {
-      "name": "postgres-array",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "Parse postgres array columns",
-      "url": "bendrucker/postgres-array",
-      "versions": [
-        "2.0.0"
-      ],
-      "copyright": [
-        "Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me)"
-      ],
-      "textIds": [
-        "b801c8d677ef"
-      ]
-    },
-    {
-      "name": "postgres-bytea",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "Postgres bytea parser",
-      "url": "bendrucker/postgres-bytea",
-      "versions": [
-        "1.0.1"
-      ],
-      "copyright": [
-        "Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me)"
-      ],
-      "textIds": [
-        "b801c8d677ef"
-      ]
-    },
-    {
-      "name": "postgres-date",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "Postgres date column parser",
-      "url": "bendrucker/postgres-date",
-      "versions": [
-        "1.0.7"
-      ],
-      "copyright": [
-        "Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me)"
-      ],
-      "textIds": [
-        "b801c8d677ef"
-      ]
-    },
-    {
-      "name": "postgres-interval",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "Parse Postgres interval columns",
-      "url": "bendrucker/postgres-interval",
-      "versions": [
-        "1.2.0"
-      ],
-      "copyright": [
-        "Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me)"
-      ],
-      "textIds": [
-        "b801c8d677ef"
       ]
     },
     {
@@ -7142,22 +6956,6 @@
       ]
     },
     {
-      "name": "xtend",
-      "kind": "npm",
-      "license": "MIT",
-      "role": "extend like a boss",
-      "url": "https://github.com/Raynos/xtend",
-      "versions": [
-        "4.0.2"
-      ],
-      "copyright": [
-        "Copyright (c) 2012-2014 Raynos."
-      ],
-      "textIds": [
-        "b801c8d677ef"
-      ]
-    },
-    {
       "name": "yaml",
       "kind": "npm",
       "license": "ISC",
@@ -7265,7 +7063,6 @@
     "846bd6f4a478": "The MIT License (MIT)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
     "8496b379bb37": "All rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR\nANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;\nLOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND\nON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\nThe views and conclusions contained in the software and documentation are those\nof the authors and should not be interpreted as representing official policies,\neither expressed or implied, of the FreeBSD Project.",
     "859407880e73": "Software License Agreement (BSD License)\n========================================\n\n----------------------------------------------------\n\nRedistribution and use of this software in source and binary forms, with or\nwithout modification, are permitted provided that the following conditions are\nmet:\n\n  * Redistributions of source code must retain the above copyright notice, this\n    list of conditions and the following disclaimer.\n  * Redistributions in binary form must reproduce the above copyright notice,\n    this list of conditions and the following disclaimer in the documentation\n    and/or other materials provided with the distribution.\n  * Neither the name of Yahoo! Inc. nor the names of YUI's contributors may be\n    used to endorse or promote products derived from this software without\n    specific prior written permission of Yahoo! Inc.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR\nANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;\nLOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON\nANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
-    "872fb9f28221": "Permission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED “AS IS” AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH\nREGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND\nFITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,\nINDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM\nLOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR\nOTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR\nPERFORMANCE OF THIS SOFTWARE.",
     "8793aa4141de": "Permission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
     "8d8eafa559f1": "Permission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
     "90540526fc6c": "All rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\nRedistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\nRedistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\nTHIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS,\nEVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",

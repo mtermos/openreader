@@ -18,11 +18,6 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-function serializePreferencesForDb(payload: Record<string, unknown>): Record<string, unknown> | string {
-  if (process.env.POSTGRES_URL) return payload;
-  return JSON.stringify(payload);
-}
-
 function deserializePreferences(value: unknown): Record<string, unknown> {
   if (typeof value === 'string') {
     try {
@@ -99,14 +94,14 @@ export async function GET(req: NextRequest) {
         .insert(userPreferences)
         .values({
           userId: scope.ownerUserId,
-          dataJson: serializePreferencesForDb(storedPatch),
+          dataJson: JSON.stringify(storedPatch),
           clientUpdatedAtMs: clientUpdatedAtMs > 0 ? clientUpdatedAtMs : updatedAt,
           updatedAt,
         })
         .onConflictDoUpdate({
           target: [userPreferences.userId],
           set: {
-            dataJson: serializePreferencesForDb(storedPatch),
+            dataJson: JSON.stringify(storedPatch),
             updatedAt,
           },
         });
@@ -171,7 +166,7 @@ export async function PUT(req: NextRequest) {
     }
 
     const mergedPatch = { ...existingPatch, ...patch };
-    const dataJson = serializePreferencesForDb(mergedPatch);
+    const dataJson = JSON.stringify(mergedPatch);
     const updatedAt = nowTimestampMs();
 
     await db

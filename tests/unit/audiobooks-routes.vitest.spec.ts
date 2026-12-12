@@ -43,7 +43,6 @@ vi.mock('@openreader/database/schema', () => ({
 
 const authUser = { user: { id: 'authUserId', isAnonymous: 'isAnonymous' } };
 vi.mock('@openreader/database/schema-auth-sqlite', () => authUser);
-vi.mock('@openreader/database/schema-auth-postgres', () => authUser);
 
 vi.mock('@openreader/database', () => {
   const matches = (filters: Array<[string, unknown]>) => (row: Record<string, unknown>) => (

@@ -13,7 +13,6 @@ const databasePath = join(directory, 'desktop.db');
 const originalEnv = {
   path: process.env.SQLITE_DB_PATH,
   token: process.env.DESKTOP_LAUNCH_TOKEN,
-  postgres: process.env.POSTGRES_URL,
   rateLimit: process.env.DISABLE_AUTH_RATE_LIMIT,
   baseUrl: process.env.BASE_URL,
 };
@@ -57,11 +56,10 @@ async function loadAuth(token: string | undefined): Promise<void> {
 
 beforeAll(async () => {
   process.env.SQLITE_DB_PATH = databasePath;
-  delete process.env.POSTGRES_URL;
   process.env.DISABLE_AUTH_RATE_LIMIT = 'true';
   // Vite exposes its own BASE_URL ('/') to test workers.
   process.env.BASE_URL = 'http://localhost:3003';
-  await runMigrations({ cwd: directory, env: { ...process.env, SQLITE_DB_PATH: databasePath, POSTGRES_URL: '' } });
+  await runMigrations({ cwd: directory, env: { ...process.env, SQLITE_DB_PATH: databasePath } });
 });
 
 afterAll(async () => {
@@ -69,7 +67,6 @@ afterAll(async () => {
   for (const [name, value] of [
     ['SQLITE_DB_PATH', originalEnv.path],
     ['DESKTOP_LAUNCH_TOKEN', originalEnv.token],
-    ['POSTGRES_URL', originalEnv.postgres],
     ['DISABLE_AUTH_RATE_LIMIT', originalEnv.rateLimit],
     ['BASE_URL', originalEnv.baseUrl],
   ] as const) {

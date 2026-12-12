@@ -5,8 +5,7 @@ import { extendOAuthProvider, getOAuthProviderApi, oauthDeviceAuthorization, oau
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
 import { runInDbTransaction } from '@openreader/database/run-in-transaction';
-import * as sqlite from '@openreader/database/schema-auth-sqlite';
-import * as postgres from '@openreader/database/schema-auth-postgres';
+import { deviceCode, oauthConsent } from '@openreader/database/schema-auth-sqlite';
 import { oauthStringArray } from './oauth-values';
 import { OAUTH_SCOPES } from '@/lib/shared/api-scopes';
 
@@ -36,8 +35,6 @@ function assertRegistrationLimits(body: Record<string, unknown> | undefined) {
 
 /** Narrow the pending code and persist consent before the provider can redeem it. */
 async function approveDeviceGrant(userCode: string, userId: string, selection: string | null, resource: string) {
-  const usingPostgres = Boolean(process.env.POSTGRES_URL);
-  const { deviceCode, oauthConsent } = usingPostgres ? postgres : sqlite;
   const invalid = (description: string) => new APIError('BAD_REQUEST', {
     error: 'invalid_request', error_description: description,
   });
@@ -66,14 +63,13 @@ async function approveDeviceGrant(userCode: string, userId: string, selection: s
     if (!approved) throw invalid('This device code cannot be approved.');
     const where = and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, code.clientId));
     const [consent] = await tx.select({ id: oauthConsent.id }).from(oauthConsent).where(where).limit(1);
-    const encode = (values: string[]) => usingPostgres ? values : JSON.stringify(values);
     if (consent) {
       // Replace the complete grant with exactly the selected public API scopes.
       await tx.update(oauthConsent).set({
-        scopes: encode(scopes), resources: encode([resource]), updatedAt: now,
+        scopes: JSON.stringify(scopes), resources: JSON.stringify([resource]), updatedAt: now,
       }).where(eq(oauthConsent.id, consent.id));
     } else await tx.insert(oauthConsent).values({ id: randomUUID(), userId, clientId: code.clientId,
-      scopes: encode(scopes), resources: encode([resource]), createdAt: now, updatedAt: now });
+      scopes: JSON.stringify(scopes), resources: JSON.stringify([resource]), createdAt: now, updatedAt: now });
   });
 }
 

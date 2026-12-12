@@ -72,10 +72,10 @@ async function principal(token: string, scope: 'documents:read' | 'documents:wri
   return resolveApiPrincipal(new NextRequest(`${resource}/me`, { headers: { authorization: `Bearer ${token}` } }), scope);
 }
 beforeAll(async () => {
-  process.env.SQLITE_DB_PATH = databasePath; delete process.env.POSTGRES_URL; delete process.env.DESKTOP_LAUNCH_TOKEN;
+  process.env.SQLITE_DB_PATH = databasePath; delete process.env.DESKTOP_LAUNCH_TOKEN;
   process.env.BASE_URL = origin; process.env.DISABLE_AUTH_RATE_LIMIT = 'true';
   process.env.AUTH_SECRET = 'oauth-disposable-test-secret-at-least-32-characters';
-  await runMigrations({ cwd: directory, env: { ...process.env, POSTGRES_URL: '', SQLITE_DB_PATH: databasePath } });
+  await runMigrations({ cwd: directory, env: { ...process.env, SQLITE_DB_PATH: databasePath } });
   // Rows as an instance seeded them before the reader scopes existed.
   const seeded = new Database(databasePath);
   for (const identifier of [resource, removedMcpResource]) seeded.prepare('insert into oauth_resource (id, identifier, name, access_token_ttl, allowed_scopes, disabled, created_at, updated_at, policy_version) values (?, ?, ?, 900, ?, 0, 0, 0, 1)')
@@ -95,7 +95,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await closeAppDatabase();
-  for (const key of ['SQLITE_DB_PATH', 'POSTGRES_URL', 'DESKTOP_LAUNCH_TOKEN', 'BASE_URL', 'DISABLE_AUTH_RATE_LIMIT', 'AUTH_SECRET']) {
+  for (const key of ['SQLITE_DB_PATH', 'DESKTOP_LAUNCH_TOKEN', 'BASE_URL', 'DISABLE_AUTH_RATE_LIMIT', 'AUTH_SECRET']) {
     if (original[key] === undefined) delete process.env[key]; else process.env[key] = original[key];
   }
   rmSync(directory, { recursive: true, force: true });

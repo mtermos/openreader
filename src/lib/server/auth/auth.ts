@@ -7,8 +7,7 @@ import { db } from "@openreader/database";
 import { getRequiredAuthEnv } from "@/lib/server/auth/config";
 import { configuredDesktopLaunchToken } from '@/lib/server/auth/desktop-launch-token';
 import { localOwnerSession } from '@/lib/server/auth/local-owner';
-import * as authSchemaSqlite from "@openreader/database/schema-auth-sqlite";
-import * as authSchemaPostgres from "@openreader/database/schema-auth-postgres";
+import * as authSchema from "@openreader/database/schema-auth-sqlite";
 import { trustedOriginsFromEnv } from "@/lib/shared/urls";
 import { oauthPlugins } from '@/lib/server/auth/oauth';
 
@@ -25,7 +24,6 @@ function envFlagEnabled(name: string, defaultValue: boolean): boolean {
   return defaultValue;
 }
 
-const authSchema = process.env.POSTGRES_URL ? authSchemaPostgres : authSchemaSqlite;
 const requiredAuthEnv = getRequiredAuthEnv();
 // Desktop shell only. Unset everywhere else, so the token exchange route is absent.
 const desktopLaunchToken = configuredDesktopLaunchToken();
@@ -37,7 +35,7 @@ const desktopLaunchToken = configuredDesktopLaunchToken();
 const createAuth = () => betterAuth({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   database: drizzleAdapter(db as any, {
-    provider: process.env.POSTGRES_URL ? "pg" : "sqlite",
+    provider: "sqlite",
     schema: authSchema as Record<string, unknown>,
   }),
   secret: requiredAuthEnv.authSecret,
