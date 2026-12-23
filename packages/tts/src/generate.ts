@@ -404,6 +404,7 @@ function resolveTTSRequest(input: ServerTTSRequest): ResolvedServerTTSRequest {
 function makeCacheKey(input: {
   referenceAudio?: import('./cloned-voices').VoiceReferenceAudio;
   provider: string;
+  baseUrl?: string;
   model: string | null | undefined;
   voice: string | undefined;
   speed: number;
@@ -417,6 +418,8 @@ function makeCacheKey(input: {
   const canonical = {
     ...(input.referenceAudio ? { referenceHash: createHash('sha256').update(JSON.stringify(input.referenceAudio)).digest('hex') } : {}),
     provider: input.provider,
+    // Two servers of one type can share a model and voice name and sound different.
+    ...(input.baseUrl ? { baseUrl: input.baseUrl } : {}),
     model: input.model || '',
     voice: input.voice || '',
     speed: input.speed,
@@ -436,6 +439,7 @@ export function buildTTSCacheKey(request: ServerTTSRequest): string {
   return makeCacheKey({
     referenceAudio: resolved.referenceAudio,
     provider: resolved.provider,
+    baseUrl: resolved.baseUrl,
     model: resolved.model,
     voice: resolved.voice,
     speed: resolved.speed,
@@ -1035,6 +1039,7 @@ export async function generateTTSBuffer(
   const cacheKey = makeCacheKey({
     referenceAudio: resolved.referenceAudio,
     provider: resolved.provider,
+    baseUrl: resolved.baseUrl,
     model: resolved.model,
     voice: resolved.voice,
     speed: resolved.speed,

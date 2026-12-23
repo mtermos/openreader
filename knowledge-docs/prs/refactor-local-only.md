@@ -17,7 +17,7 @@ when the PR merges.
   navigation. Tests can no longer each own a separate user, so decide how specs
   isolate their data under the one owner. Then check every spec that covered
   accounts, guests or sign-in (`signed-out-visit.spec.ts`, `oauth-clients.spec.ts`,
-  `browser-extension-*`). Update `knowledge-docs/BROWSER_TESTING.md` (its status
+  `study-playback.spec.ts`, `browser-extension-*`). Update `knowledge-docs/BROWSER_TESTING.md` (its status
   note and isolation rule) and the AGENTS.md checkpoint with the new
   Playwright count. Run the complete matrix.
 

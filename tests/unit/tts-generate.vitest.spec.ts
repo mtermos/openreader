@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
@@ -209,5 +211,42 @@ describe('local Kokoro provider', () => {
       { text: 'local kokoro with an engine', voice: 'af_heart(0.7)+bf_emma(0.3)', speed: 1.25 },
       expect.any(AbortSignal),
     );
+  });
+});
+
+describe('OpenAI-compatible servers', () => {
+  test('two servers sharing a model and voice name never share audio', async () => {
+    // Silent 44.1 kHz mono 128 kbps frames; the length says which server spoke.
+    const frame = Buffer.alloc(417);
+    frame.set([0xff, 0xfb, 0x90, 0xc4]);
+    const start = async (frames: number) => {
+      const audio = Buffer.concat(Array.from({ length: frames }, () => frame));
+      let requests = 0;
+      const server = createServer((request, response) => {
+        requests += 1;
+        request.resume();
+        request.on('end', () => response.writeHead(200, { 'content-type': 'audio/mpeg' }).end(audio));
+      });
+      await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+      return {
+        baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+        requests: () => requests,
+        stop: () => new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections(); }),
+      };
+    };
+    const [first, second] = await Promise.all([start(40), start(160)]);
+    const speak = async (baseUrl: string) => (await generateTTSBuffer({
+      text: 'The same sentence on two servers.', voice: 'alloy', speed: 1, format: 'mp3', model: 'tts-1',
+      provider: 'custom-openai', apiKey: 'test', baseUrl,
+    })).length;
+    try {
+      const short = await speak(first.baseUrl);
+      expect(await speak(second.baseUrl)).toBeGreaterThan(short * 2);
+      // The cache still serves a repeat of the same request.
+      expect(await speak(first.baseUrl)).toBe(short);
+      expect(first.requests()).toBe(1);
+    } finally {
+      await Promise.all([first.stop(), second.stop()]);
+    }
   });
 });
