@@ -145,7 +145,7 @@ Current Playwright policy:
   one playback journey runs per browser.
 - True playback cases do not run in GitHub CI because CI lacks the external TTS
   service; ordinary browser journeys still run there.
-- As of 2026-12-11 the expected clean result is 2309 Vitest tests and 157 local
+- As of 2026-12-23 the expected clean result is 2329 Vitest tests and 159 local
   Playwright cases (bootstrap setup plus Chromium/WebKit journeys, including the
   playback cases). Treat the counts as a checkpoint, not a rule preventing
   legitimate new coverage.
@@ -295,8 +295,9 @@ caused conflicts, high CPU, misleading failures, and overheating.
 
 - Public API phases 1 to 5.5 are on `main` (#210, #212, #216; contract in
   `knowledge-docs/PUBLIC_API.md`), and production has every migration through 0029
-  (`end_segment_*` bookmark columns for highlights). Main adds 0030 (precise highlights)
-  and 0031 (`user_onboarding.setup_check_seen_version`); confirm with the owner
+  (`end_segment_*` bookmark columns for highlights). Main adds 0030 (precise highlights),
+  0031 (`user_onboarding.setup_check_seen_version`) and 0032
+  (`user_document_progress.cached_remaining_ms`); confirm with the owner
   which are applied before a deploy. Phase 6, the Chrome extension, is still only planned.
 - Connected apps and the MCP also run on desktop, managed from a Connected apps
   settings tab (#258); `knowledge-docs/DESKTOP_SINGLE_OWNER.md` has the details.

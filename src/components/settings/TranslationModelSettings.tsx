@@ -1,15 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useAuthSession } from '@/hooks/useAuthSession';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useSharedProviders } from '@/hooks/useSharedProviders';
 import { Button, Input, Section, SegmentedControl, Select, SettingRow } from '@/components/ui';
 import { normalizeTranslationModel, translationProviderKind, type TranslationModel } from '@/lib/shared/translation-model';
 
-/** The translation model uses the same on-this-machine or API-key choice as a voice. */
+/**
+ * The translation model uses the same on-this-machine or API-key choice as a
+ * voice. "This machine" is the server, so only an administrator is offered it.
+ */
 export function TranslationModelSettings() {
   const { translationModel, updateConfigKey } = useConfig();
   const { providers } = useSharedProviders();
+  const { data: session } = useAuthSession();
+  const isAdmin = Boolean((session?.user as { isAdmin?: boolean } | undefined)?.isAdmin);
   const [draft, setDraft] = useState<TranslationModel>(translationModel);
   const [message, setMessage] = useState('');
   const chatProviders = providers.filter((provider) => translationProviderKind(provider.providerType));
@@ -20,8 +26,10 @@ export function TranslationModelSettings() {
     setDraft(translationModel);
   }, [savedKey, translationModel]);
 
+  const placement = isAdmin ? draft.placement : 'api';
+
   const save = () => {
-    const next = normalizeTranslationModel(draft);
+    const next = normalizeTranslationModel({ ...draft, placement });
     void updateConfigKey('translationModel', next).then(() => {
       setDraft(next);
       setMessage('Saved');
@@ -32,24 +40,28 @@ export function TranslationModelSettings() {
     <Section title="Translation model" variant="group">
       <SettingRow
         stacked
-        label="Where it runs"
-        description="The same model can run on this machine or with an API key. A local model is a loopback server. An API key stays on the server."
+        label={isAdmin ? 'Where it runs' : 'Model'}
+        description={isAdmin
+          ? 'The same model can run on this machine or with an API key. A local model is a loopback address of the server. An API key stays on the server.'
+          : 'Suggested translations use a provider your administrator added. They count toward your speech character limit.'}
       >
         <div className="flex flex-col gap-2">
-          <SegmentedControl
-            ariaLabel="Where the translation model runs"
-            className="grid-flow-col justify-self-start self-start"
-            value={draft.placement}
-            options={[{ value: 'local', label: 'This machine' }, { value: 'api', label: 'API key' }]}
-            onChange={(placement) => setDraft({ ...draft, placement })}
-          />
+          {isAdmin ? (
+            <SegmentedControl
+              ariaLabel="Where the translation model runs"
+              className="grid-flow-col justify-self-start self-start"
+              value={placement}
+              options={[{ value: 'local', label: 'This machine' }, { value: 'api', label: 'API key' }]}
+              onChange={(next) => setDraft({ ...draft, placement: next })}
+            />
+          ) : null}
           <Input
             aria-label="Translation model"
             value={draft.model}
             placeholder="Model"
             onChange={(event) => setDraft({ ...draft, model: event.target.value })}
           />
-          {draft.placement === 'local' ? (
+          {placement === 'local' ? (
             <Input
               aria-label="Local translation address"
               value={draft.baseUrl}

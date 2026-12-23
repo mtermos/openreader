@@ -37,8 +37,10 @@ Rules:
   journey, and never injects storage, cookies, sessions or API state.
 - Today's helpers are `tests/e2e/support/onboarding.ts` (fresh anonymous
   context to an empty library), `upload.ts` (open the library chooser and pick
-  files) and `admin.ts`. `anonymous-entry.spec.ts` and `supported-upload.spec.ts`
-  keep their journeys inline because those journeys are what they test.
+  files), `selection.ts` (select a passage with the mouse), `speech-server.ts`
+  (a loopback speech and chat provider) and `admin.ts`. `anonymous-entry.spec.ts`
+  and `supported-upload.spec.ts` keep their journeys inline because those
+  journeys are what they test.
 - Flakes are product bugs: reproduce with `--repeat-each` and root-cause them.
   Do not add retries or loosen assertions.
 
@@ -55,6 +57,11 @@ Rules:
   and `playback-webkit`). Each project has `workers: 1`, so a browser runs one
   playback journey at a time. These projects are local-only: CI has no TTS
   service.
+- `study-playback.spec.ts` also generates and plays real audio, in the ordinary
+  projects and in CI. It adds its own provider that points at `speech-server.ts`,
+  so it needs no TTS service: the voice is silence of a known length. Use that
+  server for a journey that needs real playback but not a real voice. Voice
+  quality and word timing still belong to the playback projects.
 - Playwright owns its stack (`pnpm build`, then `pnpm start` on port 3003, with
   state under `tests/results/runtime`). Never start a manual stack alongside
   it, and confirm port 3003 is free afterwards.
