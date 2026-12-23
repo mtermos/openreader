@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { normalizeVoiceCustomization } from '@openreader/tts/voice-customization';
 import { useConfig } from '@/contexts/ConfigContext';
+import { useRuntimeConfig } from '@/contexts/RuntimeConfigContext';
 import { useTTS, useTTSHighlight } from '@/contexts/TTSContext';
 import { ReaderSidebarShell } from '@/components/reader/ReaderSidebarShell';
 import { BookIcon } from '@/components/icons/Icons';
-import { Button, RangeField, Section } from '@/components/ui';
+import { Button, RangeField, Section, Select, SelectOptionDetail } from '@/components/ui';
+import { isSameModelChoice, listTtsModelChoices, type TtsModelChoice } from '@/lib/client/settings/tts-settings';
 import { SELECTION_PREVIEW_KEY, VoicePicker, VoicePreviewButton, type VoicePickerPreview } from '@/components/player/VoicePicker';
 import { useSharedProviders } from '@/hooks/useSharedProviders';
 import { useVoicePreview } from '@/hooks/audio/useVoicePreview';
@@ -14,6 +16,7 @@ import { getTtsLanguageCompatibilityWarnings, resolveTtsLanguage } from '@openre
 import { resolveTtsProviderModelPolicy } from '@openreader/tts/provider-policy';
 import {
   describePendingVoiceChanges,
+  displayVoiceName,
   formatModelSpeed,
   pendingVoiceSettings,
   type VoicePickPolicy,
@@ -55,31 +58,52 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
   } = useTTS();
   const ttsInstructions = bookProviderScoped ? playbackPlanPayload?.settings.ttsInstructions : globalInstructions;
   const ttsModelOptions = bookProviderScoped ? playbackPlanPayload?.settings.ttsModelOptions : globalModelOptions;
-  const favorites = useVoiceFavorites(providerRef, ttsModel);
+  const { showAllProviderModels } = useRuntimeConfig();
   const { currentSentence } = useTTSHighlight();
   const { providers } = useSharedProviders();
   const cachedVoices = useCachedVoices(documentId, isOpen);
-  const { voicesUnreachable } = useVoiceManagement(providerRef, providerType, ttsModel);
   // A cached voice on another provider or model is its own pending change:
   // applying it switches the provider for every book.
   const [elsewherePick, setElsewherePick] = useState<CachedVoiceResource | null>(null);
+  // Another model picked here is a draft too: its voices replace the list, and
+  // Apply switches to it with the chosen voice in one restart.
+  const [modelPick, setModelPick] = useState<TtsModelChoice | null>(null);
+  const target = modelPick ?? { providerRef, providerType, ttsModel };
+  const modelChoices = useMemo(() => listTtsModelChoices({
+    sharedProviders: providers,
+    showAllProviderModels,
+    current: { providerRef, providerType, ttsModel },
+  }), [providerRef, providerType, providers, showAllProviderModels, ttsModel]);
+  const favorites = useVoiceFavorites(target.providerRef, target.ttsModel);
+  const { availableVoices: targetVoices, voicesUnreachable } = useVoiceManagement(target.providerRef, target.providerType, target.ttsModel);
+  const voices = modelPick ? targetVoices : availableVoices;
   const policy = useMemo(
     () => resolveTtsProviderModelPolicy({ providerRef, providerType, model: ttsModel }),
     [providerRef, providerType, ttsModel],
   );
+  const targetPolicy = useMemo(
+    () => resolveTtsProviderModelPolicy({ providerRef: target.providerRef, providerType: target.providerType, model: target.ttsModel }),
+    [target.providerRef, target.providerType, target.ttsModel],
+  );
   const pickPolicy: VoicePickPolicy = useMemo(() => ({
-    multi: policy.isKokoroModel && policy.maxVoices > 1,
-    maxVoices: policy.maxVoices,
-  }), [policy.isKokoroModel, policy.maxVoices]);
+    multi: targetPolicy.isKokoroModel && targetPolicy.maxVoices > 1,
+    maxVoices: targetPolicy.maxVoices,
+  }), [targetPolicy.isKokoroModel, targetPolicy.maxVoices]);
 
   const applied: VoiceSettingsDraft = useMemo(() => ({
     voice: appliedVoice || '',
     nativeSpeed: policy.supportsNativeModelSpeed ? voiceSpeed : 1,
   }), [appliedVoice, policy.supportsNativeModelSpeed, voiceSpeed]);
-  // Only explicit picks are stored; an untouched field follows the applied value.
+  // Only explicit picks are stored; an untouched field follows the applied value,
+  // or on another model the closest it offers.
   const [edits, setEdits] = useState<Partial<VoiceSettingsDraft>>({});
-  const draft: VoiceSettingsDraft = { ...applied, ...edits };
-  const pending = elsewherePick ? null : pendingVoiceSettings(applied, draft);
+  const draft: VoiceSettingsDraft = modelPick
+    ? {
+      voice: edits.voice ?? (voices.includes(applied.voice) ? applied.voice : voices[0] ?? ''),
+      nativeSpeed: edits.nativeSpeed ?? (targetPolicy.supportsNativeModelSpeed ? Math.min(voiceSpeed, targetPolicy.maxNativeModelSpeed) : 1),
+    }
+    : { ...applied, ...edits };
+  const pending = elsewherePick || modelPick ? null : pendingVoiceSettings(applied, draft);
   const clonedNames = useClonedVoiceNames(applied.voice, draft.voice);
   const pendingLines = describePendingVoiceChanges(applied, draft, clonedNames);
 
@@ -89,7 +113,14 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
   const discard = useCallback(() => {
     setEdits({});
     setElsewherePick(null);
+    setModelPick(null);
   }, []);
+  const pickModel = (choice: TtsModelChoice) => {
+    stopPreview();
+    setEdits({});
+    setElsewherePick(null);
+    setModelPick(isSameModelChoice(choice, { providerRef, ttsModel }) ? null : choice);
+  };
   const close = useCallback(() => {
     stopPreview();
     discard();
@@ -107,6 +138,7 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
   }, [isOpen, stopPreview]);
 
   const pickCached = (entry: CachedVoiceResource) => {
+    setModelPick(null);
     if (entry.provider === providerRef && entry.model === ttsModel) {
       setElsewherePick(null);
       setEdits({ voice: entry.voice, ...(policy.supportsNativeModelSpeed ? { nativeSpeed: entry.modelSpeed } : {}) });
@@ -121,8 +153,8 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
   };
 
   const languageWarnings = getTtsLanguageCompatibilityWarnings({
-    model: ttsModel,
-    providerType: policy.providerType,
+    model: target.ttsModel,
+    providerType: targetPolicy.providerType,
     voice: draft.voice,
     configuredLanguage: documentLanguage,
     documentLanguage: detectedDocumentLanguage,
@@ -132,14 +164,15 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
   const playPreview = (key: string, voice: string) => {
     void preview.play(key, {
       settings: {
-        providerRef,
-        providerType,
-        ttsModel,
-        ...(providerType === 'openrouter' && ttsModelOptions ? { ttsModelOptions } : {}),
+        providerRef: target.providerRef,
+        providerType: target.providerType,
+        ttsModel: target.ttsModel,
+        // Switching models clears the instructions and options saved for this one.
+        ...(!modelPick && providerType === 'openrouter' && ttsModelOptions ? { ttsModelOptions } : {}),
         voice,
         nativeSpeed: draft.nativeSpeed,
         voiceCustomization: normalizeVoiceCustomization({ ...voiceCustomization, ...bookSpeechSettings.voiceCustomization }),
-        ...(policy.supportsInstructions && ttsInstructions ? { ttsInstructions } : {}),
+        ...(!modelPick && policy.supportsInstructions && ttsInstructions ? { ttsInstructions } : {}),
         language: resolveTtsLanguage({ configuredLanguage: documentLanguage, documentLanguage: detectedDocumentLanguage, voice }),
       },
       text: buildVoicePreviewText({ currentSentence, documentLanguage: documentLanguage === 'auto' ? detectedDocumentLanguage : documentLanguage, voice }),
@@ -149,16 +182,24 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
   const pickerPreview: VoicePickerPreview = { state: preview.state, play: playPreview, stop: stopPreview };
 
   const apply = () => {
-    if (!pending && !elsewherePick) return;
+    if (!pending && !elsewherePick && !modelPick) return;
     stopPreview();
-    setBookVoiceAndRestart(elsewherePick ? cachedVoiceChange(elsewherePick, providers) : pending!);
+    setBookVoiceAndRestart(elsewherePick
+      ? cachedVoiceChange(elsewherePick, providers)
+      : modelPick
+        ? {
+          voice: draft.voice,
+          nativeSpeed: draft.nativeSpeed,
+          target: { providerRef: modelPick.providerRef, providerType: modelPick.providerType, ttsModel: modelPick.ttsModel },
+        }
+        : pending!);
     discard();
   };
 
   const elsewhereName = elsewherePick
     ? `${providers.find((entry) => entry.slug === elsewherePick.provider)?.displayName || elsewherePick.provider} · ${elsewherePick.model}`
     : '';
-  const footer = pending || elsewherePick ? (
+  const footer = pending || elsewherePick || modelPick ? (
     <div className="border-t border-line-soft bg-surface-solid px-4 py-3" role="region" aria-label="Pending voice changes">
       <ul className="mb-2.5 space-y-0.5 text-xs text-soft">
         {elsewherePick
@@ -166,18 +207,27 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
             <li>Provider {providerName} · {ttsModel} → {elsewhereName}</li>
             <li>Voice {elsewherePick.name}</li>
           </>
-          : pendingLines.map((line) => <li key={line}>{line}</li>)}
+          : modelPick
+            ? <>
+              <li>Model {providerName} · {ttsModel} → {modelPick.providerName} · {modelPick.modelName}</li>
+              <li>Voice {displayVoiceName(draft.voice, clonedNames) || 'none'}</li>
+            </>
+            : pendingLines.map((line) => <li key={line}>{line}</li>)}
       </ul>
       <p className="mb-2.5 text-[11px] text-faint">
         {elsewherePick
           ? bookProviderScoped ? 'Uses cached audio. Only this book changes.' : 'Uses the cached audio. Your provider and model change for all books.'
-          : 'Applying regenerates audio from the current position.'}
+          : modelPick
+            ? bookProviderScoped
+              ? 'Only this book changes. Applying regenerates audio from the current position.'
+              : 'Your provider and model change for all books. Applying regenerates audio from the current position.'
+            : 'Applying regenerates audio from the current position.'}
       </p>
       <div className="flex gap-2">
         <Button variant="secondary" size="md" className="flex-1" onClick={discard}>
           Discard
         </Button>
-        <Button variant="primary" size="md" className="flex-1" onClick={apply} disabled={isProcessing}>
+        <Button variant="primary" size="md" className="flex-1" onClick={apply} disabled={isProcessing || (modelPick !== null && !draft.voice)}>
           Apply
         </Button>
       </div>
@@ -218,19 +268,43 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
             </Button>
           )}
         </div>
+        {modelChoices.length > 1 && (
+          <Section title="Model" variant="group">
+            <Select
+              aria-label="Model"
+              value={modelChoices.find((choice) => isSameModelChoice(choice, target))}
+              options={modelChoices}
+              disabled={isProcessing}
+              getOptionKey={(choice) => `${choice.providerRef}\n${choice.ttsModel}`}
+              renderValue={(choice) => (
+                <span className="block">
+                  <span className="block truncate">{choice.modelName}</span>
+                  <span className="block truncate text-xs text-soft">{choice.providerName}</span>
+                </span>
+              )}
+              renderOption={(choice, { selected }) => (
+                <span className={`block ${selected ? 'font-medium' : 'font-normal'}`}>
+                  <span className="block truncate">{choice.modelName}</span>
+                  <SelectOptionDetail className="truncate">{choice.providerName}</SelectOptionDetail>
+                </span>
+              )}
+              onChange={pickModel}
+            />
+          </Section>
+        )}
         <CachedVoiceList
           voices={cachedVoices}
-          current={{ providerRef, ttsModel, voice: draft.voice, nativeSpeed: draft.nativeSpeed }}
+          current={{ providerRef: target.providerRef, ttsModel: target.ttsModel, voice: draft.voice, nativeSpeed: draft.nativeSpeed }}
           onPick={pickCached}
           disabled={isProcessing}
         />
-        {policy.supportsNativeModelSpeed && (
+        {targetPolicy.supportsNativeModelSpeed && (
           <Section title="Model speed" variant="group">
             <RangeField
               label="Model speed"
               value={draft.nativeSpeed}
               min={0.5}
-              max={policy.maxNativeModelSpeed}
+              max={targetPolicy.maxNativeModelSpeed}
               step={0.1}
               formatter={formatModelSpeed}
               description="Changes how fast the voice speaks and regenerates audio. Playback speed in the player applies instantly."
@@ -245,7 +319,7 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
           subtitle={pickPolicy.multi && Number.isFinite(pickPolicy.maxVoices)
             ? `Select up to ${pickPolicy.maxVoices} voices to blend them.`
             : pickPolicy.multi ? 'Select several voices to blend them.' : undefined}
-          action={availableVoices.length > 0 ? (
+          action={voices.length > 0 ? (
             <span className="flex items-center gap-1.5">
               <span>Preview selection</span>
               <VoicePreviewButton
@@ -260,21 +334,21 @@ export function VoiceSidebar({ isOpen, onClose, pdf = false }: { isOpen: boolean
         >
           {/* Remounting on open starts each visit with an empty search. */}
           <VoicePicker
-            cloning={{ providerRef, providerType, model: ttsModel, beforeCapture: pause }}
-            allowCustomVoice={policy.isResolvedProviderType && policy.providerType !== 'kokoro-local'}
+            cloning={{ providerRef: target.providerRef, providerType: target.providerType, model: target.ttsModel, beforeCapture: pause }}
+            allowCustomVoice={targetPolicy.isResolvedProviderType && targetPolicy.providerType !== 'kokoro-local'}
             favorites={favorites}
-            key={isOpen ? 'open' : 'closed'}
-            voices={availableVoices}
+            key={`${isOpen ? 'open' : 'closed'}\n${target.providerRef}\n${target.ttsModel}`}
+            voices={voices}
             value={draft.voice}
             onChange={(voice) => editDraft({ voice })}
             pickPolicy={pickPolicy}
-            groupByLanguage={policy.isKokoroModel}
+            groupByLanguage={targetPolicy.isKokoroModel}
             preview={pickerPreview}
             notices={<>
               {voicesUnreachable && (
-                <p className="text-xs text-warning">{providerName} did not answer, so these are its standard voices and may not all work.</p>
+                <p className="text-xs text-warning">{modelPick?.providerName ?? providerName} did not answer, so these are its standard voices and may not all work.</p>
               )}
-              {policy.providerType === 'fish-audio' && draft.voice === 'default' && (
+              {targetPolicy.providerType === 'fish-audio' && draft.voice === 'default' && (
                 <p className="text-xs text-warning">Select a named voice and Apply to keep narration consistent across passages.</p>
               )}
               {languageWarnings.map((warning) => (
