@@ -44,18 +44,26 @@ Saved words, phrases, scores, and review dates are account preferences (`wordBan
 
 - The study languages and the hover notes save as they are changed.
 - A word is added with its translation and an optional sentence. Score, review date, and knowledge are never typed in: reviews set them.
-- **Import a list** reads a text file with one `word<tab>translation` (or `word - translation`, `word;translation`) per line. A word already in the bank keeps its saved copy and its review history (`importWordList`).
+- **Import a list** reads a text file with one `word<tab>translation` (or `word - translation`) per line. A word already in the bank keeps its saved copy and its review history (`importWordList`).
 - The list can be searched, ignoring case and accents, and filtered by knowledge. Clicking a word's knowledge badge steps it from new to learning to mastered and back.
 - **Download** offers the plain text, the cloze sheet (each saved word blanked in its sentence, answers after the prompts), and an Anki deck: tab-separated text Anki imports as it is, the word in front, the translation and the sentence behind (`ankiDeckText`).
 - **Daily review** asks the due words either typed or as cards. A card shows the word, then the answer, and "I knew it" or "Not yet" scores it like a typed answer. The panel shows how many words are new, learning, and mastered.
 
 Hovering a French false friend shows the real sense. Hovering an English or French cognate shows the shared sense, and a false friend is never also a cognate. Hover notes share one tooltip (`src/lib/client/reader-tip.ts`) styled from the app theme.
 
+## Sentence translations
+
+**Translate**, beside Highlight on a selection, opens a form with one box per target language. A saved translation or known words fill it in, and a translation model suggests the rest without replacing anything already written. The form keeps the passage it was opened for (`SentenceTranslationForm`): writing in it clears the page's selection, which neither closes it nor changes what is saved. A refused suggestion, such as a limit, shows its reason in the form.
+
+Saved translations (`sentenceTranslations`) are what Side by side, the paragraph replay, and the bilingual audiobook speak.
+
+All study data is account preferences in one row. `PUT /api/user/state/preferences` merges each change into the row as stored and writes only if nothing wrote it in between, so two tabs or devices each keep what they saved.
+
 ## Translation model
 
 `/api/translate` translates one passage with the account's translation model.
 
-- A model **on this machine** is a loopback address of the server. Only an administrator may use it, because on a shared install any other account could have the server call services beside the app. Desktop's single owner is an administrator.
+- A model **on this machine** is a loopback address of the server. Only an administrator may use it, or is offered it in Settings, because on a shared install any other account could have the server call services beside the app. Desktop's single owner is an administrator.
 - A model **with a provider** spends the shared provider key. It needs a full account, not a guest, and its characters count against the `tts_synthesis` character limit.
 - The upstream status is logged and never returned.
 

@@ -84,6 +84,9 @@ export function useAudiobookExport(input: {
   const exportKeyRef = useLatestRef(exportKey);
   const snapshotRef = useLatestRef(snapshot);
   const isOpenRef = useLatestRef(isOpen);
+  // Callers pass a new function on each render. `exportKey` says when it is a
+  // new export; the function's identity must not, or loading would repeat itself.
+  const resolveRef = useLatestRef(resolve);
   const requestControllerRef = useRef<AbortController | null>(null);
   const lastRefreshAtRef = useRef(0);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -116,7 +119,7 @@ export function useAudiobookExport(input: {
     if (!options?.quiet) setPendingAction(action);
     try {
       const includeProgress = options?.includeProgress ?? Boolean(options?.quiet);
-      const next = await resolve({
+      const next = await resolveRef.current({
         format,
         speed,
         action,
@@ -159,7 +162,7 @@ export function useAudiobookExport(input: {
         }
       }
     }
-  }, [exportKeyRef, format, resolve, snapshotRef, speed]);
+  }, [exportKeyRef, format, resolveRef, snapshotRef, speed]);
 
   const refresh = useCallback(() => run('resolve', { quiet: true, includeProgress: false, urgent: true }), [run]);
   const refreshDetails = useCallback(() => run('resolve', { quiet: true, includeProgress: true }), [run]);

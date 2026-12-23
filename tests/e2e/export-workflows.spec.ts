@@ -201,6 +201,8 @@ test('downloads account data and an already-completed audiobook export', async (
   filePhase = 'uploading';
   await expect(exportSidebar.getByText('Uploading file', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(exportSidebar.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+  // Live progress comes from the stream. An open panel must not keep asking.
+  expect(resolveActions.length, resolveActions.join()).toBeLessThanOrEqual(4);
   filePhase = 'ready';
   await expect(exportSidebar.getByText('Ready', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(exportSidebar.getByText(/1 segment could not be narrated/)).toBeVisible();

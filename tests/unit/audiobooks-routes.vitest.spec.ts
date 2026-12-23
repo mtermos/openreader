@@ -17,6 +17,7 @@ const hoisted = vi.hoisted(() => ({
   plan: vi.fn(),
   readPlan: vi.fn(),
   storageLimit: vi.fn(),
+  consumeUsage: vi.fn(),
   findPlan: vi.fn(),
   ensurePdf: vi.fn(),
   settingsHash: vi.fn(),
@@ -111,6 +112,7 @@ vi.mock('@/lib/server/reader/playback', () => ({
 }));
 
 vi.mock('@/lib/server/tts/playback-plans', () => ({ readTtsPlaybackPlanArtifact: hoisted.readPlan }));
+vi.mock('@/lib/server/compute-limits/usage', () => ({ consumeComputeUsage: hoisted.consumeUsage }));
 vi.mock('@/lib/server/storage/usage', () => ({ storageLimit: hoisted.storageLimit }));
 vi.mock('@/lib/server/storage/s3', () => ({ getS3Config: () => ({ prefix: 'openreader' }) }));
 const planKey = () => `openreader/tts_playback_plan_v1/doc-1/1/${hoisted.readerType.value}/abcdef12.json`;
@@ -163,7 +165,7 @@ vi.mock('@/lib/server/tts/playback-request', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/server/tts/playback-request')>(),
   buildTtsPlaybackPlanningInput: vi.fn(async (parsed: unknown) => ({
     settingsHash: hoisted.settingsHash(parsed),
-    settingsJson: {},
+    settingsJson: '{}',
     planning: { selectedOrdinal: 0 },
   })),
 }));
@@ -293,9 +295,10 @@ describe('/api/v1/documents/[id]/audiobooks', () => {
       hoisted.resolveSession, hoisted.resolveArtifact, hoisted.createPlayback, hoisted.createArtifact,
       hoisted.createAdmitted, hoisted.exportProgress, hoisted.cancelSession, hoisted.deleteArtifact, hoisted.artifactId,
       hoisted.getOperation, hoisted.getSession, hoisted.plan,
-      hoisted.readPlan, hoisted.findPlan, hoisted.ensurePdf, hoisted.settingsHash, hoisted.storageLimit,
+      hoisted.readPlan, hoisted.findPlan, hoisted.ensurePdf, hoisted.settingsHash, hoisted.storageLimit, hoisted.consumeUsage,
     ]) mock.mockReset();
     hoisted.storageLimit.mockResolvedValue(null);
+    hoisted.consumeUsage.mockResolvedValue({ allowed: true, retryAfterMs: 0 });
     // Vite sets BASE_URL to its own base path under test.
     vi.stubEnv('BASE_URL', 'http://localhost:3003');
     hoisted.rows.length = 0;
@@ -326,6 +329,42 @@ describe('/api/v1/documents/[id]/audiobooks', () => {
       .mockResolvedValue(noArtifact)
       .mockResolvedValueOnce(noArtifact)
       .mockResolvedValueOnce(queuedArtifact);
+  });
+
+  const bilingual = { target: 'fr', clips: [{ afterOrdinal: 0, text: 'Bonjour.' }, { afterOrdinal: 3, text: 'Au revoir.' }] };
+
+  test('charges translated speech to the character limit before queueing the file', async () => {
+    hoisted.resolveSession.mockResolvedValue(completeSession);
+    const { json } = await start({ bilingual });
+
+    expect(json.artifact.state).toBe('building');
+    expect(hoisted.consumeUsage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      action: 'tts_synthesis',
+      metric: 'characters',
+      units: 'Bonjour.'.length + 'Au revoir.'.length,
+      // Tied to the file, so a retry of the same file is free.
+      eventKey: 'tts_export_bilingual:v1:abcdef1234567890',
+      subject: { userId: 'user-1', isAnonymous: false },
+    }));
+    expect(hoisted.consumeUsage.mock.invocationCallOrder[0]).toBeLessThan(hoisted.createArtifact.mock.invocationCallOrder[0]);
+    expect(JSON.parse(hoisted.createArtifact.mock.calls[0][0].settingsJson).bilingualExport).toEqual(bilingual);
+  });
+
+  test('waits, without queueing the file, when translated speech is over the limit', async () => {
+    hoisted.resolveSession.mockResolvedValue(completeSession);
+    hoisted.consumeUsage.mockResolvedValue({ allowed: false, retryAfterMs: 60_000 });
+    const { status, json } = await start({ bilingual });
+
+    expect(status).toBe(202);
+    expect(json).toMatchObject({ artifact: { state: 'waiting' }, retryAfterMs: 60_000 });
+    expect(hoisted.createArtifact).not.toHaveBeenCalled();
+  });
+
+  test('does not charge a book without translations again for its file', async () => {
+    hoisted.resolveSession.mockResolvedValue(completeSession);
+    await start();
+    expect(hoisted.createArtifact).toHaveBeenCalledOnce();
+    expect(hoisted.consumeUsage).not.toHaveBeenCalled();
   });
 
   test('uses the durable succeeded session even when its operation status is stale', async () => {
