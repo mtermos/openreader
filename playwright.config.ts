@@ -1,16 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
 import { resolve } from 'node:path';
 import 'dotenv/config';
+import { E2E_DATABASE_PATH, E2E_RUNTIME_DIR } from './tests/e2e/support/runtime';
 
 const playbackTest = /playback-controls\.spec\.ts/;
-const bootstrapSetup = /bootstrap-admin\.setup\.ts/;
 const coreProjects = [
   'chromium',
   // 'firefox', // Temporarily disabled: Playwright Firefox hangs on macOS 27.
   'webkit',
 ];
 const includePlaybackProjects = !process.env.CI;
-const e2eRuntimeDir = resolve('tests/results/runtime');
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -29,7 +28,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'pnpm build && DISABLE_AUTH_RATE_LIMIT=true pnpm start',
+    command: 'pnpm build && pnpm start',
     url: 'http://localhost:3003',
     reuseExistingServer: false,
     timeout: 120 * 1000,
@@ -38,15 +37,17 @@ export default defineConfig({
       // its state under outputDir makes every invocation start without stale
       // SQL rows, object blobs, or terminal JetStream operations from a prior
       // run while leaving the developer's normal docstore untouched.
-      SQLITE_DB_PATH: resolve(e2eRuntimeDir, 'sqlite3.db'),
-      WEED_MINI_DIR: resolve(e2eRuntimeDir, 'seaweedfs'),
-      EMBEDDED_NATS_STORE_DIR: resolve(e2eRuntimeDir, 'nats'),
+      SQLITE_DB_PATH: E2E_DATABASE_PATH,
+      WEED_MINI_DIR: resolve(E2E_RUNTIME_DIR, 'seaweedfs'),
+      EMBEDDED_NATS_STORE_DIR: resolve(E2E_RUNTIME_DIR, 'nats'),
       S3_ACCESS_KEY_ID: 'openreader-e2e',
       S3_SECRET_ACCESS_KEY: 'openreader-e2e-secret',
       S3_BUCKET: 'openreader-e2e',
       S3_REGION: 'us-east-1',
       S3_FORCE_PATH_STYLE: 'true',
       S3_PREFIX: 'openreader-e2e',
+      // Every test opens the app from the same address.
+      DISABLE_AUTH_RATE_LIMIT: 'true',
       // OAuth discovery, issuer and resource identifiers must match the browser
       // origin, independent of CI settings or a developer's LAN address.
       BASE_URL: 'http://localhost:3003',
@@ -61,14 +62,8 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'bootstrap',
-      testMatch: bootstrapSetup,
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
       name: 'chromium',
-      testIgnore: [playbackTest, bootstrapSetup],
-      dependencies: ['bootstrap'],
+      testIgnore: playbackTest,
       use: { ...devices['Desktop Chrome'] },
     },
     // {
@@ -78,8 +73,7 @@ export default defineConfig({
     // },
     {
       name: 'webkit',
-      testIgnore: [playbackTest, bootstrapSetup],
-      dependencies: ['bootstrap'],
+      testIgnore: playbackTest,
       use: { ...devices['Desktop Safari'] },
     },
     ...(includePlaybackProjects

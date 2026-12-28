@@ -1,21 +1,21 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 test('downloads account data and an already-completed audiobook export', async ({ page }) => {
   test.setTimeout(120_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Storage', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Library and storage', exact: true }).first().click();
   await expect(page.getByRole('region', { name: 'Library storage', exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: /^Storage used:/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reclaim orphaned audio', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete all audio', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Account', exact: true }).first().click();
-  await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Profile', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Profile', exact: true }).first()).toBeVisible();
 
   const accountResolvePromise = page.waitForResponse((response) => (
     response.request().method() === 'POST'
@@ -255,9 +255,9 @@ test('downloads account data and an already-completed audiobook export', async (
 
 test('reconnects to the same account export after live progress is lost', async ({ page }) => {
   test.setTimeout(120_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Account', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).first().click();
 
   let started: { artifactId: string; manifestHash: string; schemaVersion: number; operationId: string } | undefined;
   let freshExports = 0;

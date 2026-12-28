@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 
 test('creates Markdown through the document API and reads its saved content', async ({ page }) => {
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await page.getByRole('button', { name: 'Add Documents', exact: true }).click();
   await page.getByRole('button', { name: 'Create Document', exact: true }).click();
   const text = '# Created from text\n\nA custom document should remain readable after returning to the library.';

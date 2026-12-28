@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 test('tapping a sentence, contents and find in book move the Markdown reading position', async ({ page }) => {
   test.setTimeout(45_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, resolve('tests/files/sample.md'));
   await page.getByRole('link', { name: 'sample.md', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'sample.md', exact: true })).toBeVisible({
@@ -44,7 +44,7 @@ test('tapping a sentence, contents and find in book move the Markdown reading po
 
 test('bookmarking the current sentence lists it, seeks to it, and deletes it', async ({ page }) => {
   test.setTimeout(45_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, resolve('tests/files/sample.md'));
   await page.getByRole('link', { name: 'sample.md', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'sample.md', exact: true })).toBeVisible({
@@ -106,7 +106,7 @@ test('bookmarking the current sentence lists it, seeks to it, and deletes it', a
 
 test('a PDF can be read as flowing text and tapped to seek', async ({ page }) => {
   test.setTimeout(75_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, resolve('tests/files/sample.pdf'));
   await page.getByRole('link', { name: 'sample.pdf', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'sample.pdf', exact: true })).toBeVisible({
@@ -143,7 +143,7 @@ test('a PDF can be read as flowing text and tapped to seek', async ({ page }) =>
 
 test('a reader that cannot prepare keeps the way back to the library', async ({ page }) => {
   test.setTimeout(45_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, resolve('tests/files/sample.md'));
   await page.route(/\/api\/documents\/[^/]+\/reader-bootstrap(?:\?|$)/, (route) => route.fulfill({
     status: 500,

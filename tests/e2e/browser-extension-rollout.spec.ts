@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 
 const RELEASES = 'https://github.com/richardr1126/openreader/releases';
 
 test('library offers the browser extension and retains its dismissal', async ({ page }) => {
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   const banner = page.getByRole('complementary', { name: 'OpenReader Browser Extension beta' });
   await expect(banner.getByRole('link', { name: 'Get the extension' })).toHaveAttribute('href', RELEASES);
   await banner.getByRole('button', { name: 'Dismiss browser extension banner' }).click();
@@ -15,7 +15,7 @@ test('library offers the browser extension and retains its dismissal', async ({ 
 });
 
 test('a blocked URL import offers the extension and pasting into a new document', async ({ page }) => {
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await page.route('**/api/v1/documents', async route => {
     if (route.request().method() !== 'POST') return route.continue();
     await route.fulfill({ status: 422, json: { error: { code: 'URL_IMPORT_FAILED', message: 'Failed to fetch the link (status 403)' } } });

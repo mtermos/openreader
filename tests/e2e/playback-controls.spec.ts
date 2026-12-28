@@ -1,7 +1,8 @@
 import { resolve } from 'node:path';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { skipWithoutAudio } from './support/audio';
+import { openNewLibrary } from './support/onboarding';
 import { savedByChoosing } from './support/preferences';
 import { uploadLibraryFiles } from './support/upload';
 
@@ -442,9 +443,11 @@ async function addSilenceBetweenSegments(page: Page) {
   await page.getByRole('link', { name: 'Close settings', exact: true }).click();
 }
 
-test('anonymous user controls playback and voices in text documents', async ({ page }) => {
+test.beforeEach(({ browserName }) => skipWithoutAudio(browserName));
+
+test('reader controls playback and voices in text documents', async ({ page }) => {
   test.setTimeout(180_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await addSilenceBetweenSegments(page);
   await uploadLibraryFiles(page, [resolve('tests/files/multilingual-sample.txt'), resolve('tests/files/sample.md')]);
 
@@ -495,12 +498,12 @@ test('anonymous user controls playback and voices in text documents', async ({ p
   await expect(playButton).toBeEnabled({ timeout: 60_000 });
 
   // Player speed is instant and stays in the dock.
-  await page.getByRole('button', { name: 'Playback speed 1x', exact: true }).click();
+  await page.getByRole('button', { name: 'English playback speed 1x', exact: true }).click();
   const audioSpeed = page.getByRole('slider', { name: 'Audio player speed', exact: true });
   await expect(audioSpeed).toBeVisible();
   await audioSpeed.focus();
   await audioSpeed.press('ArrowRight');
-  await expect(page.getByRole('button', { name: 'Playback speed 1.1x', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'English playback speed 1.1x', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await startAndCancelPlayback(page);
@@ -534,7 +537,7 @@ test('anonymous user controls playback and voices in text documents', async ({ p
     page.getByRole('heading', { name: 'multilingual-sample.txt', exact: true }),
   ).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: changedVoiceLabel!, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Playback speed 1.1x', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'English playback speed 1.1x', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
     timeout: 30_000,
   });
@@ -550,9 +553,9 @@ test('anonymous user controls playback and voices in text documents', async ({ p
   await startAndCancelPlayback(page);
 });
 
-test('anonymous user controls EPUB playback', async ({ page }) => {
+test('reader controls EPUB playback', async ({ page }) => {
   test.setTimeout(240_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await addSilenceBetweenSegments(page);
   await uploadLibraryFiles(page, resolve('tests/files/sample.epub'));
 
@@ -589,9 +592,9 @@ test('anonymous user controls EPUB playback', async ({ page }) => {
   await expect(bookTitle).toBeVisible();
 });
 
-test('anonymous user controls PDF and DOCX playback and clears its audio', async ({ page }) => {
+test('reader controls PDF and DOCX playback and clears its audio', async ({ page }) => {
   test.setTimeout(240_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await addSilenceBetweenSegments(page);
   await uploadLibraryFiles(page, resolve('tests/files/sample.pdf'));
   const sourcePdfHref = await page.getByRole('link', { name: 'sample.pdf', exact: true }).getAttribute('href');
@@ -625,7 +628,7 @@ test('anonymous user controls PDF and DOCX playback and clears its audio', async
 
   const usageResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/tts/storage');
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Storage', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Library and storage', exact: true }).first().click();
   const usage = await (await usageResponse).json();
   expect(usage.audioBytes).toBeGreaterThan(0);
   expect(usage.totalBytes).toBe(usage.documentBytes + usage.audioBytes);

@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 test('keyboard user controls reader panels and playback shortcuts', async ({ page }) => {
   test.setTimeout(45_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, [resolve('tests/files/sample.md')]);
 
   await page.getByRole('link', { name: 'sample.md', exact: true }).click();

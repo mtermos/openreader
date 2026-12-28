@@ -1,17 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { pcmToWav } from '@openreader/tts/openrouter';
 import { resolve } from 'node:path';
-import { signInAdmin } from './support/admin';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { skipWithoutAudio } from './support/audio';
+import { openNewLibrary } from './support/onboarding';
+import { savedByChoosing } from './support/preferences';
+import { addProvider } from './support/providers';
 import { uploadLibraryFiles } from './support/upload';
 
 for (const providerType of ['fish-audio', 'openrouter'] as const) {
-test(`${providerType} personal voices require sample permission and persist through selection, rename and removal`, async ({ page, playwright }, testInfo) => {
+test(`${providerType} personal voices require sample permission and persist through selection, rename and removal`, async ({ page, browserName }, testInfo) => {
+  skipWithoutAudio(browserName);
   test.setTimeout(90_000);
-  await enterAnonymousLibrary(page);
-  const admin = await signInAdmin(playwright);
+  await openNewLibrary(page);
   const providerName = `Cloning ${providerType} ${testInfo.project.name}`;
-  const provider = await admin.createProvider({ slug: `cloning-${providerType}-${testInfo.project.name}`,
+  const provider = await addProvider(page, { slug: `cloning-${providerType}-${testInfo.project.name}`,
     displayName: providerName, providerType, defaultModel: providerType === 'fish-audio' ? 's2.1-pro-free' : 'fish-audio/s2.1-pro-free:free', apiKey: 'cloning-test-placeholder' });
   try {
     if (providerType === 'fish-audio') {
@@ -36,7 +38,7 @@ test(`${providerType} personal voices require sample permission and persist thro
     } else {
       await page.goto('/app/settings?section=api');
       await page.getByRole('button', { name: 'Provider', exact: true }).click();
-      await page.getByRole('option', { name: providerName, exact: true }).click();
+      await savedByChoosing(page, () => page.getByRole('option', { name: providerName, exact: true }).click());
     }
     await page.getByRole('button', { name: 'Create your own voice', exact: true }).click();
     const editor = page.getByRole('dialog', { name: 'Create your own voice', exact: true });
@@ -54,11 +56,10 @@ test(`${providerType} personal voices require sample permission and persist thro
     }
     await expect(editor.getByRole('button', { name: 'Confirm permission to save', exact: true })).toBeDisabled();
     await editor.getByRole('checkbox').check();
-    await editor.getByRole('button', { name: 'Save voice', exact: true }).click();
+    await savedByChoosing(page, () => editor.getByRole('button', { name: 'Save voice', exact: true }).click());
     await expect(page.getByRole('button', { name: 'My narrator', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const library = await (await page.request.get('/api/tts/cloned-voices')).json();
     expect(library.voices[0].audio).toBeUndefined();
-    await expect(page.getByText('Voice settings saved', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', { name: 'My narrator', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'More for My narrator', exact: true }).click();
@@ -93,6 +94,6 @@ test(`${providerType} personal voices require sample permission and persist thro
     await page.reload();
     await expect(page.getByRole('button', { name: 'Renamed narrator', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Create your own voice', exact: true })).toBeVisible();
-  } finally { await admin.deleteProvider(provider.id); }
+  } finally { await provider.remove(); }
 });
 }

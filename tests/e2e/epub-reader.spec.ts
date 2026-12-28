@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 /** Adds a delay to every animation frame, as a busy device would, while armed. */
@@ -19,10 +19,10 @@ async function installSlowFrames(page: Page) {
   }, armed);
 }
 
-test('anonymous user opens an EPUB and reads its visible book content', async ({ page }) => {
+test('reader opens an EPUB and reads its visible book content', async ({ page }) => {
   test.setTimeout(75_000);
   const setSlowFrames = await installSlowFrames(page);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   await uploadLibraryFiles(page, resolve('tests/files/sample.epub'));
 

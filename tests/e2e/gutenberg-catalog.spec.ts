@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 
 // Results come from a live Gutendex server and gutenberg.org, which a test run
 // cannot depend on, so this covers reaching the catalog and stops at its search.
 test('the Project Gutenberg catalog is reachable from Add Documents', async ({ page }) => {
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   await page.getByRole('button', { name: 'Add Documents', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Add Documents', exact: true });

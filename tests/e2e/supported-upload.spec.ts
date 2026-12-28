@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 
-test('anonymous user uploads PDF, EPUB, and TXT documents into the library', async ({ page }) => {
-  await enterAnonymousLibrary(page);
+test('reader uploads PDF, EPUB, and TXT documents into the library', async ({ page }) => {
+  await openNewLibrary(page);
 
   const chooserPromise = page.waitForEvent('filechooser');
   await page

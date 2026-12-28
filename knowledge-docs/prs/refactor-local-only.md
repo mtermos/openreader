@@ -6,21 +6,6 @@ browser on `127.0.0.1:3003`) with no sign-in. What it is now is described in
 `AUTHENTICATION.md` first). This file lists only what is still open. Delete it
 when the PR merges.
 
-## Must do before merge
-
-- **Rebuild the Playwright setup around the local session.** The suite still
-  seeds a bootstrap admin and signs in through the deleted form
-  (`tests/e2e/bootstrap-admin.setup.ts`, `tests/e2e/support/onboarding.ts`,
-  `tests/e2e/support/admin.ts`, and the `bootstrap` project in
-  `playwright.config.ts`). Replace that with a navigation through
-  `/api/auth/local/session`, which requires a loopback `Host` and a top-level
-  navigation. Tests can no longer each own a separate user, so decide how specs
-  isolate their data under the one owner. Then check every spec that covered
-  accounts, guests or sign-in (`signed-out-visit.spec.ts`, `oauth-clients.spec.ts`,
-  `study-playback.spec.ts`, `browser-extension-*`). Update `knowledge-docs/BROWSER_TESTING.md` (its status
-  note and isolation rule) and the AGENTS.md checkpoint with the new
-  Playwright count. Run the complete matrix.
-
 ## Found during the refactor, still open
 
 - **Dead account-deletion code from phase 1.** The worker's `delete-users`

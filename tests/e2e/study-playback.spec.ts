@@ -1,8 +1,9 @@
 import { stat } from 'node:fs/promises';
 
 import { expect, test, type Page } from '@playwright/test';
-import { createAccount, signInAdmin } from './support/admin';
-import { declineOptionalCookies, closeChangelog } from './support/onboarding';
+import { skipWithoutAudio } from './support/audio';
+import { openNewLibrary } from './support/onboarding';
+import { addProvider } from './support/providers';
 import { selectPassage } from './support/selection';
 import { startSpeechServer } from './support/speech-server';
 import { uploadLibraryFiles } from './support/upload';
@@ -17,47 +18,33 @@ const EDITED_TRANSLATION = 'La rivière longe le vieux moulin.';
 const SENTENCE_SECONDS = 3;
 const TRANSLATION_SECONDS = 5;
 
-async function signIn(page: Page, account: { email: string; password: string }) {
-  await page.goto('/signin');
-  await declineOptionalCookies(page);
-  await page.getByPlaceholder('me@example.com').fill(account.email);
-  await page.getByPlaceholder('Password', { exact: true }).fill(account.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  const privacy = page.getByRole('dialog', { name: 'Privacy & Data Usage', exact: true });
-  await privacy.getByRole('checkbox', { name: 'I have read and agree to the', exact: true }).check();
-  await privacy.getByRole('button', { name: 'Continue', exact: true }).click();
-  await closeChangelog(page);
-}
-
 async function playbackSeconds(page: Page) {
   return Number(await page.getByRole('slider', { name: 'Playback position', exact: true }).inputValue());
 }
 
-test('reader translates a paragraph, repeats it aloud, hears both languages and downloads a bilingual audiobook', async ({ page, playwright }, testInfo) => {
+test('reader translates a paragraph, repeats it aloud, hears both languages and downloads a bilingual audiobook', async ({ page, browserName }, testInfo) => {
+  skipWithoutAudio(browserName);
   test.setTimeout(180_000);
   const speech = await startSpeechServer({
     secondsFor: (text) => text === EDITED_TRANSLATION ? TRANSLATION_SECONDS : SENTENCE_SECONDS,
     translate: () => TRANSLATION,
   });
-  const admin = await signInAdmin(playwright);
+  await openNewLibrary(page);
   const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}`;
   const providerName = `Study voice ${run}`;
-  const provider = await admin.createProvider({
+  const provider = await addProvider(page, {
     slug: `study-voice-${run}`, displayName: providerName, providerType: 'custom-openai',
     baseUrl: speech.baseUrl, apiKey: 'study-journey', defaultModel: 'tts-1',
   });
-  const account = await createAccount(playwright, `study-${run}`);
   try {
-    await signIn(page, account);
-
     await test.step('choose the voice and the translation model', async () => {
       await page.goto('/app/settings?section=api');
       await page.getByRole('button', { name: 'Provider', exact: true }).click();
       await page.getByRole('option', { name: providerName, exact: true }).click();
       await expect(page.getByText('Voice settings saved', { exact: true })).toBeVisible();
 
-      // The server's own machine is an administrator's choice, not this reader's.
-      await expect(page.getByRole('radio', { name: 'This machine', exact: true })).toHaveCount(0);
+      await page.getByRole('radiogroup', { name: 'Where the translation model runs', exact: true })
+        .getByRole('radio', { name: 'API key', exact: true }).click();
       await page.getByRole('textbox', { name: 'Translation model', exact: true }).fill('chat-model');
       await page.getByRole('button', { name: 'Translation provider', exact: true }).click();
       await page.getByRole('option', { name: providerName, exact: true }).click();
@@ -144,14 +131,16 @@ test('reader translates a paragraph, repeats it aloud, hears both languages and 
       await panel.getByRole('button', { name: 'Close', exact: true }).click();
     });
 
-    await test.step('the library counts today', async () => {
+    await test.step('the listening shows as progress', async () => {
       await page.getByRole('link', { name: 'Back to documents', exact: true }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'of 10 min today' })).toBeVisible();
-      await expect(page.getByText(/1 day/)).toBeVisible();
+      // A few seconds are listening, but not yet the minute that makes a day count.
+      await page.getByRole('link', { name: 'Progress, 0 of 15 min', exact: true }).click();
+      const languages = page.getByRole('region', { name: 'By language', exact: true });
+      await expect(languages.getByText('English', { exact: true })).toBeVisible();
+      await expect(languages.getByText('<1 min', { exact: true })).toBeVisible();
     });
   } finally {
-    await account.remove();
-    await admin.deleteProvider(provider.id);
+    await provider.remove();
     await speech.stop();
   }
 });

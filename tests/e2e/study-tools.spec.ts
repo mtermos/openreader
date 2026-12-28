@@ -1,13 +1,13 @@
 import { resolve } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 const FIRST_SENTENCE = 'La vieille maison se trouvait au bout du chemin, et le soir la lumière de ses fenêtres tombait sur le jardin.';
 
 async function openFrenchSample(page: Page) {
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, resolve('tests/files/french-sample.txt'));
   await page.getByRole('link', { name: 'french-sample.txt', exact: true }).click();
   await expect(page.getByRole('slider', { name: 'Playback position', exact: true })).toBeVisible({ timeout: 30_000 });

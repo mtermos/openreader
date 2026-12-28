@@ -1,26 +1,25 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { signInAdmin } from './support/admin';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
+import { savedByChoosing } from './support/preferences';
+import { addProvider } from './support/providers';
 import { uploadLibraryFiles } from './support/upload';
 
-test('Kokoro warnings follow the document across the player, settings, export, and voices', async ({ page, playwright }, testInfo) => {
+test('Kokoro warnings follow the document across the player, settings, export, and voices', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
+  await openNewLibrary(page);
   // Compatible Kokoro's fallback voice catalogue is static and multilingual. Reading
   // needs no provider key; this journey never requests generation or previews.
-  const admin = await signInAdmin(playwright);
   const providerName = `Kokoro language check ${testInfo.project.name}`;
-  const provider = await admin.createProvider({
+  const provider = await addProvider(page, {
     slug: `language-check-${testInfo.project.name}`, displayName: providerName,
     providerType: 'custom-openai', defaultModel: 'kokoro',
   });
   try {
-    await enterAnonymousLibrary(page);
     await page.goto('/app/settings?section=api');
     await page.getByRole('button', { name: 'Provider', exact: true }).click();
-    await page.getByRole('option', { name: providerName, exact: true }).click();
-    await page.getByRole('button', { name: 'af_heart', exact: true }).click();
-    await expect(page.getByText('Voice settings saved', { exact: true })).toBeVisible();
+    await savedByChoosing(page, () => page.getByRole('option', { name: providerName, exact: true }).click());
+    await savedByChoosing(page, () => page.getByRole('button', { name: 'af_heart', exact: true }).click());
     await page.goto('/app');
     await uploadLibraryFiles(page, resolve('tests/files/sample.md'));
     await page.getByRole('link', { name: 'sample.md', exact: true }).click();
@@ -66,13 +65,13 @@ test('Kokoro warnings follow the document across the player, settings, export, a
     await expect(settings.getByText("Kokoro's built-in voice catalog does not include Arabic. Choose another model.", { exact: true })).toHaveCount(0);
     await expect(settings.getByText(mismatch, { exact: true })).toHaveCount(0);
   } finally {
-    await admin.deleteProvider(provider.id);
+    await provider.remove();
   }
 });
 
 test('manual French and Arabic survive reader preparation and reload', async ({ page }) => {
   test.setTimeout(60_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, resolve('tests/files/turkish-sample.txt'));
   await page.getByRole('link', { name: 'turkish-sample.txt', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'turkish-sample.txt', exact: true })).toBeVisible();

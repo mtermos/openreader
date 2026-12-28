@@ -3,15 +3,15 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
-import { createAccount } from './support/admin';
-import { closeChangelog, declineOptionalCookies } from './support/onboarding';
+import { closeChangelog } from './support/onboarding';
+import { asNewOwner } from './support/owner';
 import { API_SCOPE_LABELS } from '../../src/lib/shared/api-scopes';
 import { EXTENSION_READER_SCOPES } from '../../src/lib/shared/extension-consent';
 
 // Both cases build the same unpacked output before copying it to their own profile.
 test.describe.configure({ mode: 'default' });
 for (const playbackOnFirstApproval of [false, true]) {
-test(`the installed extension saves into the real reader with playback ${playbackOnFirstApproval ? 'opted in' : 'off'} on first approval`, async ({ browserName, playwright, baseURL }) => {
+test(`the installed extension saves into the real reader with playback ${playbackOnFirstApproval ? 'opted in' : 'off'} on first approval`, async ({ browserName, baseURL }) => {
   test.skip(browserName !== 'chromium', 'Chromium loads the unpacked extension; Safari requires its signed companion.');
   test.setTimeout(120_000);
   const instance = baseURL!;
@@ -19,7 +19,6 @@ test(`the installed extension saves into the real reader with playback ${playbac
   const root = resolve('packages/browser-extension');
   execFileSync(process.execPath, [resolve(root, 'scripts/build.mjs'), 'chrome'], { stdio: 'inherit' });
   const temp = await mkdtemp(resolve(tmpdir(), 'openreader-extension-e2e-'));
-  const account = await createAccount(playwright, 'extension-reader', instance);
   try {
     const extensionPath = resolve(temp, 'extension');
     await cp(resolve(root, 'dist/chrome'), extensionPath, { recursive: true });
@@ -37,12 +36,9 @@ test(`the installed extension saves into the real reader with playback ${playbac
       const popup = await context.newPage();
       await popup.goto(new URL('index.html', worker.url()).href);
       await popup.getByRole('textbox', { name: 'Instance URL' }).fill(instance);
-      const [approval] = await Promise.all([context.waitForEvent('page'), popup.getByRole('button', { name: 'Connect', exact: true }).click()]);
-      await expect(approval.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-      await declineOptionalCookies(approval);
-      await approval.getByPlaceholder('me@example.com').fill(account.email);
-      await approval.getByPlaceholder('Password', { exact: true }).fill(account.password);
-      await approval.getByRole('button', { name: 'Sign in', exact: true }).click();
+      const opened = context.waitForEvent('page');
+      await asNewOwner(context, () => popup.getByRole('button', { name: 'Connect', exact: true }).click());
+      const approval = await opened;
       await expect(approval.getByRole('heading', { name: 'OpenReader Browser Extension wants to connect' })).toBeVisible();
       const saving = ['documents:read', 'documents:write', 'offline_access'];
       await expect(approval.getByRole('checkbox')).toHaveCount(6);
@@ -68,11 +64,6 @@ test(`the installed extension saves into the real reader with playback ${playbac
 
       const library = await context.newPage();
       await library.goto(new URL('/app', instance).href);
-      const privacy = library.getByRole('dialog', { name: 'Privacy & Data Usage', exact: true });
-      await expect(privacy).toBeVisible();
-      await privacy.getByRole('checkbox', { name: 'I have read and agree to the' }).check();
-      await privacy.getByRole('button', { name: 'Continue', exact: true }).click();
-      await expect(privacy).toBeHidden();
       await closeChangelog(library);
 
       const articleUrl = new URL('/extension-article-fixture', instance).href;
@@ -254,7 +245,6 @@ test(`the installed extension saves into the real reader with playback ${playbac
     }
   } finally {
     await rm(temp, { recursive: true, force: true });
-    await account.remove();
   }
 });
 }

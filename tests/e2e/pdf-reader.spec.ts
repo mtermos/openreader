@@ -1,13 +1,13 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 for (const showsLayout of [true, false]) {
   test(`PDF with an image-only cover opens without a saved position in ${showsLayout ? 'layout' : 'text'} view`, async ({ page }) => {
     test.setTimeout(75_000);
-    await enterAnonymousLibrary(page);
+    await openNewLibrary(page);
     if (!showsLayout) {
       await page.goto('/app/settings?section=customize');
       await page.getByRole('switch', { name: 'Show the pages', exact: true }).click();
@@ -47,9 +47,9 @@ for (const showsLayout of [true, false]) {
   });
 }
 
-test('anonymous user opens a PDF and reads its visible page content', async ({ page }) => {
+test('reader opens a PDF and reads its visible page content', async ({ page }) => {
   test.setTimeout(75_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   await uploadLibraryFiles(page, resolve('tests/files/sample.pdf'));
 

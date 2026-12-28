@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
-test('anonymous user converts a DOCX file and reads the resulting PDF', async ({ page }) => {
+test('reader converts a DOCX file and reads the resulting PDF', async ({ page }) => {
   test.setTimeout(180_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   const isConversionTicket = (url: URL) => /^\/api\/v1\/uploads\/[^/]+\/event-ticket$/.test(url.pathname);
   const isWorkerStream = (url: URL) => /^\/v1\/operations\/[^/]+\/events$/.test(url.pathname);

@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { signInAdmin } from './support/admin';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
+import { addProvider } from './support/providers';
 
-test('Replicate offers the current Inworld model and its voices', async ({ page, playwright }, testInfo) => {
-  await enterAnonymousLibrary(page);
-  const admin = await signInAdmin(playwright);
+test('Replicate offers the current Inworld model and its voices', async ({ page }, testInfo) => {
+  await openNewLibrary(page);
   const name = `Inworld catalog ${testInfo.project.name}`;
-  const provider = await admin.createProvider({
+  const provider = await addProvider(page, {
     slug: `inworld-catalog-${testInfo.project.name}`, displayName: name, providerType: 'replicate',
     defaultModel: 'inworld/realtime-tts-1.5-mini',
   });
@@ -21,6 +20,6 @@ test('Replicate offers the current Inworld model and its voices', async ({ page,
     await expect(page.getByRole('option', { name: 'inworld/tts-1.5-mini', exact: true })).toHaveCount(0);
     await expect(page.getByRole('option', { name: /alphanumericuser\/kokoro-82m/ })).toHaveCount(0);
   } finally {
-    await admin.deleteProvider(provider.id);
+    await provider.remove();
   }
 });

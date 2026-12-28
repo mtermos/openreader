@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { signInAdmin } from './support/admin';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
+import { saveTyped } from './support/preferences';
+import { addProvider } from './support/providers';
 
-test('Google AI Studio replaces the removed service and persists speech settings', async ({ page, playwright }, testInfo) => {
-  await enterAnonymousLibrary(page);
-  const admin = await signInAdmin(playwright);
-  const anonymousCookies = await page.context().cookies();
-  await page.context().addCookies(admin.cookies);
+test('Google AI Studio replaces the removed service and persists speech settings', async ({ page }, testInfo) => {
+  await openNewLibrary(page);
   await page.goto('/app/settings?section=providers');
   await page.getByRole('button', { name: 'Add provider', exact: true }).click();
   const services = page.getByRole('list', { name: 'Provider services' });
@@ -16,10 +14,9 @@ test('Google AI Studio replaces the removed service and persists speech settings
   await expect(editor.getByRole('button', { name: 'Default model', exact: true })).toContainText('Gemini 3.8 Flash TTS');
   await expect(editor.getByRole('textbox', { name: 'TTS instructions', exact: true })).toBeVisible();
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.context().clearCookies(); await page.context().addCookies(anonymousCookies);
 
   const name = `Google AI Studio ${testInfo.project.name}`;
-  const provider = await admin.createProvider({
+  const provider = await addProvider(page, {
     slug: `google-${testInfo.project.name}`, displayName: name, providerType: 'google-ai-studio',
     defaultModel: 'gemini-3.8-flash-tts', defaultInstructions: 'Calm narration',
   });
@@ -34,14 +31,13 @@ test('Google AI Studio replaces the removed service and persists speech settings
     await page.getByRole('option', { name: 'Gemini 3.8 Flash-Lite TTS', exact: true }).click();
     await page.getByRole('button', { name: 'Kore', exact: true }).click();
     await page.getByRole('textbox', { name: 'Voice instructions', exact: true }).fill('Calm, warm narration');
-    const unsaved = page.getByRole('region', { name: 'Unsaved changes', exact: true });
-    await unsaved.getByRole('button', { name: 'Save', exact: true }).click(); await expect(unsaved).toBeHidden();
+    await saveTyped(page);
     await page.reload();
     await expect(page.getByRole('button', { name: 'Model', exact: true })).toContainText('Gemini 3.8 Flash-Lite TTS');
     await expect(page.getByRole('button', { name: 'Kore', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('textbox', { name: 'Voice instructions', exact: true })).toHaveValue('Calm, warm narration');
     await page.screenshot({ path: test.info().outputPath('google-ai-studio.png') });
   } finally {
-    await admin.deleteProvider(provider.id);
+    await provider.remove();
   }
 });

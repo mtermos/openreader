@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { savedByChoosing } from './support/preferences';
 import { uploadLibraryFiles } from './support/upload';
 
 test('speech defaults and independent book overrides persist without changing displayed text', async ({ page }) => {
   test.setTimeout(75_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await page.goto('/app/settings?section=api');
   const citations = page.getByRole('switch', { name: 'Skip citations', exact: true });
   const brackets = page.getByRole('button', { name: 'Skip bracketed text', exact: true });

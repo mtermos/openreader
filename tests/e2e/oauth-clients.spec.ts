@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { declineOptionalCookies } from './support/onboarding';
+import { closeChangelog } from './support/onboarding';
+import { asNewOwner, openAsNewOwner } from './support/owner';
 
 test('connects scoped apps with PKCE and device approval, then revokes their access', async ({ page, playwright, request }, testInfo) => {
   // The native client has its own transport, independent of browser cookies.
@@ -27,24 +28,13 @@ test('connects scoped apps with PKCE and device approval, then revokes their acc
     scope: 'documents:read audio:generate offline_access', resource, state, code_challenge_method: 'S256',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'), prompt: 'consent' }).toString();
   await page.route(`${redirect}**`, route => route.fulfill({ contentType: 'text/html', body: '<h1>Returned to reader tool</h1>' }));
-  await page.goto(authorize.toString());
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-  await declineOptionalCookies(page);
-  await page.getByPlaceholder('me@example.com').fill('admin-e2e@example.test');
-  await page.getByPlaceholder('Password', { exact: true }).fill('TestAccount#2026');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // A browser that has not opened the app goes straight on to the request.
+  await openAsNewOwner(page, authorize.toString());
   await expect(page.getByRole('heading', { name: `${name} wants to connect`, exact: true })).toBeVisible();
   await expect(page.getByText('Unverified app', { exact: true })).toBeVisible();
   await expect(page.getByText('http://127.0.0.1:43210', { exact: true })).toBeVisible();
   await expect(page.getByText('Read your documents, folders, bookmarks, saved progress, voices and audiobooks', { exact: true })).toBeVisible();
   await expect(page.getByText(/OpenReader can’t confirm who made this app/)).toBeVisible();
-  // Approving from the wrong account is a mistake a person can only catch here.
-  await page.getByRole('button', { name: 'Switch account', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-  await page.getByPlaceholder('me@example.com').fill('admin-e2e@example.test');
-  await page.getByPlaceholder('Password', { exact: true }).fill('TestAccount#2026');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByText('First Administrator', { exact: true })).toBeVisible();
   // The person can decline part of what the app asks for.
   await page.getByRole('checkbox', { name: /Generate speech and audiobooks/ }).uncheck();
   await page.getByRole('button', { name: 'Allow access', exact: true }).click();
@@ -59,7 +49,7 @@ test('connects scoped apps with PKCE and device approval, then revokes their acc
   expect(tokens.scope.split(' ').sort()).toEqual(['documents:read', 'offline_access']);
   const bearer = { Authorization: `Bearer ${tokens.access_token}` };
   expect((await page.request.get('/api/v1/me', { headers: bearer })).status()).toBe(200);
-  // Even an attached administrator cookie cannot widen the token's read scope.
+  // Even the owner's own cookie cannot widen the token's read scope.
   expect((await page.request.post('/api/v1/documents', { headers: bearer, data: {} })).status()).toBe(403);
   // A cookie caller and a real read-only token see the same saved reader
   // data, but supplying the cookie alongside the token cannot authorize a write.
@@ -90,8 +80,9 @@ test('connects scoped apps with PKCE and device approval, then revokes their acc
     expect((await external.get(`${new URL(resource).origin}/api/user/connected-apps`)).status()).toBe(403);
   } finally { await external.dispose(); }
 
+  const openConnectedApps = () => page.goto('/app/settings?section=connected-apps');
   async function disconnect() {
-    await page.goto('/app/settings?section=connected-apps');
+    await openConnectedApps();
     const apps = page.getByRole('region', { name: 'Approved apps', exact: true });
     const app = apps.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
     await expect(app.getByText('http://127.0.0.1:43210', { exact: true })).toBeVisible();
@@ -99,6 +90,8 @@ test('connects scoped apps with PKCE and device approval, then revokes their acc
     await app.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(apps.getByRole('heading', { name, exact: true })).toHaveCount(0);
   }
+  await openConnectedApps();
+  await closeChangelog(page);
   await disconnect();
   expect((await page.request.get('/api/v1/me', { headers: bearer })).status()).toBe(401);
   expect((await request.post(metadata.token_endpoint, { form: { grant_type: 'refresh_token',
@@ -189,16 +182,11 @@ test('connects scoped apps with PKCE and device approval, then revokes their acc
   await disconnect();
 });
 
-test('signing in from a device link returns to the same code', async ({ page }) => {
+test('a device link keeps its code in a browser that has not opened the app', async ({ page }) => {
   const userCode = 'ABCD-EFGH';
   await page.goto(`/oauth/device?user_code=${userCode}`);
   await expect(page.getByRole('heading', { name: 'Sign in to connect', exact: true })).toBeVisible();
-  await declineOptionalCookies(page);
-  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-  await page.getByPlaceholder('me@example.com').fill('admin-e2e@example.test');
-  await page.getByPlaceholder('Password', { exact: true }).fill('TestAccount#2026');
-  await page.getByPlaceholder('Password', { exact: true }).press('Enter');
+  await asNewOwner(page.context(), () => page.getByRole('link', { name: 'Sign in', exact: true }).click());
   await expect(page).toHaveURL(/\/oauth\/device\?user_code=ABCD-EFGH$/);
   await expect(page.getByRole('textbox', { name: 'Code shown on your device' })).toHaveValue(userCode);
 });

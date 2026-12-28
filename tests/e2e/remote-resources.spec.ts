@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 const REMOTE_HOST = 'remote-resource.invalid';
@@ -15,7 +15,7 @@ test('opening local documents never requests their remote resources', async ({ p
     remoteRequests.push(route.request().url());
     return route.abort();
   });
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   await uploadLibraryFiles(page, [
     resolve('tests/files/remote-resources.epub'),

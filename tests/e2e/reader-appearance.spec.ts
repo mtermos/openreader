@@ -1,11 +1,11 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 test('favorites and reader appearance persist with independent book inheritance', async ({ page }) => {
   test.setTimeout(75_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await page.goto('/app/settings?section=api');
   const star = page.getByRole('button', { name: /^Favorite / }).first();
   await expect(star).toBeVisible();

@@ -1,13 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { signInAdmin } from './support/admin';
-import { savedByChoosing } from './support/preferences';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { savedByChoosing, saveTyped } from './support/preferences';
+import { openNewLibrary } from './support/onboarding';
+import { addProvider } from './support/providers';
 
-test('Fish Audio offers named voices for every model and preserves voice references', async ({ page, playwright }, testInfo) => {
-  await enterAnonymousLibrary(page);
-  const admin = await signInAdmin(playwright);
-  const anonymousCookies = await page.context().cookies();
-  await page.context().addCookies(admin.cookies);
+test('Fish Audio offers named voices for every model and preserves voice references', async ({ page }, testInfo) => {
+  await openNewLibrary(page);
   await page.goto('/app/settings?section=providers');
   await page.getByRole('button', { name: 'Add provider', exact: true }).click();
   await page.getByRole('button', { name: /Fish Audio S2/ }).click();
@@ -17,10 +14,8 @@ test('Fish Audio offers named voices for every model and preserves voice referen
   await editor.getByText('Advanced', { exact: true }).click();
   await expect(editor.getByRole('textbox', { name: 'Slug', exact: true })).toHaveValue('fish-audio-2');
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.context().clearCookies();
-  await page.context().addCookies(anonymousCookies);
   const name = `Fish Audio ${testInfo.project.name}`;
-  const provider = await admin.createProvider({
+  const provider = await addProvider(page, {
     slug: `fish-${testInfo.project.name}`, displayName: name, providerType: 'fish-audio',
     defaultModel: 's2.1-pro-free',
   });
@@ -44,9 +39,7 @@ test('Fish Audio offers named voices for every model and preserves voice referen
     }
     await page.getByRole('button', { name: 'Sarah', exact: true }).click();
     await page.getByRole('textbox', { name: 'Voice instructions', exact: true }).fill('Warm, calm narration');
-    const unsaved = page.getByRole('region', { name: 'Unsaved changes', exact: true });
-    await unsaved.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(unsaved).toBeHidden();
+    await saveTyped(page);
     await page.reload();
     await expect(page.getByRole('button', { name: 'Sarah', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('group', { name: 'Voices', exact: true }).getByRole('button', { pressed: false, name: 'default', exact: true })).toBeVisible();
@@ -65,6 +58,6 @@ test('Fish Audio offers named voices for every model and preserves voice referen
     await expect(page.getByRole('textbox', { name: 'Voice instructions', exact: true })).toHaveValue('Warm, calm narration');
     await page.screenshot({ path: test.info().outputPath('fish-audio.png') });
   } finally {
-    await admin.deleteProvider(provider.id);
+    await provider.remove();
   }
 });
