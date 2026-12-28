@@ -189,16 +189,31 @@ async function readPublicMetadata(response: Response): Promise<string> {
 
 /** Bounded public metadata cache; credentials and execution config never enter it. */
 let catalog: { expires: number; models: OpenRouterSpeechModel[] } | undefined;
-export async function fetchOpenRouterModels(signal?: AbortSignal): Promise<OpenRouterSpeechModel[]> {
-  if (catalog && catalog.expires > Date.now()) return catalog.models;
+/** The download in progress. Callers share it, so none waits for a slower one of its own. */
+let catalogDownload: Promise<OpenRouterSpeechModel[]> | undefined;
+
+async function downloadOpenRouterModels(): Promise<OpenRouterSpeechModel[]> {
   const response = await fetch(`${OPENROUTER_BASE_URL}/models?output_modalities=speech`, {
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(10_000),
     redirect: 'error',
   });
   if (!response.ok) throw new Error(`OpenRouter catalog returned HTTP ${response.status}`);
   const models = parseOpenRouterModels(JSON.parse(await readPublicMetadata(response)));
   catalog = { models, expires: Date.now() + 5 * 60_000 };
   return models;
+}
+
+/** `signal` ends only this caller's wait, never the shared download. */
+export async function fetchOpenRouterModels(signal?: AbortSignal): Promise<OpenRouterSpeechModel[]> {
+  signal?.throwIfAborted();
+  if (catalog && catalog.expires > Date.now()) return catalog.models;
+  const download = catalogDownload ??= downloadOpenRouterModels().finally(() => { catalogDownload = undefined; });
+  if (!signal) return download;
+  return new Promise((resolve, reject) => {
+    const leave = () => reject(signal.reason);
+    signal.addEventListener('abort', leave, { once: true });
+    download.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
+  });
 }
 
 export function pcmToWav(pcm: Uint8Array, sampleRate = 24_000): Uint8Array {

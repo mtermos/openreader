@@ -68,7 +68,8 @@ never converted, and cached audio is kept).
   synthesize with `POST https://openrouter.ai/api/v1/audio/speech`. Model IDs
   are used verbatim, including variant suffixes such as `:free`. Default:
   `fish-audio/s2.1-pro-free:free`. A catalog refresh never silently changes
-  saved selections, favorites or cached audio when entries disappear.
+  saved selections, favorites or cached audio when entries disappear. Requests
+  made at the same time share one catalog download.
 - Capabilities resolve per provider, model and endpoint. One resolved contract
   drives both visible controls and request validation. The catalog's
   `supported_parameters` is empty for every speech model and there is no
