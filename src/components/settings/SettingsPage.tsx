@@ -3,18 +3,13 @@
 import { Fragment, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { DocumentIcon, InfoIcon } from '@/components/icons/Icons';
-import { AdminAccessPanel } from '@/components/admin/AdminAccessPanel';
-import { AdminEmailPanel } from '@/components/admin/AdminEmailPanel';
+import { InfoIcon } from '@/components/icons/Icons';
 import { AdminFeaturesPanel } from '@/components/admin/AdminFeaturesPanel';
 import { AdminGenerationPanel } from '@/components/admin/AdminGenerationPanel';
-import { AdminLimitsPanel } from '@/components/admin/AdminLimitsPanel';
 import { AdminProvidersPanel } from '@/components/admin/AdminProvidersPanel';
 import { AdminSystemPanel } from '@/components/admin/AdminSystemPanel';
 import { AdminTasksPanel } from '@/components/admin/AdminTasksPanel';
-import { AdminUsersPanel } from '@/components/admin/AdminUsersPanel';
 import { Sidebar, SidebarNav, SidebarNavGroup, SidebarNavItem, Toolbar, Tooltip } from '@/components/ui';
-import { showPrivacyModal } from '@/components/PrivacyModal';
 import { DesktopUpdateNavItem, DesktopUpdateToolbarButton } from '@/components/layout/DesktopUpdateItems';
 import { useOnboardingFlow } from '@/contexts/OnboardingFlowContext';
 import { useRuntimeConfig } from '@/contexts/RuntimeConfigContext';
@@ -57,12 +52,12 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
   const isAdmin = Boolean(
     (session?.user as unknown as { isAdmin?: boolean } | undefined)?.isAdmin,
   );
-  const { installProfile, enableTtsProvidersTab } = runtimeConfig;
+  const { enableTtsProvidersTab } = runtimeConfig;
   const { language, direction, text } = useInterfaceLanguage();
-  const sectionLabel = (id: SettingsSectionId, field: 'label' | 'short') => settingsSectionText(language, id, installProfile, field);
+  const sectionLabel = (id: SettingsSectionId, field: 'label' | 'short') => settingsSectionText(language, id, field);
   const navGroups = useMemo(
-    () => settingsNavGroups(installProfile, visibleSettingsSections({ installProfile, isAdmin, enableTtsProvidersTab })),
-    [enableTtsProvidersTab, installProfile, isAdmin],
+    () => settingsNavGroups(visibleSettingsSections({ isAdmin, enableTtsProvidersTab })),
+    [enableTtsProvidersTab, isAdmin],
   );
   const orderedSections = navGroups.flatMap((group) => group.sections);
   const requestedSection = searchParams.get('section') ?? initialSection;
@@ -132,16 +127,6 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
                 label={displayVersion ? `${text('changelog')} · v${displayVersion}` : text('changelog')}
               />
               <DesktopUpdateNavItem />
-              {/* The notice describes a hosted instance; desktop has no operator. */}
-              {installProfile === 'server' ? (
-                <SidebarNavItem
-                  compact
-                  onClick={() => showPrivacyModal()}
-                  aria-label={text('privacy')}
-                  icon={<DocumentIcon className="h-3.5 w-3.5" />}
-                  label={text('privacy')}
-                />
-              ) : null}
             </SidebarNav>
           </div>
         </Sidebar>
@@ -195,13 +180,6 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
                   {activeSection === 'connected-apps' ? <ConnectedAppsSettingsPanel /> : null}
                   {activeSection === 'storage' ? <StorageSettingsPanel /> : null}
                   {activeSection === 'about' ? <AboutSettingsPanel /> : null}
-                  {isAdmin && activeSection === 'users' ? <AdminUsersPanel /> : null}
-                  {isAdmin && activeSection === 'access' ? (
-                    <div className="space-y-5">
-                      <AdminAccessPanel />
-                      <AdminEmailPanel />
-                    </div>
-                  ) : null}
                   {isAdmin && activeSection === 'providers' ? (
                     <div className="space-y-6">
                       <AdminProvidersPanel />
@@ -209,7 +187,6 @@ export function SettingsPage({ initialSection }: { initialSection?: SettingsSect
                     </div>
                   ) : null}
                   {isAdmin && activeSection === 'features' ? <AdminFeaturesPanel /> : null}
-                  {isAdmin && activeSection === 'limits' ? <AdminLimitsPanel /> : null}
                   {isAdmin && activeSection === 'maintenance' ? (
                     <div className="space-y-5">
                       <AdminSystemPanel />

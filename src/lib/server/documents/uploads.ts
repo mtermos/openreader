@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { ApiRequestError } from '@/lib/server/api/responses';
 import { getResolvedRuntimeConfig } from '@/lib/server/runtime-config';
-import { getBrowserStorageTransport } from '@/lib/server/storage/s3';
 import type { DocumentUploadResource, PreparedDocumentUpload } from '@/types/document-api';
 import { createAdmittedComputeOperation } from '@/lib/server/compute-limits/run-admitted';
 import { ComputeAdmissionLimitedError } from '@/lib/server/compute-limits/run-admitted';
 import { createOrReuseCurrentPdfParseOperation, resolveCurrentPdfParse } from '@/lib/server/pdf-parse/operation';
 import { getComputeWorkerClient, isComputeWorkerAvailable, isComputeWorkerUnavailableError } from '@/lib/server/compute-worker/client';
 import { TEMP_DOCUMENT_UPLOAD_TTL_MS, getTempDocumentFinalizeReceipt, putTempDocumentFinalizeReceipt,
-  putTempDocumentBlob, presignTempPut, isValidTempUploadToken, headTempDocumentBlob, verifyDocumentBlobIntegrity } from './blobstore';
+  putTempDocumentBlob, isValidTempUploadToken, headTempDocumentBlob, verifyDocumentBlobIntegrity } from './blobstore';
 import { renewDocumentBlobLease, tryAcquireDocumentBlobLease, type DocumentBlobLease } from './blob-lease';
 import { finalizeUploadedDocument, verifyUploadFolder, type FinalizeUpload } from './finalize-upload';
 import { describeDocument, requireDocument } from './resources';
@@ -17,10 +16,9 @@ import { buildDocxConversionRequest, headTempUploadForConversion } from './docx-
 import type { DocumentCaller } from './request';
 import type { BaseDocument } from '@/types/documents';
 import { normalizeAuthor, normalizeLanguage } from './import-metadata';
-import { assertStorageAvailable } from '@/lib/server/storage/usage';
 import { consumeDocumentIntake } from './intake';
 
-type UploadReceipt = { upload: FinalizeUpload; createdAt: number; size: number; requested: boolean; received?: boolean } | { stored: BaseDocument };
+type UploadReceipt = { upload: FinalizeUpload; createdAt: number; size: number; requested: boolean } | { stored: BaseDocument };
 
 export function uploadId(value: string): string {
   const id = value.trim().toLowerCase();
@@ -54,7 +52,6 @@ async function createPreparedUpload(caller: DocumentCaller, body: Record<string,
   if (size > maxUploadMb * 1024 * 1024) throw new ApiRequestError(413, 'UPLOAD_TOO_LARGE', 'Upload exceeds the configured maximum size.');
   const contentType = documentContentType(name);
   const id = randomUUID();
-  await assertStorageAvailable(caller.subject, size, config);
   await charge?.(id);
   const value: UploadReceipt = { createdAt: Date.now(), size, requested: false, upload: {
     token: id, name, type: toDocumentTypeFromName(name),
@@ -65,29 +62,26 @@ async function createPreparedUpload(caller: DocumentCaller, body: Record<string,
     },
   } };
   await saveReceipt(caller, id, value);
-  const proxy = getBrowserStorageTransport() === 'proxy';
-  const transfer = proxy
-    ? { url: `/api/v1/uploads/${id}/file`, headers: { 'Content-Type': contentType } }
-    : await presignTempPut(id, caller.principal.userId, contentType, null, { contentLength: size });
-  return { id, ...transfer, expiresAt: value.createdAt + (proxy ? TEMP_DOCUMENT_UPLOAD_TTL_MS : 5 * 60 * 1000) };
+  return {
+    id,
+    url: `/api/v1/uploads/${id}/file`,
+    headers: { 'Content-Type': contentType },
+    expiresAt: value.createdAt + TEMP_DOCUMENT_UPLOAD_TTL_MS,
+  };
 }
 
 /** Receipt changes for one upload hold this lease, so a stale read never overwrites a newer state. */
 const uploadLeaseKey = (id: string) => `upload:${id}`;
 
 /**
- * Every transfer holds the upload's lease while it runs, and a file that arrived through a
- * signed link is final: no PUT may replace it before it is added. With `once`, as for that
- * link, a finished transfer marks the upload received. A failed transfer releases the lease
- * without marking it, so the transfer can be retried.
+ * Every transfer holds the upload's lease while it runs. A failed transfer releases the
+ * lease, so the transfer can be retried.
  */
-export async function receiveDocumentUpload(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null, { once = false } = {}): Promise<void> {
-  if (getBrowserStorageTransport() !== 'proxy') throw new ApiRequestError(409, 'PROXY_UPLOAD_DISABLED', 'Use the prepared storage URL for this upload.');
+export async function receiveDocumentUpload(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null): Promise<void> {
   const lease = await tryAcquireDocumentBlobLease(uploadLeaseKey(id), { leaseMs: TEMP_DOCUMENT_UPLOAD_TTL_MS });
-  // Another transfer may still fail and leave the link usable, so this is not "received".
   if (!lease) throw uploadInProgress();
   try {
-    await storeUploadBody(caller, id, body, once, lease);
+    await storeUploadBody(caller, id, body, lease);
   } finally {
     await lease.release().catch(() => undefined);
   }
@@ -105,14 +99,9 @@ function uploadInProgress() {
   return new ApiRequestError(409, 'UPLOAD_IN_PROGRESS', 'The file is still being sent or added. Try again in a moment.');
 }
 
-function usedLink() {
-  return new ApiRequestError(409, 'UPLOAD_ALREADY_RECEIVED', 'This upload\'s file has already been received through its link. Run "docs upload" again for a new one.');
-}
-
-async function storeUploadBody(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null, once: boolean, lease: DocumentBlobLease): Promise<void> {
+async function storeUploadBody(caller: DocumentCaller, id: string, body: ReadableStream<Uint8Array> | null, lease: DocumentBlobLease): Promise<void> {
   const value = await receipt(caller, id);
   if (!('upload' in value) || value.requested) throw new ApiRequestError(409, 'UPLOAD_ALREADY_SUBMITTED', 'This upload has already been submitted.');
-  if (value.received) throw usedLink();
   const reader = body?.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -131,11 +120,6 @@ async function storeUploadBody(caller: DocumentCaller, id: string, body: Readabl
   if (size !== value.size) throw new ApiRequestError(400, 'UPLOAD_INCOMPLETE', 'Upload does not match its declared size.');
   await assertLeaseHeld(id, lease);
   await putTempDocumentBlob(id, caller.principal.userId, Buffer.concat(chunks), documentContentType(value.upload.name), null);
-  // Submit takes the same lease, so it cannot have changed the receipt since it was read.
-  if (once) {
-    await assertLeaseHeld(id, lease);
-    await saveReceipt(caller, id, { ...value, received: true });
-  }
 }
 
 /**
@@ -187,7 +171,7 @@ function assertSameFolder(value: UploadReceipt, folder: string | null | undefine
 export async function submitDocumentUpload(caller: DocumentCaller, id: string, folderId?: unknown) {
   if (folderId !== undefined && folderId !== null && (typeof folderId !== 'string' || !folderId.trim())) throw new ApiRequestError(400, 'REQUEST_INVALID', 'folderId must be a string or null.');
   const folder = folderId === undefined ? undefined : folderId === null ? null : (folderId as string).trim();
-  // Under the upload's lease, so a concurrent submit or link transfer can't write over this receipt.
+  // Under the upload's lease, so a concurrent submit or transfer can't write over this receipt.
   const lease = await tryAcquireDocumentBlobLease(uploadLeaseKey(id));
   if (!lease) throw uploadInProgress();
   try {

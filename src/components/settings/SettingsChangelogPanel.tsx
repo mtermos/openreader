@@ -5,31 +5,29 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ChevronRightIcon } from '@/components/icons/Icons';
 import { IconButton } from '@/components/ui';
-import { useChangelogManifest, useChangelogReleaseBodies } from '@/hooks/useChangelog';
+import { useChangelog } from '@/hooks/useChangelog';
 import { findCurrentVersionIndex, normalizeVersion } from '@/lib/shared/changelog';
+import { GITHUB_RELEASES_URL } from '@/lib/shared/repository';
 
 export function SettingsChangelogPanel({
   appVersion,
-  manifestUrl,
   onClose,
 }: {
   appVersion: string;
-  manifestUrl: string;
   onClose: () => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const normalizedAppVersion = normalizeVersion(appVersion || '');
-  const { data: manifest = [], isLoading: loading, error: manifestError } = useChangelogManifest(manifestUrl);
-  const error = manifestError
-    ? (manifestError instanceof Error ? manifestError.message : 'Failed to load changelog')
+  const { data: releases = [], isLoading: loading, error: releasesError } = useChangelog();
+  const error = releasesError
+    ? (releasesError instanceof Error ? releasesError.message : 'Failed to load changelog')
     : null;
-  const bodies = useChangelogReleaseBodies(manifestUrl, manifest, expanded);
-  // The running version's entry opens once, when the manifest first lists it.
+  // The running version's entry opens once, when the release list first includes it.
   const [expandedCurrent, setExpandedCurrent] = useState(false);
-  const currentIndex = expandedCurrent ? -1 : findCurrentVersionIndex(manifest, normalizedAppVersion);
+  const currentIndex = expandedCurrent ? -1 : findCurrentVersionIndex(releases, normalizedAppVersion);
   if (currentIndex >= 0) {
     setExpandedCurrent(true);
-    const entry = manifest[currentIndex];
+    const entry = releases[currentIndex];
     setExpanded((previous) => ({ ...previous, [entry.tag_name]: true }));
   }
 
@@ -64,7 +62,7 @@ export function SettingsChangelogPanel({
             <p className="text-sm text-foreground">Could not load changelog right now.</p>
             <p className="wrap-break-word text-xs text-soft">{error}</p>
             <a
-              href="https://github.com/richardr1126/openreader/releases"
+              href={GITHUB_RELEASES_URL}
               target="_blank"
               rel="noreferrer"
               className="inline-flex text-xs font-medium text-accent transition duration-base ease-standard hover:underline"
@@ -74,15 +72,14 @@ export function SettingsChangelogPanel({
           </div>
         )}
 
-        {!loading && !error && manifest.length === 0 && (
+        {!loading && !error && releases.length === 0 && (
           <div className="py-3 text-sm text-soft">No releases found.</div>
         )}
 
-        {!loading && !error && manifest.map((entry) => {
+        {!loading && !error && releases.map((entry) => {
           const isCurrent = Boolean(
             normalizedAppVersion && normalizeVersion(entry.tag_name) === normalizedAppVersion,
           );
-          const body = bodies[entry.tag_name];
           const isExpanded = Boolean(expanded[entry.tag_name]);
           const normalizedTag = normalizeVersion(entry.tag_name);
           const normalizedName = normalizeVersion(entry.name || '');
@@ -124,15 +121,11 @@ export function SettingsChangelogPanel({
 
               {isExpanded && (
                 <div className="space-y-2 pb-3 pl-6 pr-1 pt-1">
-                  {body ? (
-                    <div className="space-y-2 text-sm leading-6 text-foreground [&_a]:text-accent [&_a]:transition-colors hover:[&_a]:underline [&_code]:rounded [&_code]:bg-surface-sunken [&_code]:px-1 [&_h1]:text-[1rem] [&_h1]:font-semibold [&_h2]:text-sm [&_h2]:font-semibold [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-surface-sunken [&_pre]:p-2 [&_ul]:pl-5">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {body.body || '_No release notes provided._'}
-                      </ReactMarkdown>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-soft">Loading release notes…</p>
-                  )}
+                  <div className="space-y-2 text-sm leading-6 text-foreground [&_a]:text-accent [&_a]:transition-colors hover:[&_a]:underline [&_code]:rounded [&_code]:bg-surface-sunken [&_code]:px-1 [&_h1]:text-[1rem] [&_h1]:font-semibold [&_h2]:text-sm [&_h2]:font-semibold [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-surface-sunken [&_pre]:p-2 [&_ul]:pl-5">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {entry.body || '_No release notes provided._'}
+                    </ReactMarkdown>
+                  </div>
                   <a
                     href={entry.html_url}
                     target="_blank"

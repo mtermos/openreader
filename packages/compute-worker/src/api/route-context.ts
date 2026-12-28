@@ -2,8 +2,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type {
   MaintenanceJobResult,
   AccountExportJobResult,
-  EmailDeliveryJobResult,
   ModelDownloadJobResult,
+  DocumentTranslationJobResult,
   DocumentConversionJobResult,
   DocumentPreviewJobResult,
   PdfLayoutJobResult,
@@ -33,8 +33,8 @@ export type WorkerRouteResult =
   | DocumentPreviewJobResult
   | DocumentConversionJobResult
   | AccountExportJobResult
-  | EmailDeliveryJobResult
   | ModelDownloadJobResult
+  | DocumentTranslationJobResult
   | MaintenanceJobResult;
 
 export interface OperationEventStreamLike {

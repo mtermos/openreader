@@ -1,15 +1,12 @@
 import { SYNCED_PREFERENCE_KEYS, type SyncedPreferencesPatch } from '@/types/user-state';
 import { normalizeLanguagePlaybackSpeeds } from '@/lib/shared/language-playback-speed';
 import { normalizeWordBank } from '@/lib/shared/word-bank';
-import { normalizeWordReview } from '@/lib/shared/word-review';
-import { normalizeSectionQuizzes } from '@/lib/shared/passage-quiz';
-import { normalizeEditionPairs } from '@/lib/shared/edition-pair';
+import { languageEditionsFromPairs, normalizeLanguageEditions } from '@/lib/shared/language-editions';
 import { normalizeStudyLanguages } from '@/lib/shared/study-languages';
 import { normalizeSentenceTranslations } from '@/lib/shared/sentence-translation';
 import { normalizeTranslationModel } from '@/lib/shared/translation-model';
 import { normalizeInterfaceLanguage } from '@/lib/shared/interface-language';
-import { normalizeListeningStreak } from '@/lib/shared/listening-streak';
-import { normalizeListeningGoal } from '@/lib/shared/listening-goal';
+import { normalizeListeningGoalMinutes } from '@/lib/shared/study-progress';
 import { isBuiltInTtsProviderId, isTtsProviderType, type TtsProviderId } from '@openreader/tts/provider-catalog';
 import { resolveProviderDefaults } from '@openreader/tts/provider-policy';
 import { normalizeFavoriteVoices } from '@/lib/shared/voice-favorites';
@@ -20,13 +17,13 @@ import { normalizeSkipKinds } from '@/lib/shared/document-settings';
 import { isReaderSharingDefault } from '@/lib/shared/reader-sharing';
 import { normalizeOpenRouterOptions } from '@openreader/tts/openrouter';
 
-// Dropped on write. `iosBetaBannerDismissed` belonged to the first iOS banner;
-// retiring it shows the current banner again to users who dismissed the old one.
+// Dropped on write: fields of retired document-list features.
 const OBSOLETE_DOCUMENT_LIST_FIELDS = new Set([
   'folders',
   'collapsedFolders',
   'showHint',
   'iosBetaBannerDismissed',
+  'iosBannerDismissed',
 ]);
 
 export interface PreferenceNormalizationContext {
@@ -81,6 +78,12 @@ export function sanitizePreferencesPatch(
   if (typeof rec.readerShowsLayout === 'boolean') {
     if (typeof rec.pdfShowsLayout !== 'boolean') out.pdfShowsLayout = rec.readerShowsLayout;
     if (typeof rec.epubShowsLayout !== 'boolean') out.epubShowsLayout = rec.readerShowsLayout;
+    migrated = true;
+  }
+
+  // Two-book edition pairs became language-edition groups.
+  if (Array.isArray(rec.editionPairs)) {
+    if (!Array.isArray(rec.languageEditions)) out.languageEditions = languageEditionsFromPairs(rec.editionPairs);
     migrated = true;
   }
 
@@ -153,14 +156,8 @@ export function sanitizePreferencesPatch(
       case 'wordBank':
         out[key] = normalizeWordBank(value);
         break;
-      case 'wordReview':
-        out[key] = normalizeWordReview(value);
-        break;
-      case 'sectionQuizzes':
-        out[key] = normalizeSectionQuizzes(value);
-        break;
-      case 'editionPairs':
-        out[key] = normalizeEditionPairs(value);
+      case 'languageEditions':
+        out[key] = normalizeLanguageEditions(value);
         break;
       case 'studyLanguages':
         out[key] = normalizeStudyLanguages(value);
@@ -174,11 +171,8 @@ export function sanitizePreferencesPatch(
       case 'interfaceLanguage':
         out[key] = normalizeInterfaceLanguage(value);
         break;
-      case 'listeningStreak':
-        out[key] = normalizeListeningStreak(value);
-        break;
-      case 'listeningGoal':
-        out[key] = normalizeListeningGoal(value);
+      case 'listeningGoalMinutes':
+        out[key] = normalizeListeningGoalMinutes(value);
         break;
       case 'ttsSegmentMaxBlockLength':
       case 'headerMargin':

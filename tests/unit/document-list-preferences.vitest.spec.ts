@@ -14,7 +14,6 @@ describe('document-list preferences', () => {
     })).toEqual({
       sortBy: 'date',
       sortDirection: 'desc',
-      iosBannerDismissed: false,
       browserExtensionBannerDismissed: false,
       viewMode: 'icons',
       iconSize: 'md',
@@ -28,7 +27,6 @@ describe('document-list preferences', () => {
     const stored = {
       sortBy: 'name',
       sortDirection: 'asc',
-      iosBannerDismissed: true,
       viewMode: 'list',
       iconSize: 'lg',
       sidebarWidth: 280,
@@ -41,7 +39,6 @@ describe('document-list preferences', () => {
     expect(serializeDocumentListState(normalizeDocumentListState(stored))).toEqual({
       sortBy: 'name',
       sortDirection: 'asc',
-      iosBannerDismissed: true,
       viewMode: 'list',
       iconSize: 'lg',
       sidebarWidth: 280,
@@ -59,11 +56,10 @@ describe('document-list preferences', () => {
     } as unknown as DocumentListState).sortBy).toBe('name');
   });
 
-  test('keeps browser extension and iOS banner dismissals independent', () => {
+  test('keeps the browser extension banner dismissal', () => {
     const state = normalizeDocumentListState({
       sortBy: 'name', sortDirection: 'asc', browserExtensionBannerDismissed: true,
     });
-    expect(state.iosBannerDismissed).toBe(false);
     expect(serializeDocumentListState(state).browserExtensionBannerDismissed).toBe(true);
   });
 });

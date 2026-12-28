@@ -9,7 +9,6 @@ import {
 import { parsedPdfArtifactKey } from '../storage/artifact-addressing';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { resolveStorageTransport } from '@openreader/runtime-config/storage-transport';
 
 export interface StoredObjectSummary {
   key: string;
@@ -119,10 +118,9 @@ export function normalizeS3Prefix(prefix: string | undefined): string {
 }
 
 export function createS3ClientFromEnv(requireEnv: (name: string) => string): S3Client {
-  const transport = resolveStorageTransport(process.env);
   return new S3Client({
     region: requireEnv('S3_REGION'),
-    endpoint: transport.internalEndpoint,
+    endpoint: requireEnv('S3_INTERNAL_ENDPOINT'),
     forcePathStyle: ['1', 'true', 'yes', 'on'].includes(process.env.S3_FORCE_PATH_STYLE?.trim().toLowerCase() ?? ''),
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',

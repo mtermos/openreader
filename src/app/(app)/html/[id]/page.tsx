@@ -37,7 +37,6 @@ export default function HTMLPage() {
 function HtmlReader({
   payload,
   document: sourceDocument,
-  bootstrap,
   rendererReady,
   headerActions,
   onReady,
@@ -108,6 +107,8 @@ function HtmlReader({
               onOpenAudiobook={() => setActiveSidebar((prev) => prev === 'audiobook' ? null : 'audiobook')}
               isSettingsOpen={activeSidebar === 'settings'}
               isAudiobookOpen={activeSidebar === 'audiobook'}
+              onOpenVoice={() => setActiveSidebar((prev) => prev === 'voice' ? null : 'voice')}
+              isVoiceOpen={activeSidebar === 'voice'}
               showAudiobookExport={canExportAudiobook}
               reader={{
                 contentsOpen: activeSidebar === 'contents',
@@ -181,15 +182,6 @@ function HtmlReader({
         isOpen={rendererReady && activeSidebar === 'settings'}
         setIsOpen={(isOpen) => setActiveSidebar((prev) => isOpen ? 'settings' : (prev === 'settings' ? null : prev))}
         documentId={routeDocumentId}
-        language={language}
-        detectedLanguage={payload.document.language}
-        onLanguageChange={(nextLanguage) => {
-          void bootstrap.updateSettings({
-            ...documentSettings,
-            schemaVersion: 1,
-            language: nextLanguage,
-          });
-        }}
       />
     </ReaderHighlightsProvider>
   );

@@ -1,13 +1,40 @@
 import { buildKokoroVoiceString, parseKokoroVoiceNames } from '@openreader/tts/kokoro';
-import { catalogVoiceName } from '@openreader/tts/provider-catalog';
+import {
+  catalogVoiceName,
+  SUPERTONIC_VOICES,
+  supertonicSpeaker,
+  supertonicSpeakerForVoice,
+} from '@openreader/tts/provider-catalog';
 import {
   getKokoroVoiceLanguages,
   getLanguageDisplayName,
   keepKokoroVoicesInOneLanguage,
+  kokoroSupertonicLanguage,
 } from '@openreader/tts/language';
 
-/** Voice settings that regenerate audio; edited as a draft, applied once. */
-export interface VoiceSettingsDraft {
+type VoiceSpeech = { model: string; providerType: string; language: string | null };
+
+function spokenBySupertonic(voice: string | null, speech: VoiceSpeech): boolean {
+  return kokoroSupertonicLanguage({ ...speech, voice }) !== null;
+}
+
+/**
+ * The voices that make a difference for a book. Supertonic reads a French or
+ * Arabic one under any Kokoro voice that cannot speak it, so those give way to
+ * its own speakers; a French Kokoro voice stays beside them.
+ */
+export function voicesForBook(voices: string[], speech: VoiceSpeech): string[] {
+  if (!spokenBySupertonic(null, speech)) return voices;
+  return [...voices.filter((voice) => !spokenBySupertonic(voice, speech)), ...SUPERTONIC_VOICES];
+}
+
+/** The voice that is heard for a stored one: a French book under `af_heart` is read by a Supertonic speaker. */
+export function heardVoice(voice: string, speech: VoiceSpeech): string {
+  return voice && spokenBySupertonic(voice, speech) ? `supertonic_${supertonicSpeakerForVoice(voice).toLowerCase()}` : voice;
+}
+
+/** Voice settings that regenerate audio. */
+export interface VoiceSettings {
   voice: string;
   nativeSpeed: number;
 }
@@ -33,12 +60,13 @@ export function selectedVoicesFor(voice: string, availableVoices: string[], poli
 }
 
 /**
- * Toggles one voice in the draft selection. Single-voice providers replace
+ * Toggles one voice in the selection. Single-voice providers replace
  * the voice. Kokoro mixes keep one language (the newest pick wins) and drop
  * the oldest pick past `maxVoices`. The last voice cannot be removed.
  */
 export function toggleDraftVoice(selected: string[], voiceId: string, policy: VoicePickPolicy): string[] {
-  if (!policy.multi) return [voiceId];
+  // A Supertonic speaker is a voice of its own; only Kokoro's voices blend.
+  if (!policy.multi || supertonicSpeaker(voiceId) || selected.some((id) => supertonicSpeaker(id))) return [voiceId];
   if (selected.includes(voiceId)) {
     return selected.length > 1 ? selected.filter((id) => id !== voiceId) : selected;
   }
@@ -74,33 +102,6 @@ export function formatVoiceDockLabel(input: {
     : name;
 }
 
-/** One line per pending change, e.g. `Voice af_heart → af_bella`. */
-export function describePendingVoiceChanges(
-  applied: VoiceSettingsDraft,
-  draft: VoiceSettingsDraft,
-  clonedNames?: ReadonlyMap<string, string>,
-): string[] {
-  const changes: string[] = [];
-  if (draft.voice !== applied.voice) {
-    changes.push(`Voice ${displayVoiceName(applied.voice, clonedNames)} → ${displayVoiceName(draft.voice, clonedNames)}`);
-  }
-  if (draft.nativeSpeed !== applied.nativeSpeed) {
-    changes.push(`Speed ${formatModelSpeed(applied.nativeSpeed)} → ${formatModelSpeed(draft.nativeSpeed)}`);
-  }
-  return changes;
-}
-
-/** The subset of a draft that differs from what is applied, or null when equal. */
-export function pendingVoiceSettings(
-  applied: VoiceSettingsDraft,
-  draft: VoiceSettingsDraft,
-): Partial<VoiceSettingsDraft> | null {
-  const pending: Partial<VoiceSettingsDraft> = {};
-  if (draft.voice !== applied.voice) pending.voice = draft.voice;
-  if (draft.nativeSpeed !== applied.nativeSpeed) pending.nativeSpeed = draft.nativeSpeed;
-  return Object.keys(pending).length > 0 ? pending : null;
-}
-
 export interface VoiceGroup {
   key: string;
   label: string;
@@ -125,10 +126,11 @@ export function groupVoices(voices: string[], query: string, groupByLanguage: bo
 
   const groups = new Map<string, VoiceGroup>();
   for (const voiceId of matches) {
-    const language = getKokoroVoiceLanguages(voiceId)[0] ?? 'other';
+    const language = supertonicSpeaker(voiceId) ? 'supertonic' : getKokoroVoiceLanguages(voiceId)[0] ?? 'other';
     const group = groups.get(language) ?? {
       key: language,
-      label: language === 'other' ? 'Other' : getLanguageDisplayName(language),
+      label: language === 'supertonic' ? 'English, French and Arabic'
+        : language === 'other' ? 'Other' : getLanguageDisplayName(language),
       voices: [],
     };
     group.voices.push(voiceId);

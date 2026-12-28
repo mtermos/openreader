@@ -74,36 +74,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe('scheduled task engine', () => {
-  test('late reconciliation records worker completion and keeps the next daily Vercel cron due', async () => {
-    vi.useFakeTimers();
-    vi.stubEnv('VERCEL', '1');
-    const queuedAt = Date.parse('2026-10-29T00:00:10Z');
-    const finishedAt = queuedAt + 60_000;
-    vi.setSystemTime(queuedAt);
-    let runId = '';
-    const handler = vi.fn(async (context: { runId: string }) => {
-      runId = context.runId;
-      return { operationId: 'op-daily' };
-    });
-    const registry: TaskRegistry = { [KEY]: { name: 'Daily cleanup', defaultIntervalMs: 86_400_000, run: handler } };
-    await runDueTasks({ registry });
-    worker.getOperation.mockResolvedValue({
-      opId: 'op-daily', subject: { kind: 'maintenance', runId }, status: 'succeeded', queuedAt, updatedAt: finishedAt,
-      result: { summary: 'Done', completed: 1, failed: 0 },
-    });
-    // The next cron can arrive a few seconds earlier than the previous day's.
-    vi.setSystemTime(Date.parse('2026-10-30T00:00:05Z'));
-    await listTasks(registry);
-    const row = await readRow();
-    expect(row.lastRunAt).toBe(finishedAt);
-    expect(row.lastDurationMs).toBe(60_000);
-    expect(row.nextRunAt).toBe(Date.parse('2026-10-30T00:00:00Z'));
-    await runDueTasks({ registry });
-    expect(handler).toHaveBeenCalledTimes(2);
-  });
-
-  test('self-hosted schedules use completion time even when success is reconciled much later', async () => {
-    vi.stubEnv('VERCEL', '');
+  test('schedules use completion time even when success is reconciled much later', async () => {
     const finishedAt = Date.now() - 3_600_000;
     const queuedAt = finishedAt - 30_000;
     await seedRow({ lastStatus: 'running', leaseOwner: 'old-run', runningSince: queuedAt,
@@ -352,21 +323,6 @@ describe('scheduled task engine', () => {
 
     expect(handler.mock.calls.map(([context]) => context.cursor)).toEqual([null, 'page-2', 'page-2']);
     expect((await readRow()).lastResultJson).toBe('done');
-  });
-
-  test('seeds tasks registered as disabled by default', async () => {
-    const registry: TaskRegistry = {
-      [KEY]: { name: 'Opt-in task', defaultIntervalMs: 1000, defaultEnabled: false, run: vi.fn() },
-    };
-
-    expect((await listTasks(registry))[0].enabled).toBe(false);
-  });
-
-  test('keeps an opt-in task disabled when only its interval is edited', async () => {
-    await updateTask('expire-anonymous-users', { intervalMs: 2000 });
-
-    const [row] = await holder.db.select().from(tasks).where(eq(tasks.key, 'expire-anonymous-users'));
-    expect(row.enabled).toBe(false);
   });
 
   test('rejects non-positive intervals at the database boundary', async () => {

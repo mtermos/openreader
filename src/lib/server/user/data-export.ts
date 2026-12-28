@@ -27,6 +27,7 @@ export type UserExportManifest = {
     onboarding: unknown | null;
     readingHistory: unknown[];
     bookmarks: unknown[];
+    studyDays: unknown[];
     computeLimitAdmissions: unknown[];
     computeLimitEvents: unknown[];
     documentSettings: unknown[];
@@ -59,6 +60,7 @@ export type BuildUserExportManifestInput = {
   onboarding?: unknown | null;
   readingHistory: unknown[];
   bookmarks?: unknown[];
+  studyDays?: unknown[];
   computeLimitAdmissions: unknown[];
   computeLimitEvents: unknown[];
   documentSettings: unknown[];
@@ -95,6 +97,7 @@ export function buildUserExportManifest(input: BuildUserExportManifestInput): Us
     onboarding = null,
     readingHistory,
     bookmarks = [],
+    studyDays = [],
     computeLimitAdmissions,
     computeLimitEvents,
     documentSettings,
@@ -132,6 +135,7 @@ export function buildUserExportManifest(input: BuildUserExportManifestInput): Us
       onboarding,
       readingHistory,
       bookmarks,
+      studyDays,
       computeLimitAdmissions,
       computeLimitEvents,
       documentSettings,

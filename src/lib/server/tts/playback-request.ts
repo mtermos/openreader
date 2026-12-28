@@ -197,10 +197,7 @@ export async function buildTtsPlaybackPlanningInput(
   settingsJson: string;
   planning: TtsPlaybackRequest['planning'];
 }> {
-  const rawSettingsJson = buildTtsSegmentSettingsJson(parsed.settings);
-  const settingsJson = typeof rawSettingsJson === 'string'
-    ? rawSettingsJson
-    : JSON.stringify(rawSettingsJson);
+  const settingsJson = buildTtsSegmentSettingsJson(parsed.settings);
   const planExtent = 'document';
   const skipBlockKinds = scope.readerType === 'pdf'
     ? parsed.skipBlockKinds ?? await getDocumentSkipBlockKinds(parsed.documentId, scope.storageUserId, scope.userId)

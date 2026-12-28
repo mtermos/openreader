@@ -2,25 +2,20 @@ import { jwt } from 'better-auth/plugins';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import type { BetterAuthPlugin } from 'better-auth';
 import { extendOAuthProvider, getOAuthProviderApi, oauthDeviceAuthorization, oauthProvider, DEVICE_CODE_GRANT_TYPE, type OAuthOptions } from '@better-auth/oauth-provider';
-import { cimd } from '@better-auth/cimd';
-import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
 import { runInDbTransaction } from '@openreader/database/run-in-transaction';
-import * as sqlite from '@openreader/database/schema-auth-sqlite';
-import * as postgres from '@openreader/database/schema-auth-postgres';
+import { deviceCode, oauthConsent } from '@openreader/database/schema-auth-sqlite';
 import { oauthStringArray } from './oauth-values';
 import { OAUTH_SCOPES } from '@/lib/shared/api-scopes';
 
 export function oauthUrls(baseUrl: string) {
   const origin = baseUrl.replace(/\/$/, '');
-  return { issuer: `${origin}/api/auth`, resource: `${origin}/api/v1`, metadata: `${origin}/.well-known/oauth-protected-resource/api/v1`,
-    mcpResource: `${origin}/api/mcp`, mcpMetadata: `${origin}/.well-known/oauth-protected-resource/api/mcp` };
+  return { issuer: `${origin}/api/auth`, resource: `${origin}/api/v1`, metadata: `${origin}/.well-known/oauth-protected-resource/api/v1` };
 }
 
-function assertOAuthUser(user: Record<string, unknown> | null | undefined, requireVerifiedEmail: boolean) {
-  if (!user || user.isAnonymous || (user.accessStatus && user.accessStatus !== 'active') || user.deletionRequestedAt
-    || (requireVerifiedEmail && !user.emailVerified)) {
+function assertOAuthUser(user: Record<string, unknown> | null | undefined) {
+  if (!user || user.isAnonymous || (user.accessStatus && user.accessStatus !== 'active') || user.deletionRequestedAt) {
     throw new APIError('FORBIDDEN', { error: 'access_denied', error_description: 'Sign in to an active, non-guest account to connect an app.' });
   }
 }
@@ -40,8 +35,6 @@ function assertRegistrationLimits(body: Record<string, unknown> | undefined) {
 
 /** Narrow the pending code and persist consent before the provider can redeem it. */
 async function approveDeviceGrant(userCode: string, userId: string, selection: string | null, resource: string) {
-  const usingPostgres = Boolean(process.env.POSTGRES_URL);
-  const { deviceCode, oauthConsent } = usingPostgres ? postgres : sqlite;
   const invalid = (description: string) => new APIError('BAD_REQUEST', {
     error: 'invalid_request', error_description: description,
   });
@@ -70,29 +63,29 @@ async function approveDeviceGrant(userCode: string, userId: string, selection: s
     if (!approved) throw invalid('This device code cannot be approved.');
     const where = and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, code.clientId));
     const [consent] = await tx.select({ id: oauthConsent.id }).from(oauthConsent).where(where).limit(1);
-    const encode = (values: string[]) => usingPostgres ? values : JSON.stringify(values);
     if (consent) {
       // Replace the complete grant with exactly the selected public API scopes.
       await tx.update(oauthConsent).set({
-        scopes: encode(scopes), resources: encode([resource]), updatedAt: now,
+        scopes: JSON.stringify(scopes), resources: JSON.stringify([resource]), updatedAt: now,
       }).where(eq(oauthConsent.id, consent.id));
     } else await tx.insert(oauthConsent).values({ id: randomUUID(), userId, clientId: code.clientId,
-      scopes: encode(scopes), resources: encode([resource]), createdAt: now, updatedAt: now });
+      scopes: JSON.stringify(scopes), resources: JSON.stringify([resource]), createdAt: now, updatedAt: now });
   });
 }
 
 /** Grant identity makes deleting consent invalidate JWTs even after a later reconnect. */
-function oauthGrantPolicy(requireVerifiedEmail: boolean, resource: string, mcpResource: string): BetterAuthPlugin {
+function oauthGrantPolicy(resource: string): BetterAuthPlugin {
   const grants = new WeakMap<Request, { id: string; options: OAuthOptions<string[]> }>();
   const deviceGrants = new WeakMap<Request, string>();
   return {
     id: 'openreader-oauth-grants',
     init(context) {
       extendOAuthProvider(context, { claims: { accessToken: async ({ ctx, opts, user, client, scopes, grantType, referenceId, resources }) => {
-        assertOAuthUser(user, requireVerifiedEmail);
-        // A grant may cover both APIs, but each token is for one, so a leaked token can't reach the other.
-        if (new Set(resources ?? []).size !== 1) {
-          throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Name one resource per token request: the public API or the MCP server.' });
+        assertOAuthUser(user);
+        // Older grants may also name the removed MCP resource; tokens are only ever for the public API.
+        const targets = new Set(resources ?? []);
+        if (targets.size !== 1 || !targets.has(resource)) {
+          throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Request the public API resource.' });
         }
         const where = [{ field: 'userId', value: user!.id }, { field: 'clientId', value: client.clientId }];
         const consent = await ctx.context.adapter.findOne<{ id: string; scopes: string[]; resources?: string[] | null }>({ model: 'oauthConsent', where });
@@ -132,11 +125,8 @@ function oauthGrantPolicy(requireVerifiedEmail: boolean, resource: string, mcpRe
         if (context.path === '/oauth2/authorize' || context.path === '/device/code') {
           const requested = context.path === '/oauth2/authorize' ? context.query?.resource : context.body?.resource;
           const targets = [...new Set(Array.isArray(requested) ? requested : requested === undefined ? [] : [requested])];
-          // A browser sign-in may ask for both APIs on one consent screen; each token is still for one.
-          // MCP connectors sign in through a browser, so the device flow stays on v1.
-          const allowed = context.path === '/oauth2/authorize' ? [resource, mcpResource] : [resource];
-          if (!targets.length || targets.some(target => !allowed.includes(target))) {
-            throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Request the public API or MCP resource explicitly.' });
+          if (targets.length !== 1 || targets[0] !== resource) {
+            throw new APIError('BAD_REQUEST', { error: 'invalid_target', error_description: 'Request the public API resource explicitly.' });
           }
           if (context.path === '/device/code') {
             let clientId = context.body?.client_id;
@@ -152,7 +142,7 @@ function oauthGrantPolicy(requireVerifiedEmail: boolean, resource: string, mcpRe
           return;
         }
         const session = await getSessionFromCtx(context);
-        assertOAuthUser(session?.user, requireVerifiedEmail);
+        assertOAuthUser(session?.user);
         if (context.path === '/device/approve') {
           const userCode = typeof context.body?.userCode === 'string' ? context.body.userCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() : '';
           const scope = context.request ? new URL(context.request.url).searchParams.get('scope') : null;
@@ -182,21 +172,22 @@ function oauthGrantPolicy(requireVerifiedEmail: boolean, resource: string, mcpRe
   };
 }
 
-export function oauthPlugins(baseUrl: string, allowRegistration: boolean, requireVerifiedEmail: boolean) {
+/** Registration stays open: the browser extension and paired devices register themselves. */
+export function oauthPlugins(baseUrl: string) {
   const urls = oauthUrls(baseUrl);
   return [
-    jwt({ disableSettingJwtHeader: true, jwt: { issuer: urls.issuer, audience: [urls.resource, urls.mcpResource], expirationTime: '15m' } }),
+    jwt({ disableSettingJwtHeader: true, jwt: { issuer: urls.issuer, audience: [urls.resource], expirationTime: '15m' } }),
     oauthProvider({ loginPage: '/signin', consentPage: '/oauth/consent',
       scopes: [...OAUTH_SCOPES], grantTypes: ['authorization_code', 'refresh_token'],
-      allowDynamicClientRegistration: allowRegistration,
-      allowUnauthenticatedClientRegistration: allowRegistration,
-      // Connectors often omit application_type on a loopback redirect.
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
+      // Native clients often omit application_type on a loopback redirect.
       clientRegistrationDefaultApplicationType: 'infer',
       clientRegistrationRequirePKCE: true, clientRegistrationDefaultScopes: [...OAUTH_SCOPES],
-      resources: [urls.resource, urls.mcpResource].map(identifier => ({ identifier, allowedScopes: [...OAUTH_SCOPES], accessTokenTtl: 900 })),
+      resources: [{ identifier: urls.resource, allowedScopes: [...OAUTH_SCOPES], accessTokenTtl: 900 }],
       // This config is the resources' only owner, so a scope added later reaches rows seeded before it.
       resourceSeedMode: 'merge',
-      clientRegistrationDefaultResources: [urls.resource, urls.mcpResource],
+      clientRegistrationDefaultResources: [urls.resource],
       resourcePrivileges: () => false,
       accessTokenExpiresIn: 900, refreshTokenExpiresIn: 30 * 24 * 60 * 60, refreshTokenReuseInterval: 0,
       clientPrivileges: ({ user, action }) => action !== 'configure-client-credentials-scopes' && !!user && !user.isAnonymous && (!user.accessStatus || user.accessStatus === 'active'),
@@ -204,8 +195,6 @@ export function oauthPlugins(baseUrl: string, allowRegistration: boolean, requir
         shouldRedirect: ({ user }) => Boolean(user.isAnonymous || (user.accessStatus && user.accessStatus !== 'active')) },
     }),
     oauthDeviceAuthorization({ verificationUri: '/oauth/device' }),
-    oauthGrantPolicy(requireVerifiedEmail, urls.resource, urls.mcpResource),
-    // Connected apps can only disconnect a client ID up to this length.
-    ...(allowRegistration ? [cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28', isMetadataDocumentUrlAllowed: url => url.length <= 512 })] : []),
+    oauthGrantPolicy(urls.resource),
   ];
 }

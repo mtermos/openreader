@@ -32,7 +32,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       return apiErrorResponse(404, 'AUDIOBOOK_FILE_NOT_READY', 'This audiobook file is not ready.');
     }
 
-    return await sendStorageArtifact({
+    return await sendStorageArtifact(request, {
       objectKey: artifact.objectKey,
       contentType: artifact.contentType,
       dispositionFilename: artifact.dispositionFilename,

@@ -6,6 +6,7 @@ import type { Book, Contents, NavItem, Rendition } from 'epubjs';
 import { useTTS, useTTSHighlight } from '@/contexts/TTSContext';
 import { useEPUBTheme } from '@/hooks/epub/useEPUBTheme';
 import { useEpubSavedHighlights } from '@/hooks/epub/useEpubSavedHighlights';
+import { useEpubTapToSeek } from '@/hooks/epub/useEpubTapToSeek';
 import { useReaderAppearance } from '@/contexts/ReaderAppearanceContext';
 import { useEPUBResize } from '@/hooks/epub/useEPUBResize';
 import type { EpubDocumentState } from '@/app/(app)/epub/[id]/useEpubDocument';
@@ -190,6 +191,7 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
     void refreshRenderedPlacement({ preservePlaybackCursor: true });
   }, readerLanguageIsArabic(resolvedLanguage) ? 'rtl' : 'ltr');
   useEpubSavedHighlights({ renderedTextMapsRef, renderedTextRevision });
+  useEpubTapToSeek({ rendition: activeRendition, renderedTextMapsRef });
   const containerRef = useRef<HTMLDivElement>(null);
   const { isResizing, setIsResizing, dimensions } = useEPUBResize(containerRef);
 

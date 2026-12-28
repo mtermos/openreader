@@ -38,7 +38,7 @@ export async function updateDocumentSettingsRow(
     }).from(documentSettings).where(where).limit(1) as Array<{ dataJson: unknown; clientUpdatedAtMs: number; updatedAt: number | null }>;
     const next = change(row ? { data: parseData(row.dataJson), clientUpdatedAtMs: Number(row.clientUpdatedAtMs ?? 0) } : null);
     if (!next) return false;
-    const dataJson = (process.env.POSTGRES_URL ? next.data : JSON.stringify(next.data)) as never;
+    const dataJson = JSON.stringify(next.data);
     // Strictly increasing, so two writes in one millisecond still tell apart.
     const previousUpdatedAt = row?.updatedAt == null ? null : Number(row.updatedAt);
     const updatedAt = Math.max(nowTimestampMs(), (previousUpdatedAt ?? 0) + 1);

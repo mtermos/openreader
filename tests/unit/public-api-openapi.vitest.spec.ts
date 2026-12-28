@@ -82,8 +82,9 @@ test('every operation has a description and a declared tag, and request examples
   }
 });
 
-// The docs site builds from this file. To rewrite it:
+// A reviewed copy of what GET /api/v1/openapi.json serves, so a contract change
+// shows up in the diff. To rewrite it:
 // pnpm vitest run tests/unit/public-api-openapi.vitest.spec.ts -u
-test('the specification the docs site builds from is current', async () => {
-  await expect(`${JSON.stringify(publicApiSpec, null, 2)}\n`).toMatchFileSnapshot('../../docs-site/generated/openapi.json');
+test('the served specification matches the reviewed snapshot', async () => {
+  await expect(`${JSON.stringify(publicApiSpec, null, 2)}\n`).toMatchFileSnapshot('./__snapshots__/openapi.json');
 });

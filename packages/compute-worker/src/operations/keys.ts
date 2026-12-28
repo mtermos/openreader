@@ -120,19 +120,6 @@ export function buildAccountExportOperationKey(input: {
   ].join('|');
 }
 
-export function buildEmailDeliveryOperationKey(deliveryId: string): string {
-  return ['email_delivery', 'v1', deliveryId].join('|');
-}
-
-export function emailDeliverySubjectFromOperationKey(opKey: string): {
-  kind: 'email_delivery';
-  deliveryId: string;
-} | null {
-  const [kind, version, deliveryId] = opKey.split('|');
-  if (kind !== 'email_delivery' || version !== 'v1' || !deliveryId) return null;
-  return { kind: 'email_delivery', deliveryId };
-}
-
 export function buildModelDownloadOperationKey(model: DownloadableModel): string {
   return ['model_download', 'v1', model].join('|');
 }
@@ -144,6 +131,29 @@ export function modelDownloadSubjectFromOperationKey(opKey: string): {
   const [kind, version, model] = opKey.split('|');
   if (kind !== 'model_download' || version !== 'v1' || model !== 'kokoro-82m') return null;
   return { kind: 'model_download', model };
+}
+
+const TRANSLATION_LANGUAGES = new Set(['en', 'fr', 'ar']);
+
+/** One copy per document, language and storage owner: a second request joins the first. */
+export function buildDocumentTranslationOperationKey(input: {
+  storageUserId: string;
+  sourceDocumentId: string;
+  targetLanguage: string;
+}): string {
+  return ['document_translation', 'v1', input.storageUserId, input.sourceDocumentId.toLowerCase(), input.targetLanguage].join('|');
+}
+
+export function documentTranslationSubjectFromOperationKey(opKey: string): {
+  kind: 'document_translation';
+  storageUserId: string;
+  documentId: string;
+  language: 'en' | 'fr' | 'ar';
+} | null {
+  const [kind, version, storageUserId, documentId, language, ...rest] = opKey.split('|');
+  if (kind !== 'document_translation' || version !== 'v1' || rest.length > 0 || !storageUserId
+    || !/^[a-f0-9]{64}$/.test(documentId ?? '') || !TRANSLATION_LANGUAGES.has(language ?? '')) return null;
+  return { kind: 'document_translation', storageUserId, documentId, language: language as 'en' | 'fr' | 'ar' };
 }
 
 export function accountExportSubjectFromOperationKey(opKey: string): {

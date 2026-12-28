@@ -13,14 +13,12 @@ import { useLocalVoices } from './useLocalVoices';
  * download happens on first use, or ahead of time from here.
  */
 export function LocalModelCard({
-  where,
   offered,
   isDefault,
   busy: providerBusy,
   onOfferChange,
   onSetDefault,
 }: {
-  where: string;
   offered: boolean;
   isDefault: boolean;
   busy: boolean;
@@ -135,7 +133,7 @@ export function LocalModelCard({
         onClose={() => setConfirmRemove(false)}
         onConfirm={() => void remove()}
         title="Remove Kokoro?"
-        message={`This deletes ${formatBytes(totalBytes)} of voice data ${where}. Kokoro voices download it again the next time they speak.`}
+        message={`This deletes ${formatBytes(totalBytes)} of voice data on this device. Kokoro voices download it again the next time they speak.`}
         confirmText="Remove"
         isDangerous
       />

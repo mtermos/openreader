@@ -21,7 +21,7 @@ test('changing only native speed preserves the saved book voice and leaves accou
   const voiceOverride = { scope: 'document' as const, voice: 'adrian', providerRef: 'fish', ttsModel: 's2.1-pro-free' };
   const input: Parameters<typeof useTtsPlaybackSettings>[0] = {
     documentId: 'book', readerSettings: { ...DEFAULT_DOCUMENT_SETTINGS, voiceOverride },
-    isPlaying: false, playbackIntentRef: { current: 0 }, sentenceAlignmentCacheRef: { current: new Map() },
+    isPlaying: false, playbackIntentRef: { current: 0 }, resumeIntentRef: { current: null }, sentenceAlignmentCacheRef: { current: new Map() },
     abortAudio: vi.fn(), resetPlaybackPlan: vi.fn(), setAudioSpeed: vi.fn(), setCurrentSentenceAlignment: vi.fn(),
     setCurrentWordIndex: vi.fn(), setIsPlaying: vi.fn(), setIsProcessing: vi.fn(), setReaderSettings: vi.fn(), onSettingsSaved: vi.fn(),
     providerRef: 'fish', providerType: 'fish-audio', ttsModel: 's2.1-pro-free', ttsInstructions: '', ttsModelOptions: '',
@@ -34,10 +34,10 @@ test('changing only native speed preserves the saved book voice and leaves accou
   function Probe() { controls = useTtsPlaybackSettings(input); return null; }
   try {
     await act(async () => root.render(createElement(QueryClientProvider, { client: queryClient }, createElement(Probe))));
-    await act(async () => controls.setBookVoiceAndRestart({ nativeSpeed: 1.25 }));
+    await act(async () => { controls.setBookVoiceAndRestart({ nativeSpeed: 1.25 }); });
     expect(save.mock.lastCall?.[1]).toEqual({ override: { ...voiceOverride, voiceSpeed: 1.25 }, expectedOverride: voiceOverride });
     expect(input.updateConfig).not.toHaveBeenCalled();
-    await act(async () => controls.setBookVoiceAndRestart({ voice: null, nativeSpeed: null }));
+    await act(async () => { controls.setBookVoiceAndRestart({ voice: null, nativeSpeed: null }); });
     expect(save.mock.lastCall?.[1]?.override).toBeNull();
     expect(input.updateConfig).not.toHaveBeenCalled();
 
@@ -46,12 +46,20 @@ test('changing only native speed preserves the saved book voice and leaves accou
     save.mockImplementationOnce(async (_id, change) => { await blocked; return { override: change?.override ?? null }; });
     const before = save.mock.calls.length;
     await act(async () => {
-      controls.setBookVoiceAndRestart({ voice: 'sarah' });
-      controls.setBookVoiceAndRestart({ voice: 'other' });
+      expect(controls.setBookVoiceAndRestart({ voice: 'sarah' })).toBe(true);
+      // Refused, so the panel keeps the pick and offers it again.
+      expect(controls.setBookVoiceAndRestart({ voice: 'other' })).toBe(false);
     });
     expect(save.mock.calls).toHaveLength(before + 1);
     await act(async () => { unblock(); await blocked; });
     expect(save.mock.lastCall?.[1]?.override?.voice).toBe('sarah');
+
+    // Only a book that was playing plays on once its new plan is adopted.
+    expect(input.resumeIntentRef.current).toBeNull();
+    input.isPlaying = true;
+    await act(async () => root.render(createElement(QueryClientProvider, { client: queryClient }, createElement(Probe))));
+    await act(async () => { controls.setBookVoiceAndRestart({ voice: 'other' }); });
+    expect(input.resumeIntentRef.current).toBe(input.playbackIntentRef.current);
   } finally {
     await act(async () => root.unmount());
     queryClient.clear();

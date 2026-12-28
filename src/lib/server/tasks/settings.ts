@@ -1,4 +1,4 @@
-import { getTaskSchedulerInfo } from './scheduler-info';
+import { TICK_INTERVAL_MS } from './scheduler-info';
 
 export type TaskSettingsPatch = { enabled?: boolean; intervalMs?: number };
 
@@ -21,9 +21,8 @@ export function parseTaskSettingsPatch(
       return { ok: false, error: 'intervalMs must be a finite positive number' };
     }
     patch.intervalMs = Math.max(1, Math.floor(payload.intervalMs));
-    const { minimumIntervalMs } = getTaskSchedulerInfo();
-    if (patch.intervalMs < minimumIntervalMs) {
-      return { ok: false, error: `intervalMs must be at least ${minimumIntervalMs} for this deployment` };
+    if (patch.intervalMs < TICK_INTERVAL_MS) {
+      return { ok: false, error: `intervalMs must be at least ${TICK_INTERVAL_MS}` };
     }
   }
   if (Object.keys(patch).length === 0) return { ok: false, error: 'Expected enabled or intervalMs' };

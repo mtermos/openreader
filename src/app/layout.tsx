@@ -2,11 +2,8 @@ import "./globals.css";
 import { ReactNode } from "react";
 import { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { ConsentAwareAnalytics } from "@/components/ConsentAwareAnalytics";
-import { CookieConsentBanner } from "@/components/CookieConsentBanner";
 import { InlineScript } from "@/components/InlineScript";
 import { getResolvedRuntimeConfig, publicRuntimeConfig } from "@/lib/server/runtime-config";
-import { getSiteOrigin } from "@/lib/shared/urls";
 
 const figtree = localFont({
   src: "./fonts/figtree.ttf",
@@ -42,10 +39,6 @@ export const metadata: Metadata = {
     template: "%s | OpenReader",
   },
   manifest: "/manifest.json",
-  metadataBase: new URL(getSiteOrigin()),
-  verification: {
-    google: "MJXyTudn1kgQF8EtGD-tsnAWev7Iawso9hEvqeGHB3U",
-  },
 };
 
 function jsonEmbedSafe(value: unknown): string {
@@ -73,13 +66,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body className="antialiased">
         {children}
-        {/* Desktop is a local app with no hosted analytics to consent to. */}
-        {runtimeConfig.installProfile === 'server' ? (
-          <>
-            <CookieConsentBanner />
-            <ConsentAwareAnalytics />
-          </>
-        ) : null}
       </body>
     </html>
   );

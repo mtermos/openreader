@@ -1,5 +1,5 @@
 import Link, { type LinkProps } from 'next/link';
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react';
 import { cn } from './cn';
 import { variants } from './variants';
 import { focusRing, motionColors } from './tokens';
@@ -54,7 +54,7 @@ export function Button({
   children,
   type = 'button',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentProps<'button'> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   children: ReactNode;

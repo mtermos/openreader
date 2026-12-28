@@ -92,10 +92,6 @@ async function readStoredSettings(): Promise<StoredGutendexSettings> {
   return normalizeStored(parseStoredValue(rows[0]?.valueJson));
 }
 
-function serializeForStorage(value: StoredGutendexSettings): StoredGutendexSettings | string {
-  return process.env.POSTGRES_URL ? value : JSON.stringify(value);
-}
-
 /** Stores the server's root. People paste either the root or the `/books/`
  * endpoint they saw in Gutendex's docs, so a trailing `/books` is dropped and
  * the endpoint is added back when the catalog is queried. */
@@ -203,7 +199,7 @@ export async function seedGutendexSettings(input: GutendexSettingsSeed): Promise
   };
   await db.insert(adminSettings).values({
     key: GUTENDEX_SETTINGS_KEY,
-    valueJson: serializeForStorage(next) as never,
+    valueJson: JSON.stringify(next),
     source: 'json-seed',
     updatedAt: Date.now(),
   }).onConflictDoNothing();
@@ -246,13 +242,13 @@ export async function updateGutendexSettings(
 
   await db.insert(adminSettings).values({
     key: GUTENDEX_SETTINGS_KEY,
-    valueJson: serializeForStorage(next) as never,
+    valueJson: JSON.stringify(next),
     source: 'admin',
     updatedAt: Date.now(),
   }).onConflictDoUpdate({
     target: adminSettings.key,
     set: {
-      valueJson: serializeForStorage(next) as never,
+      valueJson: JSON.stringify(next),
       source: 'admin',
       updatedAt: Date.now(),
     },

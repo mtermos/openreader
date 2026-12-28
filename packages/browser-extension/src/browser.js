@@ -1,4 +1,4 @@
-import { CONNECTION_STORAGE_KEY, DEFAULT_ORIGIN, desktopInstanceOrigin, hostPermission, instanceOrigin, instanceUrl, publicState, sameConnection } from './api.js';
+import { CONNECTION_STORAGE_KEY, DEFAULT_ORIGIN, desktopInstanceOrigin, hostPermission, instanceOrigin, instanceUrl, localAlias, publicState, sameConnection } from './api.js';
 import { webUrl } from './capture-model.js';
 
 const browser = globalThis.browser ?? globalThis.chrome;
@@ -44,7 +44,9 @@ export function watchConnection(onChange) {
 
 export async function connect(raw, reader = false, desktop = false) {
   const origin = desktop ? desktopInstanceOrigin(raw) : instanceOrigin(raw);
-  if (!isPreview && !await browser.permissions.request({ origins: [hostPermission(origin)] })) {
+  // Discovery may settle on the app's other local name, and only a click can ask.
+  const origins = [origin, localAlias(origin)].filter(Boolean).map(hostPermission);
+  if (!isPreview && !await browser.permissions.request({ origins })) {
     throw new Error('Allow access to your OpenReader instance to connect.');
   }
   return rpc('connect', { origin, reader, desktop });

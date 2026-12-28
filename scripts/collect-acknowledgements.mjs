@@ -8,7 +8,7 @@
 //   compute worker and bootstrap), walked from `pnpm list --prod`. The texts
 //   are read from each installed package's own LICENSE/COPYING/NOTICE files.
 // - scripts/acknowledgements/manifest.json: shipped components that are not
-//   npm dependencies (the Docker image's binaries and the runtime-downloaded
+//   npm dependencies (the binaries the desktop app bundles and the runtime-downloaded
 //   models). Add a shipped binary or model there, one line per component.
 //
 // Identical texts are stored once, so a shared licence such as Apache-2.0 keeps
@@ -240,12 +240,11 @@ function collectNpm() {
   return { components: result, missing: [...missing].sort() };
 }
 
-function dockerImageVersion(image) {
-  const dockerfile = readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
-  const escaped = image.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-  const match = dockerfile.match(new RegExp(`^FROM\\s+${escaped}:(\\S+)`, 'm'));
-  if (!match) fail(`The Dockerfile has no FROM ${image}:<tag> line for the manifest entry.`);
-  return match[1];
+function runtimeBinaryVersion(name) {
+  const binaries = JSON.parse(readFileSync(path.join(ROOT, 'desktop/runtime-binaries.json'), 'utf8'));
+  const version = binaries[name]?.version;
+  if (!version) fail(`desktop/runtime-binaries.json has no ${name} version for the manifest entry.`);
+  return version;
 }
 
 function collectManifest() {
@@ -256,7 +255,7 @@ function collectManifest() {
       if (!existsSync(filePath)) fail(`${entry.name}: ${file} is missing. Run pnpm install first.`);
       return addText(readFileSync(filePath, 'utf8'));
     });
-    const version = entry.version ?? (entry.dockerImage ? dockerImageVersion(entry.dockerImage) : undefined);
+    const version = entry.version ?? (entry.runtimeBinary ? runtimeBinaryVersion(entry.runtimeBinary) : undefined);
     return {
       name: entry.name,
       versions: version ? [version] : [],

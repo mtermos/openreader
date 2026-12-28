@@ -12,8 +12,8 @@ import type {
 } from '../operations/types';
 import type {
   AccountExportJobRequest,
-  EmailDeliveryJobRequest,
   ModelDownloadJobRequest,
+  DocumentTranslationJobRequest,
   DocumentPreviewJobRequest,
   DocumentConversionJobRequest,
   PdfLayoutJobRequest,
@@ -355,6 +355,8 @@ export class JetStreamOperationEventStream<Result = unknown> implements Operatio
       replay_policy: ReplayPolicy.Instant,
       filter_subject: subject,
       max_deliver: 1,
+      // Short-lived and deleted after reading; no state worth a directory on disk.
+      mem_storage: true,
       inactive_threshold: this.inactiveThresholdNanos,
       ...(since > 0 ? { opt_start_seq: since + 1 } : {}),
     };
@@ -448,8 +450,8 @@ export interface JetStreamOperationQueueDeps<TPayload> {
   documentPreviewSubject?: string;
   documentConversionSubject?: string;
   accountExportSubject?: string;
-  emailDeliverySubject?: string;
   modelDownloadSubject?: string;
+  documentTranslationSubject?: string;
   maintenanceSubject?: string;
   onEnqueued?: (job: QueuedOperation<TPayload>) => Promise<void> | void;
 }
@@ -462,8 +464,8 @@ type JetStreamQueuedPayload =
   | DocumentPreviewJobRequest
   | DocumentConversionJobRequest
   | AccountExportJobRequest
-  | EmailDeliveryJobRequest
   | ModelDownloadJobRequest
+  | DocumentTranslationJobRequest
   | MaintenanceJobRequest;
 
 export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPayload> {
@@ -476,8 +478,8 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
   private readonly documentPreviewSubject: string;
   private readonly documentConversionSubject: string;
   private readonly accountExportSubject: string;
-  private readonly emailDeliverySubject: string;
   private readonly modelDownloadSubject: string;
+  private readonly documentTranslationSubject: string;
   private readonly maintenanceSubject: string;
   private readonly maintenanceCodec = createJsonCodec<QueuedOperation<MaintenanceJobRequest>>();
   private readonly onEnqueued?: (job: QueuedOperation<JetStreamQueuedPayload>) => Promise<void> | void;
@@ -488,8 +490,8 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
   private readonly documentPreviewCodec = createJsonCodec<QueuedOperation<DocumentPreviewJobRequest>>();
   private readonly documentConversionCodec = createJsonCodec<QueuedOperation<DocumentConversionJobRequest>>();
   private readonly accountExportCodec = createJsonCodec<QueuedOperation<AccountExportJobRequest>>();
-  private readonly emailDeliveryCodec = createJsonCodec<QueuedOperation<EmailDeliveryJobRequest>>();
   private readonly modelDownloadCodec = createJsonCodec<QueuedOperation<ModelDownloadJobRequest>>();
+  private readonly documentTranslationCodec = createJsonCodec<QueuedOperation<DocumentTranslationJobRequest>>();
 
   constructor(deps: JetStreamOperationQueueDeps<JetStreamQueuedPayload>) {
     this.getJs = deps.getJs;
@@ -501,8 +503,8 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
     this.documentPreviewSubject = deps.documentPreviewSubject ?? 'jobs.document_preview';
     this.documentConversionSubject = deps.documentConversionSubject ?? 'jobs.document_conversion';
     this.accountExportSubject = deps.accountExportSubject ?? 'jobs.account_export';
-    this.emailDeliverySubject = deps.emailDeliverySubject ?? 'jobs.email_delivery';
     this.modelDownloadSubject = deps.modelDownloadSubject ?? 'jobs.model_download';
+    this.documentTranslationSubject = deps.documentTranslationSubject ?? 'jobs.document_translation';
     this.maintenanceSubject = deps.maintenanceSubject ?? 'jobs.maintenance';
     this.onEnqueued = deps.onEnqueued;
   }
@@ -555,16 +557,16 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
         this.accountExportCodec.encode(job as QueuedOperation<AccountExportJobRequest>),
         options,
       );
-    } else if (job.kind === 'email_delivery') {
-      await js.publish(
-        this.emailDeliverySubject,
-        this.emailDeliveryCodec.encode(job as QueuedOperation<EmailDeliveryJobRequest>),
-        options,
-      );
     } else if (job.kind === 'model_download') {
       await js.publish(
         this.modelDownloadSubject,
         this.modelDownloadCodec.encode(job as QueuedOperation<ModelDownloadJobRequest>),
+        options,
+      );
+    } else if (job.kind === 'document_translation') {
+      await js.publish(
+        this.documentTranslationSubject,
+        this.documentTranslationCodec.encode(job as QueuedOperation<DocumentTranslationJobRequest>),
         options,
       );
     } else if (job.kind === 'maintenance') {

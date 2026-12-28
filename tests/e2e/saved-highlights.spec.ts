@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { selectPassage } from './support/selection';
 import { uploadLibraryFiles } from './support/upload';
 
@@ -16,7 +16,7 @@ const cases = [
 for (const fixture of cases) {
   test(`${fixture.file}: save selected text and remove only the middle of a highlight`, async ({ page }) => {
     test.setTimeout(90_000);
-    await enterAnonymousLibrary(page);
+    await openNewLibrary(page);
     await uploadLibraryFiles(page, resolve('tests/files', fixture.file), { waitForLibraryEntries: fixture.file !== 'sample.docx' });
     await expect(page.getByRole('link', { name: fixture.title, exact: true })).toBeVisible({ timeout: 60_000 });
     await page.getByRole('link', { name: fixture.title, exact: true }).click();

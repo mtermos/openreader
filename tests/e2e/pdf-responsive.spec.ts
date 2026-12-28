@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 import { expect, test, type Locator } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
 async function expectHighlightInsidePage(highlight: Locator, pdfPage: Locator) {
@@ -26,7 +26,7 @@ async function expectHighlightInsidePage(highlight: Locator, pdfPage: Locator) {
 
 test('PDF sentence highlight survives narrowing and widening the reader', async ({ page }) => {
   test.setTimeout(75_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   await uploadLibraryFiles(page, resolve('tests/files/sample.pdf'));
   await page.getByRole('link', { name: 'sample.pdf', exact: true }).click();

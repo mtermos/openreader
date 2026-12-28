@@ -10,6 +10,7 @@ import { ButtonLink } from '@/components/ui';
 import { DocumentActionsMenu } from '../DocumentActionsMenu';
 import { readingPercent } from '../ReadingProgressBar';
 import { formatListeningRemaining } from '@/lib/shared/listening-time';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import type { DocumentActions } from '../document-actions';
 import { SelectCheck } from '../SelectCheck';
 import { useDocumentSelection } from '../dnd/DocumentSelectionContext';
@@ -179,6 +180,8 @@ export function GalleryView({
   const documentOrderSignature = useMemo(() => JSON.stringify(documentKeys), [documentKeys]);
   const activeIdx = Math.max(0, activeDocumentKey ? documentKeys.indexOf(activeDocumentKey) : 0);
   const activeDoc = documents[activeIdx];
+  const { language } = useInterfaceLanguage();
+  const listeningLeft = formatListeningRemaining(activeDoc?.listeningRemainingMs, language);
   const openHref = activeDoc ? `/${activeDoc.type}/${encodeURIComponent(activeDoc.id)}` : null;
 
   useEffect(() => {
@@ -260,10 +263,10 @@ export function GalleryView({
               <dd className="text-foreground text-right tabular-nums">{formatDocumentSize(activeDoc.size)}</dd>
               <dt className="text-soft">Progress</dt>
               <dd className="text-foreground text-right tabular-nums">{formatProgress(activeDoc)}</dd>
-              {formatListeningRemaining(activeDoc.listeningRemainingMs) ? (
+              {listeningLeft ? (
                 <>
                   <dt className="text-soft">Listening</dt>
-                  <dd className="text-foreground text-right tabular-nums">{formatListeningRemaining(activeDoc.listeningRemainingMs)}</dd>
+                  <dd className="text-foreground text-right tabular-nums">{listeningLeft}</dd>
                 </>
               ) : null}
               <dt className="text-soft">Last opened</dt>

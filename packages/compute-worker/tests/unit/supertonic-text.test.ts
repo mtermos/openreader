@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { supertonicVoiceForKokoro } from '../../src/inference/supertonic/model-files';
+import { supertonicSpeakerForVoice } from '@openreader/tts/provider-catalog';
 import { supertonicLatentPlan } from '../../src/inference/supertonic/engine';
 import {
   chunkSupertonicText,
@@ -37,9 +37,11 @@ describe('Supertonic text', () => {
     expect(chunks.every((chunk) => chunk.length <= 80)).toBe(true);
   });
 
-  test('picks a male Supertonic speaker from a male Kokoro id', () => {
-    expect(supertonicVoiceForKokoro('af_heart')).toBe('F1');
-    expect(supertonicVoiceForKokoro('am_adam(0.7)+bf_emma(0.3)')).toBe('M1');
+  test('speaks with the named Supertonic voice, or one of the same gender as the Kokoro voice', () => {
+    expect(supertonicSpeakerForVoice('supertonic_f3')).toBe('F3');
+    expect(supertonicSpeakerForVoice('supertonic_m5')).toBe('M5');
+    expect(supertonicSpeakerForVoice('af_heart')).toBe('F1');
+    expect(supertonicSpeakerForVoice('am_adam(0.7)+bf_emma(0.3)')).toBe('M1');
     expect(supertonicLatentPlan(1, 44_100, 512, 6)).toEqual({ wavLength: 44_100, latentLength: 15 });
   });
 });

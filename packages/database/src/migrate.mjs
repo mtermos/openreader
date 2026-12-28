@@ -33,23 +33,6 @@ export async function runMigrations({ cwd = process.cwd(), env = process.env } =
   const workspaceRoot = findWorkspaceRoot(cwd);
   loadEnvFiles(workspaceRoot);
 
-  if (env.POSTGRES_URL?.trim()) {
-    const [{ drizzle }, { migrate }, { Pool }] = await Promise.all([
-      import('drizzle-orm/node-postgres'),
-      import('drizzle-orm/node-postgres/migrator'),
-      import('pg'),
-    ]);
-    const pool = new Pool({ connectionString: env.POSTGRES_URL });
-    try {
-      await migrate(drizzle(pool), {
-        migrationsFolder: path.join(packageDir, 'migrations', 'postgres'),
-      });
-    } finally {
-      await pool.end();
-    }
-    return;
-  }
-
   const dbPath = resolveSqliteDatabasePath(workspaceRoot, env);
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const [{ drizzle }, { migrate }, { default: BetterSqlite3 }] = await Promise.all([

@@ -70,6 +70,8 @@ export const FISH_AUDIO_VOICES = [
 ] as const;
 
 export function catalogVoiceName(voice: string): string {
+  const supertonic = supertonicSpeaker(voice);
+  if (supertonic) return `${supertonic.startsWith('F') ? 'Female' : 'Male'} ${supertonic.slice(1)}`;
   return FISH_AUDIO_VOICES.find(({ id }) => id === voice)?.name ?? voice;
 }
 
@@ -130,6 +132,36 @@ export const KOKORO_DEFAULT_VOICES = [
  * `b*`), Spanish `e*`, Hindi `h*`, Italian `i*` and Brazilian Portuguese `p*`.
  */
 export const KOKORO_LOCAL_VOICES = KOKORO_DEFAULT_VOICES.filter((voice) => /^[abehip][fm]_/.test(voice));
+
+/**
+ * Supertonic 3 speakers, offered beside local Kokoro's. The same speaker reads
+ * English, French and Arabic, so one can be chosen for a French or Arabic book,
+ * which no local Kokoro voice can pronounce.
+ */
+export const SUPERTONIC_VOICES = [
+  'supertonic_f1', 'supertonic_f2', 'supertonic_f3', 'supertonic_f4', 'supertonic_f5',
+  'supertonic_m1', 'supertonic_m2', 'supertonic_m3', 'supertonic_m4', 'supertonic_m5',
+] as const;
+export type SupertonicSpeaker = `${'F' | 'M'}${1 | 2 | 3 | 4 | 5}`;
+
+/** The speaker a Supertonic voice ID names, or null for any other voice. */
+export function supertonicSpeaker(voice: string | null | undefined): SupertonicSpeaker | null {
+  const id = voice?.trim() ?? '';
+  return (SUPERTONIC_VOICES as readonly string[]).includes(id)
+    ? id.slice('supertonic_'.length).toUpperCase() as SupertonicSpeaker
+    : null;
+}
+
+/**
+ * Who speaks French or Arabic for a voice: the Supertonic speaker it names, or
+ * the one of the same gender (Kokoro's second letter: `am_adam` is male).
+ */
+export function supertonicSpeakerForVoice(voice: string | null | undefined): SupertonicSpeaker {
+  const named = supertonicSpeaker(voice);
+  if (named) return named;
+  const first = voice?.split('+')[0]?.trim() ?? '';
+  return first[1]?.toLowerCase() === 'm' ? 'M1' : 'F1';
+}
 
 // Replicate model voices
 export const GEMINI_FLASH_TTS_VOICES = [
@@ -312,7 +344,7 @@ export function getDefaultVoices(provider: TtsProviderId, model: string): string
   if (provider === 'google-ai-studio') return GOOGLE_AI_STUDIO_MODELS.some(({ id }) => id === model) ? [...GEMINI_FLASH_TTS_VOICES] : [];
 
   if (provider === 'kokoro-local') {
-    return [...KOKORO_LOCAL_VOICES];
+    return [...KOKORO_LOCAL_VOICES, ...SUPERTONIC_VOICES];
   }
 
   return [...OPENAI_DEFAULT_VOICES];

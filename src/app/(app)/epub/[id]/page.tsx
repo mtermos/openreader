@@ -15,8 +15,6 @@ import { DocumentHeaderMenu } from '@/components/documents/DocumentHeaderMenu';
 import { AudiobookExportModal } from '@/components/AudiobookExportModal';
 import { VoiceSidebar } from '@/components/player/VoiceSidebar';
 import { useFeatureFlag } from '@/contexts/RuntimeConfigContext';
-import { mergeDocumentSettings } from '@/lib/shared/document-settings';
-import { DEFAULT_DOCUMENT_SETTINGS } from '@/types/document-settings';
 import { useEpubDocument } from './useEpubDocument';
 import { useReaderAppearance } from '@/contexts/ReaderAppearanceContext';
 import { PlanTextReader } from '@/components/views/HTMLViewer';
@@ -38,7 +36,6 @@ export default function EPUBPage() {
 function EpubReader({
   payload,
   document: sourceDocument,
-  bootstrap,
   rendererReady,
   headerActions,
   onReady,
@@ -51,14 +48,8 @@ function EpubReader({
     currDocName,
     isPlaybackReady,
     failPlacement,
-    metadataLanguage,
   } = epubState;
   const { sentences } = useTTS();
-  const documentSettings = mergeDocumentSettings(
-    DEFAULT_DOCUMENT_SETTINGS,
-    payload.settings,
-  );
-  const language = documentSettings.language ?? 'auto';
   const { presentation: { showsLayout: readerShowsLayout } } = useReaderAppearance();
   const [activeSidebar, setActiveSidebar] = useState<null | 'settings' | 'audiobook' | 'voice' | ReaderNavigationPanel>(null);
   const { sentenceBookmark } = useDocumentBookmarks(routeDocumentId);
@@ -136,6 +127,8 @@ function EpubReader({
               onOpenAudiobook={() => setActiveSidebar((prev) => prev === 'audiobook' ? null : 'audiobook')}
               isSettingsOpen={activeSidebar === 'settings'}
               isAudiobookOpen={activeSidebar === 'audiobook'}
+              onOpenVoice={() => setActiveSidebar((prev) => prev === 'voice' ? null : 'voice')}
+              isVoiceOpen={activeSidebar === 'voice'}
               showAudiobookExport={canExportAudiobook}
               reader={{
                 contentsOpen: navigationPanel === 'contents',
@@ -216,15 +209,6 @@ function EpubReader({
         isOpen={rendererReady && activeSidebar === 'settings'}
         setIsOpen={(isOpen) => setActiveSidebar((prev) => isOpen ? 'settings' : (prev === 'settings' ? null : prev))}
         documentId={routeDocumentId || ''}
-        language={language}
-        detectedLanguage={metadataLanguage ?? payload.document.language}
-        onLanguageChange={(nextLanguage) => {
-          void bootstrap.updateSettings({
-            ...documentSettings,
-            schemaVersion: 1,
-            language: nextLanguage,
-          });
-        }}
       />
     </ReaderHighlightsProvider>
   );

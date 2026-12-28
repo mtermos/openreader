@@ -20,13 +20,11 @@ describe('query keys', () => {
     expect(queryKeys.folders('user')).toEqual(['folders', 'user']);
     expect(queryKeys.sharedProviders('user')).toEqual(['tts-shared-providers', 'user']);
     expect(queryKeys.ttsVoices('user', 'shared', 'model')).toEqual(['tts-voices', 'user', 'shared', 'model']);
-    expect(queryKeys.claimCounts('user')).toEqual(['claim-counts', 'user']);
     expect(queryKeys.computeLimits('user')).toEqual(['compute-limits', 'user']);
     expect(queryKeys.admin('user', 'settings')).toEqual(['admin', 'user', 'settings']);
   });
 
-  test('keys public changelog content by url rather than session', () => {
-    expect(queryKeys.changelogManifest('https://x/manifest.json')).toEqual(['changelog', 'manifest', 'https://x/manifest.json']);
-    expect(queryKeys.changelogReleaseBody('https://x/manifest.json', 'bodies/v1.json')).toEqual(['changelog', 'body', 'https://x/manifest.json', 'bodies/v1.json']);
+  test('keys the public changelog without a session', () => {
+    expect(queryKeys.changelog()).toEqual(['changelog']);
   });
 });

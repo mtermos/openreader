@@ -23,20 +23,17 @@ come from the worker and JetStream. There is no periodic app status polling.
   starts without a cursor. The initial durable snapshot also covers missed or expired
   replay history. Browser retries are bounded and teardown aborts both the initial call
   and the live connection.
-- The public worker URL must be reachable from the client. Set
-  `COMPUTE_WORKER_PUBLIC_URL` when internal and client-facing addresses differ. Use HTTPS
-  for hosted instances, keep existing localhost/desktop configuration, and keep ticket
-  query strings out of reverse-proxy access logs. If hosted separately, upgrade the
-  worker first: it accepts the current app's internal bearer as well as new tickets.
-  Then update the app. The old app URLs are intentionally retired without redirects.
+- The worker URL in a ticket is the embedded worker's loopback address
+  (`COMPUTE_WORKER_URL`, set by bootstrap), so clients on the same computer reach it
+  directly. Keep ticket query strings out of any access log.
 
 ## Public API and private callers
 
 The public v1 tickets are upload conversion and audiobook progress. Upload resources
 return `eventTicketUrl`. Users of the previous public `/events` URLs must switch to
 the matching `/event-ticket` route and use its JSON response. The app also uses its
-resource-specific tickets for playback generation, previews, account export, maintenance,
-local voice downloads, and email tests. The worker's internal bearer stream remains
+resource-specific tickets for playback generation, previews, data export, maintenance
+and local voice downloads. The worker's internal bearer stream remains
 available to authenticated infrastructure clients on the same worker route.
 
 Reader bootstrap is different: it still owns a complete authenticated reader snapshot.
@@ -47,6 +44,5 @@ needed. The operation comes from the authenticated reader’s pinned layout, not
 caller-provided operation ID. Closing or reconnecting does not replace an active job.
 
 Reader command SSE and audio already go directly to the worker, use separate credentials,
-and do not change. MCP protocol responses are separate from job progress. Connected-app
-reader-state events, public playback timeline access, and on-page word highlighting are
-follow-ups, not part of this migration.
+and do not change. The extension's Now reading panel has its own read-only worker
+stream (`READER_AGENT_CONTEXT.md`).

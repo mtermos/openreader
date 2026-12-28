@@ -122,8 +122,7 @@ export function hashForLog(value: string | null | undefined): string | null {
 }
 
 export function getRequestId(request: NextRequest): string {
-  const fromHeader = request.headers.get('x-request-id')
-    || request.headers.get('x-vercel-id');
+  const fromHeader = request.headers.get('x-request-id');
   const normalized = fromHeader?.trim();
   return normalized || randomUUID();
 }

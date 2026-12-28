@@ -128,7 +128,7 @@ async function loadTempUpload(input: {
  * If the existing/copy-once object is corrupt, make one bounded replacement
  * from the known-good source and verify again; never record an unverified copy.
  */
-async function ensureVerifiedDocumentBlob(input: {
+export async function ensureVerifiedDocumentBlob(input: {
   documentId: string;
   namespace: string | null;
   expectedSize: number;
@@ -214,7 +214,7 @@ async function registerConvertedDocx(input: {
   return stored;
 }
 
-/** A presigned PUT stays usable after submit, so the bytes can change until finalize reads them. */
+/** The stored bytes must still match the size the upload declared. */
 function assertDeclaredSize(actual: number, declared: number) {
   if (actual !== declared) throw new ApiRequestError(400, 'UPLOAD_INCOMPLETE', 'Upload does not match its declared size.');
 }

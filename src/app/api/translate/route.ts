@@ -1,23 +1,27 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@openreader/database';
-import { userPreferences } from '@openreader/database/schema';
 import { requireAuthContext } from '@/lib/server/auth/auth';
 import { decryptedKeyFor, getAdminProviderBySlug } from '@/lib/server/admin/providers';
 import { getRuntimeConfig } from '@/lib/server/admin/settings';
+import {
+  getComputeWorkerClient,
+  isComputeWorkerUnavailableError,
+  type BuiltinTranslationResult,
+} from '@/lib/server/compute-worker/client';
 import { consumeComputeUsage } from '@/lib/server/compute-limits/usage';
 import { errorResponse } from '@/lib/server/errors/next-response';
 import { createRequestLogger } from '@/lib/server/logger';
+import { readTranslationModel } from '@/lib/server/user/preferences-store';
 import {
   apiTranslationUrl,
-  normalizeTranslationModel,
   translationFromProvider,
   translationLanguages,
   translationModelReady,
   translationProviderKind,
   translationRequestBody,
   localTranslationUrl,
+  type OfflineTranslator,
+  type TranslationLanguage,
 } from '@/lib/shared/translation-model';
 
 export const runtime = 'nodejs';
@@ -26,6 +30,8 @@ export const dynamic = 'force-dynamic';
 const TEXT_MAX = 2_000;
 const REQUEST_MAX = 16_000;
 const BODY_MAX = 1_000_000;
+/** The larger offline model takes a few seconds per sentence, and a passage can be twenty of them. */
+const BUILTIN_TIMEOUT_MS = 180_000;
 
 async function readRequest(request: NextRequest): Promise<{ text?: unknown; source?: unknown; target?: unknown } | null> {
   const raw = await request.text().catch(() => '');
@@ -35,15 +41,6 @@ async function readRequest(request: NextRequest): Promise<{ text?: unknown; sour
     return parsed && typeof parsed === 'object' ? parsed as { text?: unknown } : null;
   } catch {
     return null;
-  }
-}
-
-function stored(value: unknown): Record<string, unknown> {
-  try {
-    const parsed = typeof value === 'string' ? JSON.parse(value) : value;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
-  } catch {
-    return {};
   }
 }
 
@@ -76,7 +73,43 @@ async function readBounded(response: Response): Promise<string | null> {
 }
 
 /**
- * Translates one passage with the account's translation model.
+ * The built-in offline translator in the compute worker. It is local, so it
+ * needs no administrator and is not charged. A first use downloads the
+ * model: while that runs the answer is 503 with its progress. A reader who
+ * closes the passage ends the work, so it does not hold up the next one.
+ */
+async function translateBuiltin(
+  text: string,
+  translator: OfflineTranslator,
+  languages: { source: TranslationLanguage; target: TranslationLanguage },
+  requestSignal: AbortSignal,
+  logger: ReturnType<typeof createRequestLogger>['logger'],
+): Promise<NextResponse> {
+  let result: BuiltinTranslationResult;
+  try {
+    result = await getComputeWorkerClient().translateBuiltin({ text, translator, ...languages }, {
+      signal: AbortSignal.any([requestSignal, AbortSignal.timeout(BUILTIN_TIMEOUT_MS)]),
+    });
+  } catch (error) {
+    if (!isComputeWorkerUnavailableError(error)) throw error;
+    logger.warn({ event: 'translate.builtin_unavailable', name: error instanceof Error ? error.name : 'Error' }, 'Built-in translator did not answer');
+    return NextResponse.json({ error: 'Translation is unavailable right now.' }, { status: 502 });
+  }
+  if (!result.ok) {
+    return NextResponse.json({
+      error: 'Downloading the translator…',
+      code: 'TRANSLATOR_DOWNLOADING',
+      ...result.downloading,
+    }, { status: 503, headers: { 'Retry-After': '10' } });
+  }
+  const translation = result.translation.trim().slice(0, 4000);
+  if (!translation) return NextResponse.json({ error: 'The translation model returned nothing.' }, { status: 502 });
+  return NextResponse.json({ translation });
+}
+
+/**
+ * Translates one passage with the account's translation model: the built-in
+ * offline translator unless the owner chose another.
  *
  * A local model is a loopback address of the server, so only an administrator
  * may have the server call it: on a shared install any other account could use
@@ -96,25 +129,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid request payload' }, { status: 400 });
     }
 
-    const [row] = await db.select({ dataJson: userPreferences.dataJson }).from(userPreferences)
-      .where(eq(userPreferences.userId, ctx.userId as string)).limit(1);
-    const model = normalizeTranslationModel(stored(row?.dataJson).translationModel);
+    const model = await readTranslationModel(ctx.userId as string);
+    if (model.placement === 'builtin') return await translateBuiltin(text, model.offline, languages, request.signal, logger);
     if (!translationModelReady(model)) {
       return NextResponse.json({ error: 'Choose a translation model first.', code: 'TRANSLATION_MODEL_UNSET' }, { status: 409 });
     }
 
-    const user = ctx.user as { isAdmin?: boolean | null; isAnonymous?: boolean | null } | null;
+    const user = ctx.user as { isAdmin?: boolean | null } | null;
     const local = model.placement === 'local';
     if (local && !user?.isAdmin) {
       return NextResponse.json({
         error: 'Only an administrator can use a model on the server. Choose a provider instead.',
         code: 'TRANSLATION_LOCAL_ADMIN_ONLY',
-      }, { status: 403 });
-    }
-    if (!local && user?.isAnonymous) {
-      return NextResponse.json({
-        error: 'Sign in to translate with a provider.',
-        code: 'TRANSLATION_ACCOUNT_REQUIRED',
       }, { status: 403 });
     }
     let url: string | null = null;

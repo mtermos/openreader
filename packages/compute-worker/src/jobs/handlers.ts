@@ -5,10 +5,11 @@ import type {
   AccountExportJobRequest,
   AccountExportJobResult,
   AccountExportProgress,
-  EmailDeliveryJobRequest,
-  EmailDeliveryJobResult,
   ModelDownloadJobRequest,
   ModelDownloadJobResult,
+  DocumentTranslationJobRequest,
+  DocumentTranslationJobResult,
+  DocumentTranslationProgress,
   DocumentConversionJobRequest,
   DocumentConversionJobResult,
   DocumentConversionProgress,
@@ -34,8 +35,8 @@ import { createPdfLayoutHandler, type PdfLayoutExecution } from './pdf-layout';
 import { createTtsPlaybackExportHandler } from './playback/export-job';
 import { createTtsPlaybackHandler } from './playback/playback-job';
 import { createTtsPlaybackPlanHandler } from './playback/plan-job';
-import { deliverEmail } from './email-delivery';
 import { runModelDownload } from './model-download';
+import { createDocumentTranslationHandler } from './document-translation';
 import type { ModelDownloadProgress } from '../inference/model-download';
 
 export interface JobHandlers {
@@ -47,8 +48,8 @@ export interface JobHandlers {
   runDocumentPreview(payload: DocumentPreviewJobRequest, queueWaitMs: number, attempt?: JobAttempt): Promise<DocumentPreviewJobResult>;
   runDocumentConversion(payload: DocumentConversionJobRequest, queueWaitMs: number, hooks?: JobExecution<DocumentConversionProgress>): Promise<DocumentConversionJobResult>;
   runAccountExport(payload: AccountExportJobRequest, queueWaitMs: number, hooks?: JobExecution<AccountExportProgress>): Promise<AccountExportJobResult>;
-  runEmailDelivery?(payload: EmailDeliveryJobRequest, queueWaitMs: number, attempt?: JobAttempt): Promise<EmailDeliveryJobResult>;
   runModelDownload?(payload: ModelDownloadJobRequest, queueWaitMs: number, hooks?: JobExecution<ModelDownloadProgress>): Promise<ModelDownloadJobResult>;
+  runDocumentTranslation?(payload: DocumentTranslationJobRequest, queueWaitMs: number, hooks?: JobExecution<DocumentTranslationProgress>): Promise<DocumentTranslationJobResult>;
 }
 
 export function createJobHandlers(input: PdfLayoutJobContext): JobHandlers {
@@ -60,7 +61,7 @@ export function createJobHandlers(input: PdfLayoutJobContext): JobHandlers {
     runDocumentPreview: createDocumentPreviewHandler(input),
     runDocumentConversion: createDocumentConversionHandler(input),
     runAccountExport: createAccountExportHandler(input),
-    runEmailDelivery: deliverEmail,
     runModelDownload,
+    runDocumentTranslation: createDocumentTranslationHandler(input),
   };
 }

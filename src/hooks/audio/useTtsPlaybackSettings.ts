@@ -9,6 +9,7 @@ import type { AppConfigValues } from '@/types/config';
 import type { TtsProviderType } from '@openreader/tts/provider-catalog';
 import { DEFAULT_DOCUMENT_SETTINGS, type DocumentSettings, type BookSpeechSettings } from '@/types/document-settings';
 import { documentPlaybackVoice, putDocumentSettings } from '@/lib/client/api/documents';
+import { ApiError } from '@/lib/client/api/http';
 import { mergeDocumentSettings } from '@/lib/shared/document-settings';
 import { queryKeys } from '@/lib/client/query-keys';
 import { clampPlaybackSpeed, rememberLanguageSpeed, type LanguagePlaybackSpeeds } from '@/lib/shared/language-playback-speed';
@@ -16,6 +17,8 @@ import { clampPlaybackSpeed, rememberLanguageSpeed, type LanguagePlaybackSpeeds 
 type UseTtsPlaybackSettingsInput = {
   isPlaying: boolean;
   playbackIntentRef: MutableRefObject<number>;
+  /** The intent under which the next adopted plan plays on; any later Play or Pause outdates it. */
+  resumeIntentRef: MutableRefObject<number | null>;
   sentenceAlignmentCacheRef: MutableRefObject<Map<string, TTSSentenceAlignment>>;
   abortAudio: () => void;
   resetPlaybackPlan: (options?: { resetSelection?: boolean; resetSeekLayout?: boolean }) => void;
@@ -55,6 +58,7 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
   const {
     isPlaying,
     playbackIntentRef,
+    resumeIntentRef,
     sentenceAlignmentCacheRef,
     abortAudio,
     resetPlaybackPlan,
@@ -113,12 +117,15 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
     setIsProcessing,
   ]);
 
-  // A restart resets the plan, so playback stops until the user plays again.
+  // A restart resets the plan, so playback stops here and plays on from the same
+  // sentence once the new plan is adopted, unless it was paused.
   const restartAfterConfigUpdate = useCallback(async (
     applyLocalState: () => void,
     update: () => Promise<void>,
   ) => {
+    const resume = isPlaying || resumeIntentRef.current === playbackIntentRef.current;
     playbackIntentRef.current += 1;
+    resumeIntentRef.current = resume ? playbackIntentRef.current : null;
     setIsProcessing(true);
     setIsPlaying(false);
     abortAudio();
@@ -129,9 +136,11 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
     setIsProcessing(false);
   }, [
     abortAudio,
+    isPlaying,
     playbackIntentRef,
     reacquirePlaybackPlan,
     resetPlaybackPlan,
+    resumeIntentRef,
     setIsPlaying,
     setIsProcessing,
   ]);
@@ -145,10 +154,13 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
    * and model (for every book, as Settings does), then binds this book's voice
    * to it. Its values are stored as given, since the defaults belong to the
    * provider being left.
+   *
+   * Answers whether the change was taken: one is saved at a time, and a caller
+   * told false still holds its change and offers it again.
    */
-  const setBookVoiceAndRestart = useCallback((change: BookVoiceChange) => {
-    if (!documentId || !readerSettings || voiceSaveInFlight.current) return;
-    if (change.voice === undefined && change.nativeSpeed === undefined) return;
+  const setBookVoiceAndRestart = useCallback((change: BookVoiceChange): boolean => {
+    if (!documentId || !readerSettings || voiceSaveInFlight.current) return false;
+    if (change.voice === undefined && change.nativeSpeed === undefined) return true;
     const switching = change.target
       && (change.target.providerRef !== providerRef || change.target.ttsModel !== ttsModel)
       ? change.target : null;
@@ -211,7 +223,10 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
           setReaderSettings(acknowledged);
         } catch (error) {
           console.error('Could not save book voice:', error);
-          toast.error('Could not save this book\'s voice');
+          // The server says why, e.g. that the speech provider can't be reached.
+          toast.error(error instanceof ApiError && error.status !== 409
+            ? `Could not save this book's voice. ${error.message}`
+            : 'Could not save this book\'s voice');
           // A newer change has already replaced this one's settings and provider.
           if (seq !== voiceChangeSeq.current) return;
           if (!reconciled) setReaderSettings(previous);
@@ -231,6 +246,7 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
       console.error('Could not reload playback after saving book voice:', error);
       setIsProcessing(false);
     }).finally(() => { voiceSaveInFlight.current = false; });
+    return true;
   }, [
     defaultVoice,
     defaultVoiceSpeed,
@@ -265,7 +281,7 @@ export function useTtsPlaybackSettings(input: UseTtsPlaybackSettingsInput) {
     });
   }, [languagePlaybackSpeeds, setAudioSpeed, spokenLanguage, updateConfigKey]);
 
-  const setBookSpeechSettings = useCallback(async (change: BookSpeechSettings): Promise<boolean> => {
+  const setBookSpeechSettings = useCallback(async (change: BookSpeechSettings & Partial<Pick<DocumentSettings, 'language'>>): Promise<boolean> => {
     if (!documentId || !readerSettings) return false;
     const previous = readerSettings;
     const next = { ...readerSettings, ...change };

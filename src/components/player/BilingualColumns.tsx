@@ -5,11 +5,18 @@ import { useConfig } from '@/contexts/ConfigContext';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useTTS } from '@/contexts/TTSContext';
 import { fetchVoicePreview } from '@/lib/client/api/tts';
+import { cachedTranslation, fetchTranslation, translatorDownloadNote } from '@/lib/client/api/translate';
 import { playAudioClip } from '@/lib/client/tts/play-clip';
 import { paragraphSentences, speakableChunks } from '@/lib/client/tts/paragraph-replay';
-import { bilingualLines, columnIsSpeaking, type SpokenSide } from '@/lib/shared/bilingual-columns';
+import {
+  bilingualLines,
+  columnIsSpeaking,
+  linesToTranslate,
+  withSuggestedTranslations,
+  type SpokenSide,
+} from '@/lib/shared/bilingual-columns';
 import { playbackLanguageLabel, playbackLanguageSpeed } from '@/lib/shared/language-playback-speed';
-import { readerLanguageIsArabic } from '@/lib/shared/reader-languages';
+import { offerReaderLanguage, readerLanguageIsArabic } from '@/lib/shared/reader-languages';
 import { replayTargets } from '@/lib/shared/study-languages';
 import type { TTSSegmentSettings } from '@openreader/tts/types';
 import { SegmentedControl, cn } from '@/components/ui';
@@ -52,6 +59,11 @@ export function BilingualColumns({
   const settingsRef = useLatestRef<TTSSegmentSettings | null>(playbackPlanPayload?.settings ?? null);
   const speakingRef = useLatestRef(onSpeakingChange);
   const shownTarget = targets.includes(target) ? target : targets[0];
+  const bookLanguage = offerReaderLanguage(resolvedLanguage);
+  const source = bookLanguage === 'en' || bookLanguage === 'fr' || bookLanguage === 'ar' ? bookLanguage : null;
+  // Bumped when a translation arrives; the answers themselves live in the translator's page cache.
+  const [, setTranslated] = useState(0);
+  const [translateNote, setTranslateNote] = useState('');
 
   const stopClip = () => {
     abortRef.current?.abort();
@@ -84,7 +96,33 @@ export function BilingualColumns({
   }, [speakingRef]);
 
   const sentences = paragraphSentences(playbackSegments, currentSentenceOrdinal ?? -1);
-  const lines = documentId && shownTarget ? bilingualLines(sentences, sentenceTranslations, documentId, shownTarget) : [];
+  const savedLines = documentId && shownTarget ? bilingualLines(sentences, sentenceTranslations, documentId, shownTarget) : [];
+  const lines = source && shownTarget
+    ? withSuggestedTranslations(savedLines, (text) => cachedTranslation({ text, source, target: shownTarget }))
+    : savedLines;
+  // Keyed on the passage's saved lines, so an arriving translation does not restart the loop.
+  const untranslated = source && shownTarget && source !== shownTarget ? linesToTranslate(savedLines) : [];
+  const untranslatedKey = untranslated.join('\u0000');
+
+  // Sentences without a saved translation are translated in order. Moving to
+  // another passage or language cancels what is left.
+  useEffect(() => {
+    if (!untranslatedKey || !source || !shownTarget || source === shownTarget) return;
+    const controller = new AbortController();
+    void (async () => {
+      for (const text of untranslatedKey.split('\u0000')) {
+        const answer = await fetchTranslation({ text, source, target: shownTarget }, controller.signal);
+        if (controller.signal.aborted) return;
+        if (answer.kind === 'downloading') {
+          setTranslateNote(translatorDownloadNote(answer));
+          return;
+        }
+        setTranslateNote('');
+        if (answer.kind === 'translated') setTranslated((count) => count + 1);
+      }
+    })().catch(() => undefined);
+    return () => controller.abort();
+  }, [shownTarget, source, untranslatedKey]);
   const activeOrdinal = spoken === 'source' ? currentSentenceOrdinal : targetOrdinal;
 
   const speakSource = (ordinal: number) => {
@@ -168,7 +206,7 @@ export function BilingualColumns({
                 speaking={columnIsSpeaking(spoken, 'target', line.ordinal, activeOrdinal)}
                 onClick={() => line.translation && speakTarget(line.ordinal, line.translation)}
               >
-                {line.translation ?? 'No translation saved'}
+                {line.translation ?? (translateNote || (untranslated.includes(line.source.trim()) ? 'Translating…' : 'No translation saved'))}
               </LineButton>
             ))}
           </Column>

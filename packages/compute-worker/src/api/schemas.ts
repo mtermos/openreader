@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isTtsProviderType, type TtsProviderType } from '@openreader/tts/provider-catalog';
 import { TTS_SPEECH_MAX_TEXT_CHARS, TTS_VOICE_PREVIEW_MAX_TEXT_CHARS } from '../jobs/playback/voice-preview';
+import { OFFLINE_TRANSLATORS, TRANSLATION_TEXT_MAX_CHARS } from '../inference/translation/text';
 
 const bboxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 const parsedPdfBlockKindSchema = z.enum([
@@ -105,14 +106,6 @@ export const accountExportResolveSchema = accountExportOperationCreateSchema.pic
   manifestHash: true,
 });
 
-export const emailDeliveryOperationCreateSchema = z.object({
-  deliveryId: z.uuid(),
-  purpose: z.enum(['email_verification', 'password_reset', 'admin_test']),
-  envelopeCiphertext: z.string().min(24).max(32_768),
-  envelopeIv: z.string().min(12).max(128),
-  expiresAt: z.number().int().positive(),
-}).strict();
-
 export const modelParamsSchema = z.object({
   model: z.enum(['kokoro-82m']),
 }).strict();
@@ -200,6 +193,52 @@ export const ttsVoicePreviewRequestSchema = z.object({
 export const ttsSpeechRequestSchema = ttsVoicePreviewRequestSchema.extend({
   text: z.string().trim().min(1).max(TTS_SPEECH_MAX_TEXT_CHARS),
 }).strict();
+
+const translationLanguageSchema = z.enum(['en', 'fr', 'ar']);
+
+export const translationRequestSchema = z.object({
+  text: z.string().trim().min(1).max(TRANSLATION_TEXT_MAX_CHARS),
+  translator: z.enum(OFFLINE_TRANSLATORS),
+  source: translationLanguageSchema,
+  target: translationLanguageSchema,
+}).strict().refine((value) => value.source !== value.target, { message: 'The two languages have to differ' });
+
+export const translationResponseSchema = z.object({
+  translation: z.string(),
+}).strict();
+
+export const translationDownloadingSchema = z.object({
+  error: z.string(),
+  code: z.literal('TRANSLATOR_DOWNLOADING'),
+  downloadedBytes: z.number(),
+  totalBytes: z.number(),
+}).strict();
+
+/** A translated copy of one document's plan, made in the background. */
+export const documentTranslationCreateSchema = z.object({
+  userId: z.string().trim().min(1).max(256),
+  storageUserId: z.string().trim().min(1).max(256).regex(/^[^|]+$/),
+  sourceDocumentId: documentIdSchema,
+  translator: z.enum(OFFLINE_TRANSLATORS),
+  sourceLanguage: translationLanguageSchema,
+  targetLanguage: translationLanguageSchema,
+  planObjectKey: z.string().trim().min(1).max(2048),
+  title: z.string().trim().max(512),
+}).strict().refine((value) => value.sourceLanguage !== value.targetLanguage, { message: 'The two languages have to differ' });
+
+export const documentTranslationSubjectSchema = z.object({
+  storageUserId: z.string().trim().min(1).max(256).regex(/^[^|]+$/),
+  sourceDocumentId: documentIdSchema,
+  targetLanguage: translationLanguageSchema,
+}).strict();
+
+export const documentTranslationProgressSchema = z.object({
+  phase: z.enum(['downloading_model', 'translating', 'saving']),
+  completedParagraphs: z.number(),
+  totalParagraphs: z.number(),
+  downloadedBytes: z.number().optional(),
+  totalBytes: z.number().optional(),
+});
 
 export const ttsPlaybackCursorUpdateSchema = z.object({
   sessionInstanceId: z.string().trim().min(1).max(256),
@@ -290,15 +329,9 @@ export const userStorageUsageResponseSchema = z.object({
 
 export const maintenanceOperationCreateSchema = z.object({
   runId: z.string().uuid(),
-  task: z.enum(['delete-users', 'expire-anonymous-users', 'reap-orphaned-blobs', 'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage']),
-  userIds: z.array(z.string().min(1).max(256)).max(100).optional(),
-  idleBefore: z.number().int().positive().optional(),
+  task: z.enum(['reap-orphaned-blobs', 'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage']),
   activeSince: z.number().int().nonnegative().optional(),
-}).strict().refine((body) => body.task !== 'expire-anonymous-users' || body.idleBefore !== undefined, {
-  // Without a cutoff the claim only finds already-marked accounts.
-  message: 'idleBefore is required for expire-anonymous-users',
-  path: ['idleBefore'],
-});
+}).strict();
 
 export const maintenanceProgressSchema = z.object({
   phase: z.string(),
@@ -542,12 +575,14 @@ export const computeOperationSchema = z.object({
       artifactId: z.string(),
     }),
     z.object({
-      kind: z.literal('email_delivery'),
-      deliveryId: z.string(),
-    }),
-    z.object({
       kind: z.literal('model_download'),
       model: z.literal('kokoro-82m'),
+    }),
+    z.object({
+      kind: z.literal('document_translation'),
+      storageUserId: z.string(),
+      documentId: z.string(),
+      language: z.enum(['en', 'fr', 'ar']),
     }),
   ]),
   status: z.enum(['queued', 'running', 'succeeded', 'failed']),
@@ -569,6 +604,7 @@ export const computeOperationSchema = z.object({
     documentConversionProgressSchema,
     accountExportProgressSchema,
     modelDownloadProgressSchema,
+    documentTranslationProgressSchema,
   ]).optional(),
 });
 
@@ -589,6 +625,9 @@ export const modelStatusSchema = z.object({
 });
 
 export const modelCancelResultSchema = z.object({ cancelled: z.boolean() });
+
+export const documentTranslationStatusSchema = z.object({ operation: computeOperationSchema.nullable() });
+export const documentTranslationCancelResultSchema = z.object({ cancelled: z.boolean() });
 
 export const pdfLayoutResolutionSchema = z.object({
   artifact: z.object({ objectKey: z.string(), layoutRevision: z.string().nullable(), parserVersion: z.string() }).nullable(),

@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 
 test('an upload link opens Add Documents into its folder, and the file lands there', async ({ page }) => {
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   const created = await page.request.post('/api/v1/folders', { data: { name: 'Papers' } });
   expect(created.status()).toBe(201);
   const folder = await created.json() as { id: string };

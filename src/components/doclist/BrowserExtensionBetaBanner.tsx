@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { BrowserIcon, ExternalLinkIcon, XIcon } from '@/components/icons/Icons';
 import { IconButton } from '@/components/ui';
+import { GITHUB_RELEASES_URL } from '@/lib/shared/repository';
 
 export function BrowserExtensionBetaBanner({ onDismiss }: { onDismiss: () => void }) {
   return (
@@ -15,9 +15,9 @@ export function BrowserExtensionBetaBanner({ onDismiss }: { onDismiss: () => voi
         <strong>Browser Extension Beta</strong>
         <span className="hidden text-soft md:inline">{' · '}Save articles and listen right on the page.</span>
       </p>
-      <Link href="/extension" className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-accent-line bg-surface px-2.5 text-xs font-semibold text-accent hover:bg-accent hover:text-background focus-visible:ring-2 focus-visible:ring-accent">
+      <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-accent-line bg-surface px-2.5 text-xs font-semibold text-accent hover:bg-accent hover:text-background focus-visible:ring-2 focus-visible:ring-accent">
         Get the extension <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-      </Link>
+      </a>
       <IconButton onClick={onDismiss} size="sm" aria-label="Dismiss browser extension banner">
         <XIcon className="size-4" />
       </IconButton>

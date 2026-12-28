@@ -10,7 +10,6 @@ import { QueryError, RefreshIndicator } from '@/components/ui/query-states';
 import { Button } from '@/components/ui';
 import { DocumentDndProvider } from './dnd/DocumentDndProvider';
 import { DocumentSelectionProvider } from './dnd/DocumentSelectionContext';
-import { IosBetaBanner } from './IosBetaBanner';
 import { BrowserExtensionBetaBanner } from './BrowserExtensionBetaBanner';
 import { useBrowserExtensionBeta } from '@/hooks/useBrowserExtensionBeta';
 import { SelectionActionBar } from './SelectionActionBar';
@@ -40,7 +39,6 @@ function DocumentListInner({ brand, appActions, uploadTo }: DocumentListInnerPro
   const {
     sortBy,
     sortDirection,
-    iosBannerDismissed,
     browserExtensionBannerDismissed,
     viewMode,
     iconSize,
@@ -48,7 +46,7 @@ function DocumentListInner({ brand, appActions, uploadTo }: DocumentListInnerPro
     sidebarFilter,
   } = listState;
   const { initialLoading, error: queryError } = documentsQueryState;
-  const { available: extensionAvailable, pending: extensionAvailabilityPending } = useBrowserExtensionBeta();
+  const { available: extensionAvailable } = useBrowserExtensionBeta();
   const bannerReady = !initialLoading && !queryError && controller.preferencesLoaded;
 
   const actions: DocumentActions = {
@@ -101,12 +99,7 @@ function DocumentListInner({ brand, appActions, uploadTo }: DocumentListInnerPro
       }
       banner={bannerReady && extensionAvailable && !browserExtensionBannerDismissed ? (
         <BrowserExtensionBetaBanner onDismiss={() => controller.updateListState({ browserExtensionBannerDismissed: true }, true)} />
-      ) : (
-        <IosBetaBanner
-          show={bannerReady && !iosBannerDismissed && (browserExtensionBannerDismissed || !extensionAvailabilityPending)}
-          onDismiss={() => controller.updateListState({ iosBannerDismissed: true }, true)}
-        />
-      )}
+      ) : null}
       sidebar={
         <FinderSidebar
           filter={sidebarFilter}

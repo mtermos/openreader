@@ -7,8 +7,7 @@ import {
   HeadObjectCommand,
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { getS3Client, getS3Config, getS3InternalClient } from '@/lib/server/storage/s3';
+import { getS3Config, getS3InternalClient } from '@/lib/server/storage/s3';
 
 const DOCUMENT_ID_REGEX = /^[a-f0-9]{64}$/i;
 const SAFE_NAMESPACE_REGEX = /^[a-zA-Z0-9._-]{1,128}$/;
@@ -120,40 +119,6 @@ export function tempDocumentUploadReceiptKey(token: string, userId: string, name
     throw new Error(`Invalid temp upload token: ${token}`);
   }
   return `${tempDocumentUploadPrefix(userId, namespace)}${token}.receipt.json`;
-}
-
-export async function presignTempPut(
-  token: string,
-  userId: string,
-  contentType: string,
-  namespace: string | null,
-  options?: { contentLength?: number },
-): Promise<{ url: string; headers: Record<string, string> }> {
-  const cfg = getS3Config();
-  const client = getS3Client();
-  const key = tempDocumentUploadKey(token, userId, namespace);
-  const normalizedType = (contentType || 'application/octet-stream').trim() || 'application/octet-stream';
-  const contentLength =
-    typeof options?.contentLength === 'number' && Number.isFinite(options.contentLength) && options.contentLength > 0
-      ? Math.floor(options.contentLength)
-      : undefined;
-
-  const command = new PutObjectCommand({
-    Bucket: cfg.bucket,
-    Key: key,
-    ContentType: normalizedType,
-    ServerSideEncryption: 'AES256',
-    ...(contentLength !== undefined ? { ContentLength: contentLength } : {}),
-  });
-  const url = await getSignedUrl(client, command, { expiresIn: 60 * 5 });
-
-  return {
-    url,
-    headers: {
-      'Content-Type': normalizedType,
-      'x-amz-server-side-encryption': 'AES256',
-    },
-  };
 }
 
 export async function headDocumentBlob(
@@ -304,26 +269,6 @@ export async function putTempDocumentFinalizeReceipt(
       ContentType: 'application/json',
       ServerSideEncryption: 'AES256',
     }),
-  );
-}
-
-export async function presignGet(
-  id: string,
-  namespace: string | null,
-  options?: { expiresInSeconds?: number; contentType?: string; disposition?: string },
-): Promise<string> {
-  const cfg = getS3Config();
-  const client = getS3Client();
-  const key = documentKey(id, namespace);
-  return getSignedUrl(
-    client,
-    new GetObjectCommand({
-      Bucket: cfg.bucket,
-      Key: key,
-      ResponseContentType: options?.contentType,
-      ResponseContentDisposition: options?.disposition,
-    }),
-    { expiresIn: Math.max(30, Math.min(options?.expiresInSeconds ?? 300, 3600)) },
   );
 }
 

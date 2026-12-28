@@ -8,6 +8,7 @@ import { AnimatedCollapse } from '@/components/settings/ExpandableSettingsCard';
 import { LoadingSpinner } from '@/components/Spinner';
 import { Button, IconButton, Input, cn } from '@/components/ui';
 import type { VoicePreviewState } from '@/hooks/audio/useVoicePreview';
+import { supertonicSpeaker } from '@openreader/tts/provider-catalog';
 import {
   groupVoices,
   displayVoiceName,
@@ -88,7 +89,8 @@ export function VoicePreviewButton({ previewKey, label, preview, disabled, voice
 
 /**
  * The searchable voice list with a sample per voice. Kokoro voices group by
- * language and, where the provider allows, blend when several are picked.
+ * language. Picking a voice switches to it; with Blend on, where the provider
+ * allows it, picks add to a mix instead.
  * The reader's voice panel and the default-voice setting share it.
  */
 export function VoicePicker({
@@ -122,6 +124,8 @@ export function VoicePicker({
   const [customVoiceOpen, setCustomVoiceOpen] = useState(false);
   const [customVoice, setCustomVoice] = useState(value);
   const selectedVoices = selectedVoicesFor(value, voices, pickPolicy);
+  const [blending, setBlending] = useState(selectedVoices.length > 1);
+  const canBlend = pickPolicy.multi && voices.filter((voice) => !supertonicSpeaker(voice)).length > 1;
   const showCustomVoice = allowCustomVoice || selectedVoices.some((voice) => !voices.includes(voice));
   const customSelection = customVoice.trim()
     ? voiceStringFor(selectedVoicesFor(customVoice.trim(), [], pickPolicy), pickPolicy)
@@ -182,8 +186,9 @@ export function VoicePicker({
     listTop.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   const pick = (voiceId: string) => {
-    const next = voiceStringFor(toggleDraftVoice(selectedVoices, voiceId, pickPolicy), pickPolicy);
-    if (next) onChange(next);
+    const policy = canBlend && blending ? pickPolicy : { ...pickPolicy, multi: false };
+    const next = voiceStringFor(toggleDraftVoice(selectedVoices, voiceId, policy), policy);
+    if (next && next !== value) onChange(next);
   };
 
   return (
@@ -196,9 +201,13 @@ export function VoicePicker({
         aria-label="Search voices"
         controlSize="sm"
       />
+      {canBlend && <Button size="sm" variant={blending ? 'primary' : 'secondary'}
+        aria-pressed={blending} onClick={() => setBlending(!blending)}>Blend</Button>}
       {favorites?.available && <Button size="sm" variant={favoritesOnly ? 'primary' : 'secondary'}
         aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>Favorites</Button>}
       </div>
+      {canBlend && blending && <p className="text-xs text-soft">{Number.isFinite(pickPolicy.maxVoices)
+        ? `Select up to ${pickPolicy.maxVoices} voices to blend them.` : 'Select several voices to blend them.'}</p>}
       {favoriteError && <p role="alert" className="text-xs text-warning">{favoriteError}</p>}
       {notices}
       {cloning?.providerRef && ['fish-audio', 'openrouter'].includes(cloning.providerType) && <ClonedVoiceLibrary key={`${cloning.providerRef}:${cloning.model}`} cloning={cloning} value={value} onChange={onChange} preview={preview} favorites={favorites} query={query} favoritesOnly={favoritesOnly} fallbackVoice={voices.find(v => !v.startsWith('clone:')) ?? 'default'} />}

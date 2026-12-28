@@ -6,10 +6,8 @@ import {
   buildTtsPlaybackExportArtifactId,
 } from '@openreader/tts/playback-scope';
 import { db } from '@openreader/database';
-import { AdvisoryLockBusyError, withPostgresAdvisoryLock } from '@openreader/database/advisory-lock';
 import { audiobookRequests } from '@openreader/database/schema';
-import * as authSchemaPostgres from '@openreader/database/schema-auth-postgres';
-import * as authSchemaSqlite from '@openreader/database/schema-auth-sqlite';
+import * as authSchema from '@openreader/database/schema-auth-sqlite';
 import { getRuntimeConfig } from '@/lib/server/admin/settings';
 import { ApiRequestError } from '@/lib/server/api/responses';
 import { buildTtsPlaybackAdmissionRequestKey } from '@/lib/server/compute-limits/admission';
@@ -40,7 +38,6 @@ import {
   type ParsedTtsPlaybackRequestBody,
 } from '@/lib/server/tts/playback-request';
 import { TTS_PLAYBACK_SESSION_TTL_MS } from '@/lib/server/tts/playback-sessions';
-import { storageLimit } from '@/lib/server/storage/usage';
 import { resolveUserDocumentScope, type ResolvedSegmentDocumentScope } from '@/lib/server/tts/segments-auth';
 import type { Audiobook, AudiobookStatus, TtsExportArtifactState, TtsExportGenerationState, TtsExportIssue } from '@/types/tts-export';
 import { TTS_PLAYBACK_AHEAD_WINDOW } from '@/types/tts';
@@ -100,22 +97,14 @@ export class ChapterCommandError extends Error {
 type Row = typeof audiobookRequests.$inferSelect;
 
 // Serialize the command and its worker calls, including across formats that
-// share a generation session. Postgres deployments can have many app instances;
-// SQLite is served by one app process and needs no database write lock here.
+// share a generation session. One app process serves the database, so an
+// in-process queue per document is enough.
 const audiobookLocks = (globalThis as typeof globalThis & {
   audiobookLocks?: Map<string, Promise<void>>;
 }).audiobookLocks ??= new Map<string, Promise<void>>();
 
 async function withAudiobookLock<T>(caller: AudiobookCaller, documentId: string, run: () => Promise<T>): Promise<T> {
   const key = JSON.stringify([caller.scope.storageUserId, documentId]);
-  if (process.env.POSTGRES_URL) {
-    try {
-      return await withPostgresAdvisoryLock(`audiobook:${key}`, run);
-    } catch (error) {
-      if (!(error instanceof AdvisoryLockBusyError)) throw error;
-      throw new ApiRequestError(503, 'AUDIOBOOK_BUSY', 'Another request for this audiobook is still running.', 5_000);
-    }
-  }
   const previous = audiobookLocks.get(key) ?? Promise.resolve();
   let release!: () => void;
   const tail = new Promise<void>((resolve) => { release = resolve; });
@@ -160,7 +149,7 @@ function audiobookStatus(
   return generation;
 }
 
-function toStoredRequest(intent: AudiobookIntent): string | object {
+function toStoredRequest(intent: AudiobookIntent): string {
   const { parsed } = intent;
   const stored = {
     settings: parsed.settings,
@@ -172,7 +161,7 @@ function toStoredRequest(intent: AudiobookIntent): string | object {
     planSettingsHash: intent.planSettingsHash,
     ...(intent.bilingual ? { bilingualExport: intent.bilingual } : {}),
   };
-  return process.env.POSTGRES_URL ? stored : JSON.stringify(stored);
+  return JSON.stringify(stored);
 }
 
 function intentFromRow(row: Row): AudiobookIntent | null {
@@ -220,7 +209,7 @@ async function insertRow(id: string, caller: AudiobookCaller, intent: AudiobookI
     format: intent.format,
     speed: intent.speed,
     chapterIndex: intent.chapterIndex,
-    settingsJson: toStoredRequest(intent) as never,
+    settingsJson: toStoredRequest(intent),
     planObjectKey: intent.parsed.planObjectKey ?? null,
   }).onConflictDoNothing().returning({ id: audiobookRequests.id }) as Array<{ id: string }>;
   return inserted.length > 0;
@@ -386,7 +375,7 @@ async function advanceAudiobook(input: {
       planSettingsHash = settingsHash;
       await db.update(audiobookRequests).set({
         planObjectKey: planResult.planObjectKey,
-        settingsJson: toStoredRequest({ ...intent, generationOperationId, planSettingsHash }) as never,
+        settingsJson: toStoredRequest({ ...intent, generationOperationId, planSettingsHash }),
       }).where(eq(audiobookRequests.id, id));
     }
     return planResult.planObjectKey;
@@ -457,7 +446,7 @@ async function advanceAudiobook(input: {
     if (!operationId || operationId === generationOperationId || command === 'read' || command === 'stop') return;
     generationOperationId = operationId;
     await db.update(audiobookRequests).set({
-      settingsJson: toStoredRequest({ ...intent, generationOperationId, planSettingsHash }) as never,
+      settingsJson: toStoredRequest({ ...intent, generationOperationId, planSettingsHash }),
     }).where(eq(audiobookRequests.id, id));
   };
   await rememberGeneration(current.generation.operation?.opId);
@@ -555,9 +544,6 @@ async function advanceAudiobook(input: {
     ((command === 'start' || command === 'retry-skipped') && artifactState !== 'ready' && artifactState !== 'building')
     || (command === 'advance' && (artifactState === 'none' || artifactState === 'stale' || failedBeforeLatestRun))
   );
-  // A file counts toward storage like the audio it is built from, so a full account can't add more.
-  const blockedStorage = shouldBuild ? await storageLimit(subject, 0, runtimeConfig) : null;
-  let artifactIssue: TtsExportIssue | null = null;
   // The translations are new speech, so they count against the same character
   // limit as narration. One artifact is charged once however often it is retried.
   const bilingualSpeechAllowed = async (): Promise<boolean> => {
@@ -574,10 +560,7 @@ async function advanceAudiobook(input: {
     if (!usage.allowed) retryAfterMs = usage.retryAfterMs;
     return usage.allowed;
   };
-  if (blockedStorage) {
-    artifactState = 'failed';
-    artifactIssue = { code: blockedStorage.code, message: blockedStorage.message };
-  } else if (shouldBuild && !(await bilingualSpeechAllowed())) {
+  if (shouldBuild && !(await bilingualSpeechAllowed())) {
     artifactState = 'waiting';
   } else if (shouldBuild) {
     try {
@@ -628,7 +611,7 @@ async function advanceAudiobook(input: {
     artifact: {
       state: artifactState,
       operationId: artifact.operation?.opId ?? null,
-      issue: artifactIssue ?? (artifactState === 'failed' ? exportOperationIssue(artifact.operation) : null),
+      issue: artifactState === 'failed' ? exportOperationIssue(artifact.operation) : null,
     },
     downloadUrl: ready ? `/api/v1/documents/${documentId}/audiobooks/files/${artifactId}` : null,
     webDownloadUrl: ready ? webUrl(`/audiobooks/${documentId}/${artifactId}`) : null,
@@ -950,24 +933,6 @@ export async function listAudiobooks(
   return { data, nextCursor: last && rest.length > page.limit ? `${Number(last.createdAt)}.${last.id}` : null };
 }
 
-// A signal is the only thing that moves a closed tab's audiobook on, so it waits out
-// a command that holds the lock instead of being dropped. The holder may have read
-// the worker before this operation finished.
-const SIGNAL_RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
-
-/** Runs `run`, waiting out a command that holds the audiobook's lock between attempts. */
-export async function whenAudiobookFree<T>(run: () => Promise<T>, delaysMs: readonly number[]): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await run();
-    } catch (error) {
-      const busy = error instanceof ApiRequestError && error.code === 'AUDIOBOOK_BUSY';
-      if (!busy || attempt >= delaysMs.length) throw error;
-      await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt]));
-    }
-  }
-}
-
 /**
  * The worker's completion signal. It has no client request, so no IP or guest
  * device ID: only signed-in users' requests advance here, with limits keyed on
@@ -975,7 +940,6 @@ export async function whenAudiobookFree<T>(run: () => Promise<T>, delaysMs: read
  */
 export async function advanceAudiobooksAfterOperation(operationId: string, userId: string): Promise<void> {
   if (!isComputeWorkerAvailable()) return;
-  const authSchema = process.env.POSTGRES_URL ? authSchemaPostgres : authSchemaSqlite;
   const users = await db.select({ isAnonymous: authSchema.user.isAnonymous })
     .from(authSchema.user)
     .where(eq(authSchema.user.id, userId))
@@ -994,7 +958,7 @@ export async function advanceAudiobooksAfterOperation(operationId: string, userI
   )) as Array<{ id: string }>;
   const caller: AudiobookCaller = { scope, subject: { userId, isAnonymous: false }, mayGenerate: true };
   for (const { id } of rows) {
-    await whenAudiobookFree(() => getAudiobook(caller, id, documentId), SIGNAL_RETRY_DELAYS_MS).catch((error: unknown) => {
+    await getAudiobook(caller, id, documentId).catch((error: unknown) => {
       logDegraded(serverLogger, {
         event: 'audiobooks.advance_signal.failed',
         msg: 'Failed to advance an audiobook after a worker operation finished',

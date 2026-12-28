@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/server/admin/settings', () => ({ getRuntimeConfig: async () => ({}) }));
 vi.mock('@/lib/server/storage/usage', () => ({
   getStorageUsage: mocks.totals,
-  storageCapBytes: () => null,
   listAudioDocumentIds: async () => mocks.audioDocumentIds,
 }));
 
@@ -149,7 +148,7 @@ describe('storage routes', () => {
     mocks.totals.mockResolvedValue(new Map([['user-1', total]]));
     const response = await libraryUsage(new NextRequest('http://localhost/api/tts/storage'));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ...total, capBytes: null });
+    expect(await response.json()).toEqual(total);
     expect(mocks.totals).toHaveBeenCalledWith(['user-1']);
     expect(mocks.usage).not.toHaveBeenCalled();
   });

@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { signInAdmin } from './support/admin';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
+import { saveTyped } from './support/preferences';
+import { addProvider } from './support/providers';
 
-test('OpenRouter discovers models, gates instructions and layers user over provider model options', async ({ page, playwright }, testInfo) => {
-  await enterAnonymousLibrary(page);
-  const admin = await signInAdmin(playwright);
-  const anonymousCookies = await page.context().cookies();
-  await page.context().addCookies(admin.cookies);
+test('OpenRouter discovers models, gates instructions and layers user over provider model options', async ({ page }, testInfo) => {
+  await openNewLibrary(page);
   await page.goto('/app/settings?section=providers');
   await page.getByRole('button', { name: 'Add provider', exact: true }).click();
   const services = page.getByRole('list', { name: 'Provider services' }).getByRole('button');
@@ -22,9 +20,8 @@ test('OpenRouter discovers models, gates instructions and layers user over provi
   await expect(editor.getByRole('alert').filter({ hasText: 'valid JSON' })).toBeVisible();
   await expect(editor.getByRole('button', { name: 'Add provider', exact: true })).toBeDisabled();
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.context().clearCookies(); await page.context().addCookies(anonymousCookies);
   const name = `OpenRouter ${testInfo.project.name} ${testInfo.repeatEachIndex}`;
-  const provider = await admin.createProvider({
+  const provider = await addProvider(page, {
     slug: `router-${testInfo.project.name}-${testInfo.repeatEachIndex}`, displayName: name, providerType: 'openrouter', defaultModel: 'fish-audio/s2.1-pro-free:free',
     defaultInstructions: 'Calm librarian',
     defaultModelOptions: '{"provider":{"options":{"fish-audio":{"temperature":0.4}}}}',
@@ -51,8 +48,7 @@ test('OpenRouter discovers models, gates instructions and layers user over provi
     await options.fill('{"provider":');
     await expect(page.getByRole('alert').filter({ hasText: 'valid JSON' })).toBeVisible();
     await options.fill('{"provider":{"options":{"fish-audio":{"temperature":0.7}}}}');
-    const unsaved = page.getByRole('region', { name: 'Unsaved changes', exact: true });
-    await unsaved.getByRole('button', { name: 'Save', exact: true }).click(); await expect(unsaved).toBeHidden();
+    await saveTyped(page);
     await page.reload();
     await expect(instructions).toHaveValue('Warm narration');
     await page.getByRole('button', { name: 'Use provider default', exact: true }).click();
@@ -71,10 +67,8 @@ test('OpenRouter discovers models, gates instructions and layers user over provi
     await page.getByRole('option', { name: 'hexgrad: Kokoro 82M', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Voice instructions', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'af_heart', exact: true })).toBeVisible();
-    await unsaved.getByRole('button', { name: 'Discard', exact: true }).click();
-    await expect(options).toHaveValue(/"temperature": 0.7/);
     await page.screenshot({ path: test.info().outputPath('openrouter.png') });
   } finally {
-    await admin.deleteProvider(provider.id);
+    await provider.remove();
   }
 });

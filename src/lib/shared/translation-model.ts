@@ -1,8 +1,17 @@
-export type TranslationPlacement = 'local' | 'api';
+/**
+ * `builtin` is the offline translator in the compute worker, the default.
+ * `local` is a loopback OpenAI-compatible server, `api` a shared provider.
+ */
+export type TranslationPlacement = 'builtin' | 'local' | 'api';
+
+/** The built-in translators: small and quick, or a larger model where it is better. */
+export type OfflineTranslator = 'opus-mt' | 'nllb-200';
 
 export type TranslationModel = {
   placement: TranslationPlacement;
-  /** The same model id is used on this machine and with an API key. */
+  /** Used when placement is builtin, and always for translated copies of a book. */
+  offline: OfflineTranslator;
+  /** The same model id is used on this machine and with an API key. Unused by the built-in translator. */
   model: string;
   /** Shared provider whose key is used when placement is api. */
   providerRef: string;
@@ -19,14 +28,19 @@ const NAMES: Record<TranslationLanguage, string> = { en: 'English', fr: 'French'
 
 export function normalizeTranslationModel(value: unknown): TranslationModel {
   const record = value && typeof value === 'object' ? value as Record<string, unknown> : {};
-  const placement: TranslationPlacement = record.placement === 'api' ? 'api' : 'local';
   const model = typeof record.model === 'string' && MODEL_ID.test(record.model.trim()) && !record.model.includes('..')
     ? record.model.trim()
     : '';
+  // Nothing chosen, or a model on this machine with no model named, is the
+  // built-in translator; a provider choice is kept even before its model is typed.
+  const placement: TranslationPlacement = record.placement === 'api'
+    ? 'api'
+    : record.placement === 'local' && model ? 'local' : 'builtin';
   const providerRef = typeof record.providerRef === 'string' && SLUG.test(record.providerRef) ? record.providerRef : '';
   const rawUrl = typeof record.baseUrl === 'string' ? record.baseUrl.trim().slice(0, 200) : '';
   return {
     placement,
+    offline: record.offline === 'nllb-200' ? 'nllb-200' : 'opus-mt',
     model,
     providerRef,
     baseUrl: localTranslationUrl(rawUrl) ? rawUrl : '',
@@ -34,6 +48,7 @@ export function normalizeTranslationModel(value: unknown): TranslationModel {
 }
 
 export function translationModelReady(model: TranslationModel): boolean {
+  if (model.placement === 'builtin') return true;
   if (!model.model) return false;
   if (model.placement === 'local') return localTranslationUrl(model.baseUrl) !== null;
   return model.providerRef.length > 0;

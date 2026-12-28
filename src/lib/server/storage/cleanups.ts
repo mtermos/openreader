@@ -1,8 +1,7 @@
 import { and, asc, eq, lte, sql } from 'drizzle-orm';
 import { db } from '@openreader/database';
 import { documents, storageCleanups } from '@openreader/database/schema';
-import * as authSchemaSqlite from '@openreader/database/schema-auth-sqlite';
-import * as authSchemaPostgres from '@openreader/database/schema-auth-postgres';
+import * as authSchema from '@openreader/database/schema-auth-sqlite';
 import { deleteDocumentTtsSegmentCache } from '@/lib/server/tts/segments-cache';
 import { hashForLog, serverLogger } from '@/lib/server/logger';
 import { logDegraded } from '@/lib/server/errors/logging';
@@ -16,29 +15,25 @@ import { logDegraded } from '@/lib/server/errors/logging';
  * their own isolated prefixes inline.
  */
 
-const authSchema = process.env.POSTGRES_URL ? authSchemaPostgres : authSchemaSqlite;
 const RETRY_BASE_MS = 5 * 60 * 1000;
 const RETRY_MAX_MS = 24 * 60 * 60 * 1000;
 
 export type StorageCleanupRow = {
   id: string;
   userId: string;
+  /** Null in rows an earlier version queued for a whole deleted account. */
   documentId: string | null;
   notBeforeMs: number;
   attempts: number;
 };
 
-export function storageCleanupId(userId: string, documentId: string | null): string {
-  return documentId === null ? `user:${userId}` : `doc:${userId}:${documentId}`;
-}
-
-/** Queue (or re-arm) cleanup of one user's document storage, or of the whole user when `documentId` is null. */
-export async function enqueueStorageCleanup<D extends string | null>(
-  input: { userId: string; documentId: D; notBeforeMs?: number },
-): Promise<StorageCleanupRow & { documentId: D }> {
+/** Queue (or re-arm) cleanup of one user's document storage. */
+export async function enqueueStorageCleanup(
+  input: { userId: string; documentId: string; notBeforeMs?: number },
+): Promise<StorageCleanupRow & { documentId: string }> {
   const now = Date.now();
   const row = {
-    id: storageCleanupId(input.userId, input.documentId),
+    id: `doc:${input.userId}:${input.documentId}`,
     userId: input.userId,
     documentId: input.documentId,
     notBeforeMs: input.notBeforeMs ?? now,

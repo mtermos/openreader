@@ -1,13 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '@openreader/database';
-import * as sqlite from '@openreader/database/schema-auth-sqlite';
-import * as postgres from '@openreader/database/schema-auth-postgres';
+import * as schema from '@openreader/database/schema-auth-sqlite';
 import { getAuth } from './auth';
 import { API_SCOPES } from '@/lib/shared/api-scopes';
 import type { ApiPrincipal } from '@/lib/server/api/principal';
 import { oauthStringArray } from './oauth-values';
 
-const schema = process.env.POSTGRES_URL ? postgres : sqlite;
 
 /** Verify locally with the auth-owned JWKS, then check current authorization. */
 export async function resolveOAuthAccess(token: string, resource: string): Promise<ApiPrincipal | null> {
@@ -27,8 +25,7 @@ export async function resolveOAuthAccess(token: string, resource: string): Promi
       eq(schema.oauthConsent.id, payload.or_grant), eq(schema.oauthConsent.userId, payload.sub), eq(schema.oauthConsent.clientId, payload.client_id),
     )).limit(1);
   const row = rows[0];
-  if (!row || row.user.isAnonymous || row.user.accessStatus !== 'active' || row.user.deletionRequestedAt || row.client.disabled
-    || (auth.options.emailAndPassword?.requireEmailVerification && !row.user.emailVerified)) return null;
+  if (!row || row.user.isAnonymous || row.user.accessStatus !== 'active' || row.user.deletionRequestedAt || row.client.disabled) return null;
   const scopes = payload.scope.split(' ');
   const approved = oauthStringArray(row.consent.scopes);
   if (!oauthStringArray(row.consent.resources).includes(resource) || !scopes.every(scope => approved.includes(scope))) return null;

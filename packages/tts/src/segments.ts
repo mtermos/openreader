@@ -123,7 +123,7 @@ export function buildTtsPlaybackSettingsHash(
   return hash.digest('hex');
 }
 
-export function buildTtsSegmentSettingsJson(settings: TTSSegmentSettings): TTSSegmentSettings | string {
+export function buildTtsSegmentSettingsJson(settings: TTSSegmentSettings): string {
   const modelOptions = settings.providerType === 'openrouter' ? normalizeOpenRouterOptions(settings.ttsModelOptions, settings.ttsModel) : '';
   const speechText = normalizeSpeechText(settings.speechText);
   const customization = voiceCustomizationCacheKey(settings.voiceCustomization, settings.providerType);
@@ -139,8 +139,8 @@ export function buildTtsSegmentSettingsJson(settings: TTSSegmentSettings): TTSSe
     ...(speechTextEnabled(speechText) ? { speechText } : {}),
     ...(customization ? { voiceCustomization: effectiveVoiceCustomization(settings.voiceCustomization, settings.providerType) } : {}),
   };
-  // Postgres jsonb accepts the object directly; SQLite text needs a canonical JSON string.
-  return process.env.POSTGRES_URL ? canonical : stableStringify(canonical);
+  // Stored as text, so the JSON is canonical.
+  return stableStringify(canonical);
 }
 
 export function normalizeSegmentText(text: string): string {

@@ -14,6 +14,7 @@ import {
 } from '@openreader/tts/segments';
 import { getUpstreamRetryAfterSeconds, getUpstreamStatus } from '@openreader/tts/upstream-response';
 import { kokoroSupertonicLanguage } from '@openreader/tts/language';
+import { supertonicSpeaker } from '@openreader/tts/provider-catalog';
 import { isKokoroModel } from '@openreader/tts/kokoro';
 import { quotationSpeechRuns, stitchQuotationWords, type QuotationPieceTiming } from '@openreader/tts/quotation-languages';
 import { prepareKokoro, synthesizeKokoro } from '../../inference/kokoro/engine';
@@ -306,7 +307,8 @@ export async function generateExplicitTtsPlaybackSegments(input: {
       throw error;
     }
   }
-  if (requestCreds.providerType === 'kokoro-local' && (!supertonicLanguage || quotationMix) && normalized.some((segment) => segment.text.trim())) {
+  if (requestCreds.providerType === 'kokoro-local' && !supertonicSpeaker(effectiveSettings.voice)
+    && (!supertonicLanguage || quotationMix) && normalized.some((segment) => segment.text.trim())) {
     // The first local request downloads and verifies ~336 MB. Do that here,
     // reporting progress, rather than inside a segment's synthesis timeout.
     // The shared download keeps going if this run is cancelled.

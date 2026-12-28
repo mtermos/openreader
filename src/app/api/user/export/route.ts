@@ -10,14 +10,14 @@ import {
   computeLimitAdmissions,
   computeLimitEvents,
   documentSettings,
+  studyDays,
   userDocumentBookmarks,
   userDocumentProgress,
   userPreferences,
   userFolders,
   userOnboarding,
 } from '@openreader/database/schema';
-import * as authSchemaSqlite from '@openreader/database/schema-auth-sqlite';
-import * as authSchemaPostgres from '@openreader/database/schema-auth-postgres';
+import * as authSchema from '@openreader/database/schema-auth-sqlite';
 import { desc, eq } from 'drizzle-orm';
 import { ComputeWorkerClient, isComputeWorkerAvailable } from '@/lib/server/compute-worker/client';
 import { documentKey } from '@/lib/server/documents/blobstore';
@@ -148,6 +148,7 @@ export async function POST(req: NextRequest) {
       folders,
       onboarding,
       bookmarks,
+      studied,
     ] = await Promise.all([
       db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1),
       db
@@ -186,15 +187,13 @@ export async function POST(req: NextRequest) {
         .from(userDocumentBookmarks)
         .where(eq(userDocumentBookmarks.userId, userId))
         .orderBy(desc(userDocumentBookmarks.createdAt)),
+      db.select().from(studyDays).where(eq(studyDays.userId, userId)).orderBy(studyDays.day, studyDays.language),
     ]);
 
-    const authSchema = process.env.POSTGRES_URL ? authSchemaPostgres : authSchemaSqlite;
     // Auth exports intentionally select metadata only. Credential and session
     // secrets must never be written into the archive.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const database = db as any;
     const [authSessions, linkedAccounts, connectedApps, audiobooks, audioUsage] = await Promise.all([
-      database
+      db
         .select({
           id: authSchema.session.id,
           expiresAt: authSchema.session.expiresAt,
@@ -204,7 +203,7 @@ export async function POST(req: NextRequest) {
         })
         .from(authSchema.session)
         .where(eq(authSchema.session.userId, userId)),
-      database
+      db
         .select({
           id: authSchema.account.id,
           accountId: authSchema.account.accountId,
@@ -216,7 +215,7 @@ export async function POST(req: NextRequest) {
         .from(authSchema.account)
         .where(eq(authSchema.account.userId, userId)),
       // The apps this account approved and the access each was granted.
-      database
+      db
         .select({
           clientId: authSchema.oauthConsent.clientId,
           clientName: authSchema.oauthClient.name,
@@ -255,6 +254,7 @@ export async function POST(req: NextRequest) {
       onboarding: onboarding[0] ?? null,
       readingHistory: progress,
       bookmarks,
+      studyDays: studied,
       computeLimitAdmissions: limitAdmissions,
       computeLimitEvents: limitEvents,
       documentSettings: perDocumentSettings,
@@ -298,7 +298,7 @@ export async function POST(req: NextRequest) {
         requestKey: artifactId,
         subject: {
           userId,
-          isAnonymous: Boolean((session.user as { isAnonymous?: boolean }).isAnonymous),
+          isAnonymous: false,
         },
         create: async () => {
           await getS3InternalClient().send(new PutObjectCommand({

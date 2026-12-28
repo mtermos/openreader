@@ -7,7 +7,7 @@ import { createAdmittedPlaybackPlanOperation, resolveDefaultPlaybackRequest } fr
 import { buildTtsPlaybackPlanningInput } from '@/lib/server/tts/playback-request';
 import { readTtsPlaybackPlanArtifact } from '@/lib/server/tts/playback-plans';
 
-/** Shared admitted plan preparation for document search and contents. */
+/** Shared admitted plan preparation for document search, contents and translated copies. */
 export async function readDocumentPlan(caller: AudiobookCaller, documentId: string) {
   const { scope } = caller;
   const saved = await loadSavedPlayback(caller, documentId);
@@ -27,5 +27,5 @@ export async function readDocumentPlan(caller: AudiobookCaller, documentId: stri
   }
 
   const { artifact } = await readTtsPlaybackPlanArtifact(planObjectKey);
-  return artifact;
+  return { ...artifact, planObjectKey };
 }

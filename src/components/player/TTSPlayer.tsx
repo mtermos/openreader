@@ -28,7 +28,6 @@ import { SentenceDictation } from '@/components/player/SentenceDictation';
 import { sentenceTiles } from '@/lib/client/tts/sentence-rebuild';
 import { dictationAnswer } from '@/lib/client/tts/dictation';
 import { deriveChapters, type OutlineEntry } from '@openreader/tts/chapters';
-import { chapterIndexAt } from '@/lib/shared/edition-pair';
 import { ProgressPopup } from '@/components/ProgressPopup';
 import { VoicesControl } from '@/components/player/VoicesControl';
 import { MAX_SPEED, MIN_SPEED, SpeedControl } from '@/components/player/SpeedControl';
@@ -47,6 +46,8 @@ import { useDocumentArtworkUrl, useMediaSession } from '@/hooks/audio/useMediaSe
 import { releasePointerClickFocus, usePlaybackKeyboardControls } from '@/hooks/audio/usePlaybackKeyboardControls';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { useStudyProgress } from '@/contexts/StudyProgressContext';
+import { studyLanguage } from '@/lib/shared/study-progress';
 
 /** How long the Undo chip stays after a committed scrub. */
 const SCRUB_UNDO_MS = 10_000;
@@ -136,6 +137,11 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
   const canDictate = playbackReady && hasReadableContent && dictationAnswer(currentSentenceText).length > 0;
   const [rebuildText, setRebuildText] = useState<string | null>(null);
   const [dictationText, setDictationText] = useState<string | null>(null);
+  const { recorder } = useStudyProgress();
+  const recordPractice = (correct: boolean) => {
+    recorder.answered(studyLanguage(resolvedLanguage), correct);
+    void recorder.flush();
+  };
   const [translationSpeaking, setTranslationSpeaking] = useState(false);
   const [bilingualOpen, setBilingualOpen] = useState(false);
   const [bilingualSpeaking, setBilingualSpeaking] = useState(false);
@@ -260,8 +266,9 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
       <div ref={setStudyTrayHost} className="max-h-[45vh] overflow-y-auto overscroll-contain" />
       <StudyTrayContext.Provider value={studyTray}>
       <div className="relative">
-      {/* Top Edge Scrubber bar */}
-      <div className="group/scrubber absolute -top-2.5 left-0 right-0 z-40 h-5 hover:[--playback-rail-height:4px] active:[--playback-rail-height:4px] sm:top-[-5px] sm:h-2.5">
+      {/* Top Edge Scrubber bar. Time runs left to right in every menu language, like
+          the skip buttons and the arrow keys, so the thumb stays on its fill. */}
+      <div dir="ltr" className="group/scrubber absolute -top-2.5 left-0 right-0 z-40 h-5 hover:[--playback-rail-height:4px] active:[--playback-rail-height:4px] sm:top-[-5px] sm:h-2.5">
         {/* Rail: the whole document. Foreground-mixed so it stays visible in dark themes. */}
         <div className={cn(scrubberStyles.rail, "transition-[height] duration-fast")} />
 
@@ -380,7 +387,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
         </div>
 
         {/* Center: Primary playback controls */}
-        <div className="col-start-2 row-start-2 flex items-center gap-2 sm:gap-1.5">
+        <div dir="ltr" className="col-start-2 row-start-2 flex items-center gap-2 sm:gap-1.5">
           <Tooltip label={text('repeatSentence')} shortcut={playbackShortcuts ? 'R' : undefined} side="top">
             <IconButton
               onClickCapture={playbackShortcuts ? releasePointerClickFocus : undefined}
@@ -499,7 +506,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
                 <SaveSpokenWord documentId={documentId ?? undefined} />
               </StudySection>
               <StudySection label={text('studyEditions')}>
-                <EditionPairControl documentId={documentId} chapterIndex={chapterIndexAt(chapters, currentSentenceOrdinal ?? 0)} />
+                <EditionPairControl documentId={documentId} outline={outline} title={documentTitle || 'Document'} />
               </StudySection>
             </StudyMenu>
             <SleepTimerControl
@@ -512,7 +519,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
               pause={pause}
             />
           </div>
-          <div className={cn('-order-1 min-w-0 truncate font-mono sm:order-none sm:shrink-0 text-[11px] tabular-nums text-soft select-none', hasReadableContent && playbackStatus && 'hidden sm:block')}>
+          <div dir={hasReadableContent ? 'ltr' : undefined} className={cn('-order-1 min-w-0 truncate font-mono sm:order-none sm:shrink-0 text-[11px] tabular-nums text-soft select-none', hasReadableContent && playbackStatus && 'hidden sm:block')}>
             {hasReadableContent
               ? `${formatPlaybackTime(shownSec)} / ${durationLabel}`
               : text('noReadableText')}
@@ -539,8 +546,8 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
       {bilingualOpen ? (
         <BilingualColumns documentId={documentId} onClose={() => setBilingualOpen(false)} onSpeakingChange={setBilingualSpeaking} />
       ) : null}
-      {rebuildText !== null ? <SentenceRebuildBoard text={rebuildText} onClose={() => setRebuildText(null)} /> : null}
-      {dictationText !== null ? <SentenceDictation text={dictationText} onClose={() => setDictationText(null)} /> : null}
+      {rebuildText !== null ? <SentenceRebuildBoard text={rebuildText} onClose={() => setRebuildText(null)} onAnswer={recordPractice} /> : null}
+      {dictationText !== null ? <SentenceDictation text={dictationText} onClose={() => setDictationText(null)} onAnswer={recordPractice} /> : null}
       </StudyTrayContext.Provider>
     </section>
     </>

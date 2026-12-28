@@ -92,6 +92,16 @@ export type DownloadableModel =
   paths['/v1/models/{model}']['get']['parameters']['path']['model'];
 export type ModelStatus =
   paths['/v1/models/{model}']['get']['responses'][200]['content']['application/json'];
+export type TranslationRequest =
+  paths['/v1/translations']['post']['requestBody']['content']['application/json'];
+export type TranslatorDownloading =
+  paths['/v1/translations']['post']['responses'][503]['content']['application/json'];
+export type DocumentTranslationRequest =
+  paths['/v1/translations/documents']['post']['requestBody']['content']['application/json'];
+export type DocumentTranslationSubject =
+  paths['/v1/translations/documents/status']['post']['requestBody']['content']['application/json'];
+export type DocumentTranslationStatus =
+  paths['/v1/translations/documents/status']['post']['responses'][200]['content']['application/json'];
 
 export type PdfLayoutResult = {
   parsedObjectKey: string;

@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 vi.mock('next/server', async original => ({ ...await original<typeof import('next/server')>(), after: () => undefined }));
 vi.mock('@openreader/database', () => ({ get db() { return state.db; } }));
 vi.mock('@/lib/server/auth/auth', () => ({ getAuthContext: async () => ({ userId: state.userId, user: { isAnonymous: false } }), getTrustedOrigins: () => ['http://localhost'] }));
-vi.mock('@/lib/server/storage/s3', () => ({ isS3Configured: () => true, getBrowserStorageTransport: () => 'proxy' }));
+vi.mock('@/lib/server/storage/s3', () => ({ isS3Configured: () => true }));
 vi.mock('@/lib/server/runtime-config', () => ({ getResolvedRuntimeConfig: async () => ({ maxUploadMb: 10, computeLimitPolicies: { actions: { document_intake: { enabled: false } } } }) }));
 vi.mock('@/lib/server/documents/web-loader', () => ({ fetchUrlSource: state.article }));
 vi.mock('@/lib/server/documents/previews', () => ({ enqueueDocumentPreview: async () => undefined }));
@@ -68,7 +68,6 @@ import { GET as read, PATCH as update } from '@/app/api/v1/documents/[id]/route'
 import { POST as prepare } from '@/app/api/v1/uploads/route';
 import { GET as uploadStatus } from '@/app/api/v1/uploads/[uploadId]/route';
 import { PUT as transfer } from '@/app/api/v1/uploads/[uploadId]/file/route';
-import { signUploadLink } from '@/lib/server/documents/upload-links';
 import { safeDocumentName } from '@/lib/server/documents/utils';
 import { foldLibraryText, libraryNaturalKey } from '@openreader/database/library-text';
 
@@ -177,62 +176,32 @@ test('a long name is shortened before its extension, which decides the document 
   expect(safeDocumentName('short.epub', 'document.epub')).toBe('short.epub');
 });
 
-test('a signed upload link sends one upload\'s bytes once without a session, for its owner only', async () => {
-  const prepared = await (await prepare(request('/api/v1/uploads', 'POST', { name: 'linked.txt', size: 5 }))).json();
-  const { query } = signUploadLink('owner', prepared.id);
-  state.userId = null;
-  const put = (search: string, id = prepared.id) => transfer(new NextRequest(`http://localhost/api/v1/uploads/${id}/file?${search}`, { method: 'PUT', body: 'hello' }), uploadParams(id));
-  expect((await put(query.replace(/signature=[^&]+/, 'signature=AAAA'))).status).toBe(403);
-  expect((await put(signUploadLink('other', prepared.id).query)).status).toBe(404);
-  expect((await put(query.replace(/owner=[^&]+/, `owner=${Buffer.from('other').toString('base64url')}`))).status).toBe(403);
-  expect((await put(signUploadLink('owner', prepared.id, Date.now() - 31 * 60 * 1000).query)).status).toBe(403);
-  expect((await put(query)).status).toBe(204);
-  // Used once, so the file can't be replaced before it is added.
-  const again = await put(query);
-  expect(again.status).toBe(409);
-  expect((await again.json()).error.code).toBe('UPLOAD_ALREADY_RECEIVED');
-  state.userId = 'owner';
-  const created = await create(request('/api/v1/documents', 'POST', { source: { type: 'upload', uploadId: prepared.id } }));
-  expect(created.status).toBe(201);
-});
-
-test('a signed upload is claimed for its whole transfer, and a failed transfer frees the link', async () => {
+test('an upload is claimed for its whole transfer, and a failed transfer frees it', async () => {
   const prepared = await (await prepare(request('/api/v1/uploads', 'POST', { name: 'claimed.txt', size: 5 }))).json();
-  const { query } = signUploadLink('owner', prepared.id);
-  state.userId = null;
-  const put = (body: string) => transfer(new NextRequest(`http://localhost/api/v1/uploads/${prepared.id}/file?${query}`, { method: 'PUT', body }), uploadParams(prepared.id));
+  const put = (body: string) => transfer(new NextRequest(`http://localhost${prepared.url}`, { method: 'PUT', body }), uploadParams(prepared.id));
   // A transfer in flight holds the claim: a second PUT and a submit are both refused.
   state.leases.add(`upload:${prepared.id}`);
   const second = await put('hello');
   expect(second.status).toBe(409);
   expect((await second.json()).error.code).toBe('UPLOAD_IN_PROGRESS');
-  state.userId = 'owner';
   const early = await create(request('/api/v1/documents', 'POST', { source: { type: 'upload', uploadId: prepared.id } }));
   expect(early.status).toBe(409);
   expect((await early.json()).error.code).toBe('UPLOAD_IN_PROGRESS');
   state.leases.clear();
-  state.userId = null;
-  // A short body fails and releases the claim without using up the link.
+  // A short body fails and releases the claim.
   expect((await put('hel')).status).toBe(400);
   expect(state.leases.size).toBe(0);
   expect((await put('hello')).status).toBe(204);
-  // The owner's own session can't replace a file that arrived through the link either.
-  state.userId = 'owner';
-  const replaced = await transfer(new NextRequest(`http://localhost${prepared.url}`, { method: 'PUT', body: 'other' }), uploadParams(prepared.id));
-  expect(replaced.status).toBe(409);
-  expect((await replaced.json()).error.code).toBe('UPLOAD_ALREADY_RECEIVED');
   expect((await create(request('/api/v1/documents', 'POST', { source: { type: 'upload', uploadId: prepared.id } }))).status).toBe(201);
   expect(state.leases.size).toBe(0);
 });
 
 test('a request whose upload lease expired writes nothing', async () => {
   const prepared = await (await prepare(request('/api/v1/uploads', 'POST', { name: 'expired.txt', size: 5 }))).json();
-  const { query } = signUploadLink('owner', prepared.id);
   const submit = () => create(request('/api/v1/documents', 'POST', { source: { type: 'upload', uploadId: prepared.id } }));
-  // The lease lapses mid-transfer, so the link writes no file and stays usable.
-  state.userId = null;
+  // The lease lapses mid-transfer, so the transfer writes no file and can be retried.
   state.leaseExpired = true;
-  const put = () => transfer(new NextRequest(`http://localhost/api/v1/uploads/${prepared.id}/file?${query}`, { method: 'PUT', body: 'hello' }), uploadParams(prepared.id));
+  const put = () => transfer(new NextRequest(`http://localhost${prepared.url}`, { method: 'PUT', body: 'hello' }), uploadParams(prepared.id));
   const lapsed = await put();
   expect(lapsed.status).toBe(409);
   expect((await lapsed.json()).error.code).toBe('UPLOAD_IN_PROGRESS');
@@ -240,7 +209,6 @@ test('a request whose upload lease expired writes nothing', async () => {
   state.leaseExpired = false;
   expect((await put()).status).toBe(204);
   // A submit that loses its lease leaves the receipt unsubmitted.
-  state.userId = 'owner';
   state.leaseExpired = true;
   const stale = await submit();
   expect(stale.status).toBe(409);

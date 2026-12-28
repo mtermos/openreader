@@ -1,7 +1,9 @@
 import { resolve } from 'node:path';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { skipWithoutAudio } from './support/audio';
+import { openNewLibrary } from './support/onboarding';
+import { savedByChoosing } from './support/preferences';
 import { uploadLibraryFiles } from './support/upload';
 
 async function openDocument(
@@ -437,14 +439,15 @@ async function addSilenceBetweenSegments(page: Page) {
   await page.goto('/app/settings?section=api');
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   await page.getByRole('button', { name: 'Between segments', exact: true }).click();
-  await page.getByRole('option', { name: '150 ms', exact: true }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await savedByChoosing(page, () => page.getByRole('option', { name: '150 ms', exact: true }).click());
   await page.getByRole('link', { name: 'Close settings', exact: true }).click();
 }
 
-test('anonymous user controls playback and voices in text documents', async ({ page }) => {
+test.beforeEach(({ browserName }) => skipWithoutAudio(browserName));
+
+test('reader controls playback and voices in text documents', async ({ page }) => {
   test.setTimeout(180_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await addSilenceBetweenSegments(page);
   await uploadLibraryFiles(page, [resolve('tests/files/multilingual-sample.txt'), resolve('tests/files/sample.md')]);
 
@@ -471,8 +474,7 @@ test('anonymous user controls playback and voices in text documents', async ({ p
   const initialVoiceLabel = await voiceButton.getAttribute('aria-label');
   expect(initialVoiceLabel).toBeTruthy();
 
-  // Voice and model speed regenerate audio, so the voice panel edits a draft
-  // that only Apply commits. Discard leaves the voice alone.
+  // A voice or model speed applies to the book as it is picked.
   await voiceButton.click();
   const voicePanel = page.getByRole('dialog', { name: 'Voice', exact: true });
   await expect(voicePanel.getByRole('heading', { name: 'Voice', exact: true })).toBeVisible();
@@ -481,36 +483,12 @@ test('anonymous user controls playback and voices in text documents', async ({ p
   const alternativeVoice = (await alternativeVoiceRow.textContent())?.trim();
   expect(alternativeVoice).toBeTruthy();
   await alternativeVoiceRow.click();
-  const pendingChanges = voicePanel.getByRole('region', { name: 'Pending voice changes' });
-  await expect(pendingChanges).toContainText(alternativeVoice!);
-  await pendingChanges.getByRole('button', { name: 'Discard', exact: true }).click();
-  await expect(pendingChanges).toBeHidden();
-  await expect(voiceButton).toHaveAttribute('aria-label', initialVoiceLabel!);
-
-  await voicePanel.getByRole('button', { name: alternativeVoice!, exact: true }).click();
-  await pendingChanges.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(pendingChanges).toBeHidden();
   await expect(voiceButton).not.toHaveAttribute('aria-label', initialVoiceLabel!);
   await expect(playButton).toBeEnabled({ timeout: 60_000 });
 
-  // Closing the panel discards an unapplied model speed.
   const modelSpeed = voicePanel.getByRole('slider', { name: 'Model speed', exact: true });
   await modelSpeed.focus();
   await modelSpeed.press('ArrowRight');
-  await expect(pendingChanges).toContainText('Speed 1x → 1.1x');
-  await voicePanel.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(voicePanel).toBeHidden();
-  await voiceButton.click();
-  // Keyboard input does not wait for the sliding panel's inert controls. The
-  // panel focuses Close once they are ready.
-  await expect(voicePanel.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
-  await expect(modelSpeed).toHaveValue('1');
-  await expect(pendingChanges).toBeHidden();
-  await modelSpeed.focus();
-  await expect(modelSpeed).toBeFocused();
-  await modelSpeed.press('ArrowRight');
-  await expect(pendingChanges).toContainText('Speed 1x → 1.1x');
-  await pendingChanges.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(voiceButton).toHaveAttribute('aria-label', / · 1\.1x$/);
   const changedVoiceLabel = await voiceButton.getAttribute('aria-label');
   expect(changedVoiceLabel).toBeTruthy();
@@ -520,12 +498,12 @@ test('anonymous user controls playback and voices in text documents', async ({ p
   await expect(playButton).toBeEnabled({ timeout: 60_000 });
 
   // Player speed is instant and stays in the dock.
-  await page.getByRole('button', { name: 'Playback speed 1x', exact: true }).click();
+  await page.getByRole('button', { name: 'English playback speed 1x', exact: true }).click();
   const audioSpeed = page.getByRole('slider', { name: 'Audio player speed', exact: true });
   await expect(audioSpeed).toBeVisible();
   await audioSpeed.focus();
   await audioSpeed.press('ArrowRight');
-  await expect(page.getByRole('button', { name: 'Playback speed 1.1x', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'English playback speed 1.1x', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await startAndCancelPlayback(page);
@@ -559,7 +537,7 @@ test('anonymous user controls playback and voices in text documents', async ({ p
     page.getByRole('heading', { name: 'multilingual-sample.txt', exact: true }),
   ).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: changedVoiceLabel!, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Playback speed 1.1x', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'English playback speed 1.1x', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
     timeout: 30_000,
   });
@@ -575,9 +553,9 @@ test('anonymous user controls playback and voices in text documents', async ({ p
   await startAndCancelPlayback(page);
 });
 
-test('anonymous user controls EPUB playback', async ({ page }) => {
+test('reader controls EPUB playback', async ({ page }) => {
   test.setTimeout(240_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await addSilenceBetweenSegments(page);
   await uploadLibraryFiles(page, resolve('tests/files/sample.epub'));
 
@@ -614,9 +592,9 @@ test('anonymous user controls EPUB playback', async ({ page }) => {
   await expect(bookTitle).toBeVisible();
 });
 
-test('anonymous user controls PDF and DOCX playback and clears its audio', async ({ page }) => {
+test('reader controls PDF and DOCX playback and clears its audio', async ({ page }) => {
   test.setTimeout(240_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await addSilenceBetweenSegments(page);
   await uploadLibraryFiles(page, resolve('tests/files/sample.pdf'));
   const sourcePdfHref = await page.getByRole('link', { name: 'sample.pdf', exact: true }).getAttribute('href');
@@ -650,7 +628,7 @@ test('anonymous user controls PDF and DOCX playback and clears its audio', async
 
   const usageResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/tts/storage');
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Storage', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Library and storage', exact: true }).first().click();
   const usage = await (await usageResponse).json();
   expect(usage.audioBytes).toBeGreaterThan(0);
   expect(usage.totalBytes).toBe(usage.documentBytes + usage.audioBytes);

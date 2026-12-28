@@ -54,52 +54,52 @@ player’s playback-rate slider alone.
 
 ## Connection and permissions
 
-For a web connection, the extension uses authorization code with S256 PKCE for the Public API,
-not MCP. The official instance uses the extension's hosted HTTPS client metadata
-document (CIMD) and production return URL. Localhost and self-hosted instances
-register a public OAuth client with their exact same-origin return URL. Those
-registrations show as unverified OAuth clients, even if the extension is signed.
-If a self-hosted instance disables client registration, its administrator must
-enable registration before the extension can connect for the first time.
+The extension connects to an OpenReader on the same computer with the Public API
+OAuth (`AUTHENTICATION.md`). It always registers itself through dynamic client
+registration, so the consent page shows it as an unverified app even when the
+package is signed; there is no hosted client-ID metadata document. The address
+field starts at `http://127.0.0.1:3003` (`DEFAULT_ORIGIN` in
+`packages/browser-extension/src/api.js`). OAuth is bound to the exact `BASE_URL`,
+so when the app reports the same port under the other local name (`localhost` or
+`127.0.0.1`), the extension connects to the address the app reports. It asks for
+host access to both names, because only a click can request it. No other address
+mismatch is followed.
 
-First approval shows all six permissions on compatible instances. Only saving
-and stay-connected permissions are checked by default. The user can approve
-playback in the same screen or opt in later. The extension waits for its own
-approval tab to return, checks state and the exact callback, and exchanges the
-one-time code with its verifier. Older device-code grants can keep refreshing;
-the next web connection uses browser sign-in.
-See [Authentication](AUTHENTICATION.md).
+- **Browser (`pnpm dev` / `pnpm start`).** Authorization code with S256 PKCE and
+  the instance's exact same-origin return URL
+  (`/oauth/browser-extension-return`). If the browser has no session, the
+  authorization passes through the local owner session first
+  (`LOCAL_OWNER.md`). The extension waits for its own approval tab to return,
+  checks state and the exact callback, and exchanges the one-time code with its
+  verifier.
+- **Desktop app.** Choose **Use OpenReader Desktop** and enter its local address
+  from **Settings → Connected apps**. The extension registers a device-grant
+  client and opens a prefilled device approval in Desktop's signed-in window
+  through `openreader-desktop://` (`LOCAL_OWNER.md`); no manual code entry. Saves
+  go to the Desktop library, and **Open in Desktop** navigates the app to the
+  document.
 
-For the packaged app, choose **Use OpenReader Desktop** and enter its local
-address from **Settings → Connected apps → Browser extension**. An MCP address
-also works as input, but the extension extracts the origin and requests a
-Public API grant, not an MCP grant. A
-prefilled device approval opens in Desktop's signed-in owner window; no manual
-code entry is needed. Canceling or denying leaves the existing connection
-intact. Saves go to the Desktop library, and **Open in Desktop** navigates the
-app to the document. Reader control is still an optional permission.
+First approval lists every permission the instance offers. Only saving and
+stay-connected are checked by default; the user can approve playback and reader
+control in the same screen or opt in later. If the extension is already
+connected elsewhere, it switches only after the new grant succeeds; canceling
+or denying leaves the existing connection intact. The extension never receives
+the desktop launch token or an owner session cookie.
 
 ## Discovery and release
 
-The landing page, `/extension`, library banner, Connected apps, and URL-import
-recovery use shared release availability. Offer downloads only once their
-assets exist. The library waits for availability before choosing an eligible
-extension banner or falling back to the iOS banner; each is dismissible.
+The library banner, Settings → Connected apps and URL-import recovery offer the
+extension in supported desktop browsers (`supportedExtensionBrowser`), never in
+the desktop app's window. Each links to the repository's GitHub releases page
+(`GITHUB_RELEASES_URL` in `src/lib/shared/repository.ts`); the banner is
+dismissible.
 
-The Browser Extension workflow packages unsigned PR builds. A published
-release builds from its exact tag and attaches `OpenReader-Chrome-<version>.zip`
-and `OpenReader-Safari-<version>.dmg`. The versions in the packaged Chrome
-manifest and Safari bundles must match the build version and the release tag.
-The docs feed and website prefer a file matching the release tag, reject
-mismatched versioned files, and retain the original unversioned links for
-older releases. The extension page keeps the newest available download for each
-browser at the top. Its Past versions section groups the remaining downloads by
-release, newest first, and is hidden when there are no earlier downloads.
-Fumadocs discovers the assets on release-feed revalidation;
-merging alone does not publish downloads. Before the first beta is released,
-run the protected, no-publish signing rehearsal and clean-install both
-artifacts. [Package README](../packages/browser-extension/README.md) owns the
-build commands, signing instructions, and release recovery procedure.
+The Browser Extension workflow packages unsigned PR builds. A published release
+builds from its exact tag and attaches `OpenReader-Chrome-<version>.zip` and
+`OpenReader-Safari-<version>.dmg`. The versions in the packaged Chrome manifest
+and Safari bundles must match the build version and the release tag. Merging
+alone publishes nothing. [Package README](../packages/browser-extension/README.md)
+owns the build commands, signing instructions and release recovery procedure.
 
 ## Regression checks
 
@@ -111,5 +111,5 @@ build commands, signing instructions, and release recovery procedure.
   the popup document; the minimum width and opaque background are required.
 - CI tests the unpacked Chrome extension against a disposable real
   OpenReader stack and smoke-tests the actual release ZIP against a fixture.
-  Playwright WebKit is useful for web flows, but does not install the native
+- Playwright WebKit is useful for web flows, but does not install the native
   Safari companion.

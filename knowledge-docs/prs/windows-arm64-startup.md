@@ -12,6 +12,6 @@
 ## Plan
 
 1. Reproduce with the public signed 5.7.0 build on Windows ARM64, using disposable clean and existing-library profiles. Compare cold launch, a second launch after quitting, and a retry after a failed startup. Keep the current Windows x64 path as a control.
-2. Measure each interval separately: process start, embedded worker listening and ready, local web server ready, owner sign-in, initial renderer navigation, and window visible. Collect the runtime logs for both a fast and a slow run. Do not infer a slow worker from a late window.
+2. Measure each interval separately: process start, embedded worker listening and ready, local web server ready, owner session exchange, initial renderer navigation, and window visible. Collect the runtime logs for both a fast and a slow run. Do not infer a slow worker from a late window.
 3. Check whether the Windows timeout path leaves worker or service children running after the parent exits. Treat that as a separate candidate defect until a trace connects it to the reported launch. Fix the measured bottleneck or cleanup failure; don't raise the timeout merely to hide it. Consider visible startup feedback if a measured step can legitimately take time.
 4. Verify the targeted fix on a signed Windows ARM64 package with an existing library, and confirm a normal launch and retry on Windows x64. If the affected machine is unavailable, document what was and wasn't reproduced. Fold the durable findings into the Desktop knowledge docs before merging and remove this plan.

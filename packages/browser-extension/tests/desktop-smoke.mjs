@@ -86,7 +86,7 @@ try {
   await cp(build, extension, { recursive: true });
   const manifestFile = resolve(extension, 'manifest.json');
   const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
-  manifest.host_permissions = ['http://127.0.0.1/*'];
+  manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*'];
   await writeFile(manifestFile, JSON.stringify(manifest));
 
   context = await chromium.launchPersistentContext(resolve(temp, 'profile'), {
@@ -104,7 +104,7 @@ try {
   const useDesktop = popup.getByRole('button', { name: 'Use OpenReader Desktop', exact: true });
   const start = async () => {
     if (!await desktopAddress.isVisible()) await useDesktop.click();
-    await desktopAddress.fill(address(local) + '/api/mcp');
+    await desktopAddress.fill(address(local));
     const [tab] = await Promise.all([context.waitForEvent('page'), popup.getByRole('button', { name: 'Connect to Desktop' }).click()]);
     await expect(tab.getByRole('heading', { name: 'Desktop approval fixture' })).toBeVisible();
     await expect(popup.getByText(/Approve in the app/)).toBeVisible();
@@ -118,7 +118,7 @@ try {
 
   await settings().click();
   if (!await desktopAddress.isVisible()) await useDesktop.click();
-  await desktopAddress.fill(address(local) + '/api/mcp');
+  await desktopAddress.fill(address(local));
   await popup.getByRole('button', { name: 'Connect to Desktop' }).click();
   await expect(popup.getByRole('alert')).toContainText('Update OpenReader Desktop');
   await verifyOld();

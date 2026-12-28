@@ -241,3 +241,15 @@ describe('normalizeTextForTts', () => {
     })).toBe('最初の文です。次の文です。');
   });
 });
+
+describe('shortest segment setting', () => {
+  test('narrates about one sentence per segment, finishing a longer sentence instead of cutting it', async () => {
+    const { TTS_SEGMENT_MAX_BLOCK_LENGTH_MIN } = await import('@/types/config');
+    const text = 'Je m’appelle Jessica. Je suis une fille, je suis française et j’ai treize ans. Je vais à l’école à Nice, mais j’habite à Cagnes-Sur-Mer.';
+    expect(splitTextToTtsBlocks(text, { maxBlockLength: TTS_SEGMENT_MAX_BLOCK_LENGTH_MIN, language: 'fr' })).toEqual([
+      'Je m’appelle Jessica.',
+      'Je suis une fille, je suis française et j’ai treize ans.',
+      'Je vais à l’école à Nice, mais j’habite à Cagnes-Sur-Mer.',
+    ]);
+  });
+});

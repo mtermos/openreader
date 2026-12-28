@@ -241,6 +241,39 @@ describe('compute worker API routes', () => {
     expect(idle.json()).toEqual({ cancelled: false });
   });
 
+  test('makes one translated copy per source and language, reports it, and stops it', async () => {
+    const sourceDocumentId = 'a'.repeat(64);
+    const payload = {
+      userId: 'reader', storageUserId: 'reader', sourceDocumentId, translator: 'nllb-200', sourceLanguage: 'fr', targetLanguage: 'ar',
+      planObjectKey: `openreader/tts_playback_plan_v1/${sourceDocumentId}/plan.json`, title: 'Livre',
+    };
+    const create = () => runtime.app.inject({ method: 'POST', url: '/v1/translations/documents', headers: AUTH, payload });
+    const first = await create();
+    expect(first.statusCode).toBe(202);
+    expect(first.json()).toMatchObject({
+      subject: { kind: 'document_translation', storageUserId: 'reader', documentId: sourceDocumentId, language: 'ar' },
+      status: 'queued',
+    });
+    expect((await create()).json().opId).toBe(first.json().opId);
+
+    const same = (await runtime.app.inject({
+      method: 'POST', url: '/v1/translations/documents', headers: AUTH, payload: { ...payload, targetLanguage: 'fr' },
+    }));
+    expect(same.statusCode).toBe(400);
+
+    const subject = { storageUserId: 'reader', sourceDocumentId, targetLanguage: 'ar' };
+    const status = await runtime.app.inject({ method: 'POST', url: '/v1/translations/documents/status', headers: AUTH, payload: subject });
+    expect(status.json()).toMatchObject({ operation: { opId: first.json().opId } });
+    const cancel = () => runtime.app.inject({ method: 'POST', url: '/v1/translations/documents/cancel', headers: AUTH, payload: subject });
+    expect((await cancel()).json()).toEqual({ cancelled: true });
+    expect(fake.getState(first.json().opId)).toMatchObject({ status: 'failed', error: { code: 'TRANSLATION_CANCELLED' } });
+    expect((await cancel()).json()).toEqual({ cancelled: false });
+    const other = await runtime.app.inject({
+      method: 'POST', url: '/v1/translations/documents/status', headers: AUTH, payload: { ...subject, targetLanguage: 'en' },
+    });
+    expect(other.json()).toEqual({ operation: null });
+  });
+
   test('reuses idempotent PDF requests and replaces them only with an explicit token', async () => {
     const documentId = 'e'.repeat(64);
     const payload = {

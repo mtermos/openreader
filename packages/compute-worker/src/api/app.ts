@@ -2,7 +2,6 @@ import type { WorkerGenerationSettings, WorkerJobSettings } from '@openreader/ru
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import swagger from '@fastify/swagger';
 import {
-  credsAuthenticator,
   type ConnectionOptions,
 } from '@nats-io/transport-node';
 import {
@@ -28,10 +27,10 @@ import type {
   MaintenanceJobResult,
   AccountExportJobRequest,
   AccountExportJobResult,
-  EmailDeliveryJobRequest,
-  EmailDeliveryJobResult,
   ModelDownloadJobRequest,
   ModelDownloadJobResult,
+  DocumentTranslationJobRequest,
+  DocumentTranslationJobResult,
   DocumentPreviewJobRequest,
   DocumentPreviewJobResult,
   DocumentConversionJobRequest,
@@ -82,8 +81,8 @@ import { listKvKeys } from '../infrastructure/kv-keys';
 import { createMaintenanceHandler } from '../jobs/maintenance';
 import {
   ACCOUNT_EXPORT_JOBS_SUBJECT,
-  EMAIL_DELIVERY_JOBS_SUBJECT,
   MODEL_DOWNLOAD_JOBS_SUBJECT,
+  DOCUMENT_TRANSLATION_JOBS_SUBJECT,
   EVENTS_STREAM_NAME,
   DOCUMENT_PREVIEW_JOBS_SUBJECT,
   DOCUMENT_CONVERSION_JOBS_SUBJECT,
@@ -125,7 +124,6 @@ import {
   ttsPlaybackExportArtifactResolutionSchema,
   ttsSentenceAlignmentSchema,
 } from './schemas';
-import { resolveStorageTransport } from '@openreader/runtime-config/storage-transport';
 
 const INITIAL_POLICY_RETRY_MS = 5_000;
 
@@ -153,9 +151,9 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
   const workerToken = options.workerToken ?? requireEnv('COMPUTE_WORKER_TOKEN');
   const disableWorkers = options.disableWorkers ?? false;
   // Test/control-plane instances intentionally disable all object access. A
-  // real worker validates the shared browser/server storage contract at startup.
+  // real worker validates its storage and broker settings at startup.
   if (!disableWorkers) {
-    resolveStorageTransport(process.env);
+    requireEnv('S3_INTERNAL_ENDPOINT');
     getTtsCredentialBrokerConfig();
     requireEnv('TTS_PLAYBACK_TOKEN_SECRET');
   }
@@ -218,18 +216,6 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
   const opStaleMs = () => jobSettings.computeOpStaleMs ?? getComputeOpStaleMs(whisperTimeoutMs(), pdfTimeoutMs());
 
   const connectOpts: ConnectionOptions = { servers: natsServers };
-  const natsCreds = process.env.NATS_CREDS?.trim();
-  const natsCredsFile = process.env.NATS_CREDS_FILE?.trim();
-
-  if (natsCreds) {
-    console.log('[compute-worker] Connecting to NATS using credentials string from NATS_CREDS');
-    connectOpts.authenticator = credsAuthenticator(new TextEncoder().encode(natsCreds));
-  } else if (natsCredsFile) {
-    console.log(`[compute-worker] Connecting to NATS using credentials file: ${natsCredsFile}`);
-    const { readFileSync } = await import('node:fs');
-    const credsData = readFileSync(natsCredsFile);
-    connectOpts.authenticator = credsAuthenticator(credsData);
-  }
 
   let stopping = false;
   let inFlightHttp = 0;
@@ -348,16 +334,16 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
   const documentPreviewJobCodec = createJsonCodec<QueuedJob<DocumentPreviewJobRequest>>();
   const documentConversionJobCodec = createJsonCodec<QueuedJob<DocumentConversionJobRequest>>();
   const accountExportJobCodec = createJsonCodec<QueuedJob<AccountExportJobRequest>>();
-  const emailDeliveryJobCodec = createJsonCodec<QueuedJob<EmailDeliveryJobRequest>>();
   const modelDownloadJobCodec = createJsonCodec<QueuedJob<ModelDownloadJobRequest>>();
+  const documentTranslationJobCodec = createJsonCodec<QueuedJob<DocumentTranslationJobRequest>>();
   const maintenanceJobCodec = createJsonCodec<QueuedJob<MaintenanceJobRequest>>();
 
-  const defaultOperationStateStore = new JetStreamOperationStateStore<PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | EmailDeliveryJobResult | ModelDownloadJobResult | MaintenanceJobResult>({
+  const defaultOperationStateStore = new JetStreamOperationStateStore<PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | ModelDownloadJobResult | DocumentTranslationJobResult | MaintenanceJobResult>({
     getKv: async () => (await ensureConnected()).kv,
     listKeys,
   });
 
-  const defaultOperationEventStream = new JetStreamOperationEventStream<PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | EmailDeliveryJobResult | ModelDownloadJobResult | MaintenanceJobResult>({
+  const defaultOperationEventStream = new JetStreamOperationEventStream<PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | ModelDownloadJobResult | DocumentTranslationJobResult | MaintenanceJobResult>({
     getJs: async () => (await ensureConnected()).js,
     getJsm: async () => (await ensureConnected()).jsm,
     eventsStreamName: EVENTS_STREAM_NAME,
@@ -379,8 +365,8 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
     documentPreviewSubject: DOCUMENT_PREVIEW_JOBS_SUBJECT,
     documentConversionSubject: DOCUMENT_CONVERSION_JOBS_SUBJECT,
     accountExportSubject: ACCOUNT_EXPORT_JOBS_SUBJECT,
-    emailDeliverySubject: EMAIL_DELIVERY_JOBS_SUBJECT,
     modelDownloadSubject: MODEL_DOWNLOAD_JOBS_SUBJECT,
+    documentTranslationSubject: DOCUMENT_TRANSLATION_JOBS_SUBJECT,
   });
   const linkPlaybackOperation = async (job: { kind: string; opId: string; payload: unknown }) => {
     if (job.kind !== 'tts_playback') return;
@@ -424,7 +410,7 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
       const kind = snapshot.kind;
       const admissionAction = kind === 'tts_playback'
         ? snapshot.opKey.split('|')[7]?.startsWith('document:') ? 'tts_playback_document' : undefined
-        : kind === 'email_delivery' || kind === 'maintenance' || kind === 'model_download' ? undefined : kind;
+        : kind === 'maintenance' || kind === 'model_download' || kind === 'document_translation' ? undefined : kind;
       return notifyComputeAdmissionTerminal(result, admissionAction, snapshot.updatedAt);
     },
     logger: app.log,
@@ -568,8 +554,8 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
     documentPreviewCodec: documentPreviewJobCodec,
     documentConversionCodec: documentConversionJobCodec,
     accountExportCodec: accountExportJobCodec,
-    emailDeliveryCodec: emailDeliveryJobCodec,
     modelDownloadCodec: modelDownloadJobCodec,
+    documentTranslationCodec: documentTranslationJobCodec,
     maintenanceCodec: maintenanceJobCodec,
     isOwnerActive: (owner) => sessionManager.isOwnerActive(owner),
     isStopping: () => stopping,
@@ -610,8 +596,8 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
       ? Math.min(intervalMs, INITIAL_POLICY_RETRY_MS * 2 ** initialPolicyRetries++)
       : intervalMs;
     computePolicyRefreshTimer = setTimeout(() => {
-      // A disconnected worker has no active queue consumers. Broker traffic here
-      // would prevent Railway from sleeping even though the worker is idle.
+      // A disconnected worker has no active queue consumers, so it skips
+      // broker traffic until it reconnects.
       if (!sessionManager.isConnected()) {
         scheduleComputePolicyRefresh();
         return;
@@ -654,8 +640,8 @@ export async function createComputeWorkerApp(options: CreateComputeWorkerAppOpti
         documentPreview: session.documentPreviewConsumer,
         documentConversion: session.documentConversionConsumer,
         accountExport: session.accountExportConsumer,
-        emailDelivery: session.emailDeliveryConsumer,
         modelDownload: session.modelDownloadConsumer,
+        documentTranslation: session.documentTranslationConsumer,
         maintenance: session.maintenanceConsumer,
       });
     },

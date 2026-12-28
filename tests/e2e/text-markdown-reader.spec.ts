@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
-test('anonymous user reads literal text and semantic Markdown', async ({ page }) => {
+test('reader reads literal text and semantic Markdown', async ({ page }) => {
   test.setTimeout(45_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   await uploadLibraryFiles(page, [
     resolve('tests/files/multilingual-sample.txt'),

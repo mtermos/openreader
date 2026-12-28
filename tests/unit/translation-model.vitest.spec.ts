@@ -4,6 +4,7 @@ import {
   localTranslationUrl,
   normalizeTranslationModel,
   translationFromProvider,
+  translationModelReady,
   translationRequestBody,
 } from '@/lib/shared/translation-model';
 import { voiceModelPlacement } from '@/lib/shared/voice-model-placement';
@@ -13,6 +14,20 @@ const providers = [
   { slug: 'home-server', providerType: 'custom-openai' as const, defaultModel: 'kokoro' },
   { slug: 'openai-main', providerType: 'openai' as const, defaultModel: 'tts-1' },
 ];
+
+describe('the built-in translator', () => {
+  test('is the default and is ready with no setup', () => {
+    for (const saved of [undefined, {}, { placement: 'local', model: '', baseUrl: '' }, { placement: 'builtin', model: 'x' }]) {
+      const model = normalizeTranslationModel(saved);
+      expect(model.placement).toBe('builtin');
+      expect(model.offline).toBe('opus-mt');
+      expect(translationModelReady(model)).toBe(true);
+    }
+    expect(normalizeTranslationModel({ placement: 'local', model: 'llama3', baseUrl: 'http://127.0.0.1:11434/v1' }).placement).toBe('local');
+    expect(normalizeTranslationModel({ placement: 'builtin', offline: 'nllb-200' }).offline).toBe('nllb-200');
+    expect(normalizeTranslationModel({ placement: 'api', model: '', providerRef: 'openai-main' }).placement).toBe('api');
+  });
+});
 
 describe('a model on this machine or with an API key', () => {
   test('keeps one translation model id and refuses a public local address', () => {

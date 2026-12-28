@@ -1,4 +1,3 @@
-import { db } from './index';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,25 +45,15 @@ export async function closeTransactionConnection(): Promise<void> {
 }
 
 /**
- * Run `fn` with a database connection, wrapped in a transaction on Postgres.
- *
- * This is the single definition of the SQLite/Postgres bridge, so callers never
- * branch on `process.env.POSTGRES_URL` themselves:
- *   - Postgres: opens a real transaction so a multi-statement read-modify-write
- *     is atomic, and passes the transaction handle as `conn`.
- *   - SQLite: a dedicated serialized connection holds BEGIN IMMEDIATE across
- *     the async callback. This avoids committing between awaited statements
- *     and prevents unrelated requests on the shared connection from becoming
- *     part of the transaction.
+ * Run `fn` in a transaction. A dedicated serialized SQLite connection holds
+ * BEGIN IMMEDIATE across the async callback. This avoids committing between
+ * awaited statements and prevents unrelated requests on the shared connection
+ * from becoming part of the transaction.
  */
 export async function runInDbTransaction<T>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   fn: (conn: any) => Promise<T>,
 ): Promise<T> {
-  if (process.env.POSTGRES_URL) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (db as any).transaction(async (tx: any) => fn(tx));
-  }
   const previous = sqliteTransactionTail;
   let release: () => void = () => undefined;
   sqliteTransactionTail = new Promise<void>((resolve) => { release = resolve; });

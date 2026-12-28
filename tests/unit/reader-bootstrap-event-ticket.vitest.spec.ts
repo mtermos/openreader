@@ -14,7 +14,7 @@ const key = 'test-reader-bootstrap-operation-ticket';
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('TTS_PLAYBACK_TOKEN_SECRET', key);
-  vi.stubEnv('COMPUTE_WORKER_PUBLIC_URL', 'https://worker.example');
+  vi.stubEnv('COMPUTE_WORKER_URL', 'https://worker.example');
 });
 afterEach(() => vi.unstubAllEnvs());
 

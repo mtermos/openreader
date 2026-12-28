@@ -22,6 +22,8 @@ function manifest(): AccountExportManifest {
       folders: [],
       onboarding: null,
       readingHistory: [],
+      bookmarks: [{ label: 'A saved highlight' }],
+      studyDays: [{ day: '2026-12-26', listenedSeconds: 600 }],
       computeLimitAdmissions: [{ action: 'account_export' }],
       computeLimitEvents: [{ metric: 'characters', units: 10 }],
       documentSettings: [],
@@ -52,6 +54,12 @@ describe('account export archive', () => {
     expect(ACCOUNT_EXPORT_SCHEMA_VERSION).toBe(5);
     expect(bytes).toContain('compute_limit_admissions.json');
     expect(bytes).toContain('compute_limit_events.json');
+    // Everything the app collects reaches the archive.
+    expect(bytes).toContain('"label": "A saved highlight"');
+    expect(bytes).toContain('"day": "2026-12-26"');
+    for (const file of ['bookmarks', 'study_days', 'connected_apps', 'audiobook_requests', 'document_audio_usage']) {
+      expect(bytes).toContain(`${file}.json`);
+    }
     expect(bytes).not.toContain('tts_usage.json');
     expect(bytes).not.toContain('job_events.json');
   });

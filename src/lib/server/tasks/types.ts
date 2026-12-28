@@ -28,8 +28,6 @@ export type TaskDef = {
   description?: string;
   /** Default run interval in ms; the per-task row may override it. */
   defaultIntervalMs: number;
-  /** Whether a newly seeded task row starts enabled (default true). */
-  defaultEnabled?: boolean;
   /** Maximum wall-clock time before the run is marked failed and aborted. */
   maxRunMs?: number;
   /** The work to perform. Must be idempotent and safe to re-run. */

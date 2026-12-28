@@ -1,33 +1,34 @@
 'use client';
 
-import { useEffect, useMemo, type MutableRefObject } from 'react';
+import { useEffect, useMemo, type RefObject } from 'react';
 import type { Contents, Rendition } from 'epubjs';
 import { useTTS } from '@/contexts/TTSContext';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type { EpubRenderedTextMap } from '@/lib/client/epub/epub-rendered-text-maps';
 import { indexEpubSegmentSpans, resolveEpubPointHit } from '@/lib/client/epub/epub-segment-hit';
 import { bindTapToSeek } from '@/lib/client/reader/tap-to-seek';
+import { epubFrameOffset } from '@/lib/client/epub/epub-frame-offset';
+import { useReaderHighlights } from '@/components/reader/ReaderHighlights';
 
 /**
  * Tap a sentence in a rendered EPUB section to play from it. Each section
  * iframe document is bound as it is rendered; hit testing reads the same
- * committed rendered text maps the sentence highlight paints from.
+ * committed rendered text maps the sentence highlight paints from. It runs in
+ * the viewer, under the provider that shows the buttons for a hovered sentence.
  */
 export function useEpubTapToSeek({
-  renditionRef,
-  renditionGeneration,
+  rendition,
   renderedTextMapsRef,
 }: {
-  renditionRef: MutableRefObject<Rendition | undefined>;
-  renditionGeneration: number;
-  renderedTextMapsRef: MutableRefObject<EpubRenderedTextMap[]>;
+  rendition: Rendition | undefined;
+  renderedTextMapsRef: RefObject<EpubRenderedTextMap[]>;
 }) {
   const { playbackSegments, skipToOrdinal } = useTTS();
+  const { onSentenceRest } = useReaderHighlights();
   const spansBySpine = useMemo(() => indexEpubSegmentSpans(playbackSegments), [playbackSegments]);
   const stateRef = useLatestRef({ spansBySpine, skipToOrdinal });
 
   useEffect(() => {
-    const rendition = renditionRef.current;
     if (!rendition) return;
     const unbinders = new Map<Document, () => void>();
     const bind = (contents: Contents) => {
@@ -49,6 +50,8 @@ export function useEpubTapToSeek({
         seek: (ordinal) => {
           stateRef.current.skipToOrdinal(ordinal);
         },
+        onRest: onSentenceRest,
+        offset: () => epubFrameOffset(doc),
       }));
     };
     const current = rendition.getContents() as unknown as Contents | Contents[];
@@ -59,5 +62,5 @@ export function useEpubTapToSeek({
       unbinders.forEach((unbind) => unbind());
       unbinders.clear();
     };
-  }, [renditionGeneration, renditionRef, renderedTextMapsRef, stateRef]);
+  }, [onSentenceRest, rendition, renderedTextMapsRef, stateRef]);
 }

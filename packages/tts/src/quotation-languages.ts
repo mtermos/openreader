@@ -81,6 +81,17 @@ function classifyQuotation(inner: string, base: QuotationLanguage): QuotationLan
   return base === 'ar' ? 'en' : base;
 }
 
+/**
+ * The language one passage is written in, starting from the book's own. An
+ * English passage in a French book is English; a passage that proves nothing
+ * takes the book's language, or English when that is unknown.
+ */
+export function passageLanguage(text: string, documentLanguage: string | null | undefined): QuotationLanguage {
+  const count = (script: RegExp) => Array.from(text).filter((character) => script.test(character)).length;
+  if (count(ARABIC) > count(LATIN)) return 'ar';
+  return classifyQuotation(text, offeredLanguage(documentLanguage) ?? 'en');
+}
+
 function findQuotes(text: string): Array<{ start: number; end: number; innerStart: number; innerEnd: number }> {
   const used = Array<boolean>(text.length).fill(false);
   const found: Array<{ start: number; end: number; innerStart: number; innerEnd: number }> = [];

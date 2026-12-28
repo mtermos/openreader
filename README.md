@@ -1,78 +1,150 @@
-[![GitHub Release](https://img.shields.io/github/v/release/richardr1126/openreader)](https://github.com/richardr1126/openreader/releases)
-[![License](https://img.shields.io/github/license/richardr1126/openreader)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-openreader-0a6c74)](https://docs.openreader.richardr.dev/)
-[![Playwright Tests](https://github.com/richardr1126/openreader/actions/workflows/playwright.yml/badge.svg)](https://github.com/richardr1126/openreader/actions/workflows/playwright.yml)
-[![Docs Check](https://github.com/richardr1126/openreader/actions/workflows/docs-check.yml/badge.svg)](https://github.com/richardr1126/openreader/actions/workflows/docs-check.yml)
+# OpenReader
 
-[![GitHub Stars](https://img.shields.io/github/stars/richardr1126/openreader)](https://github.com/richardr1126/openreader/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/richardr1126/openreader)](https://github.com/richardr1126/openreader/network/members)
-[![Discussions](https://img.shields.io/badge/Discussions-Ask%20a%20Question-blue)](https://github.com/richardr1126/openreader/discussions)
+OpenReader is a document reader with synchronized text-to-speech for one person
+on their own computer. It runs as a desktop app or in your browser at
+`http://127.0.0.1:3003`, with no sign-in and nothing hosted.
 
-# 📄🔊 OpenReader
+This is a local-only fork of
+[richardr1126/openreader](https://github.com/richardr1126/openreader) by Richard
+Roberson.
 
-OpenReader is an open-source, self-host-friendly text-to-speech document reader built with Next.js for **EPUB, PDF, TXT, MD, and DOCX** with multilingual, synchronized read-along playback.
+## What it does
 
-> Previously named **OpenReader-WebUI**.
+- **Formats:** EPUB, PDF, TXT, Markdown and DOCX (converted to PDF with
+  LibreOffice), with library previews.
+- **Read-along playback:** generation starts at your position and keeps ahead
+  of it. The audio is cached on one timeline per document, so seeks, reloads and
+  exports reuse it.
+- **Word highlighting** from Kokoro's own timings, or from Whisper alignment for
+  other providers.
+- **Layout-aware PDFs:** PP-DocLayoutV3 finds the reading order, joins text
+  across pages and can leave out tables and charts.
+- **Speech providers:**
+  - *Built in:* Kokoro-82M runs inside the app, with no key. It downloads its
+    voices on first use, and uses Supertonic 3 for Arabic and French.
+  - *OpenAI-compatible servers* such as Kokoro-FastAPI, KittenTTS-FastAPI,
+    Orpheus-FastAPI or Supertonic.
+  - *Cloud:* OpenAI, Replicate, Google AI Studio, Fish Audio and OpenRouter.
+    Fish Audio and OpenRouter can also clone your own voice from a sample.
+- **Audiobook export** as M4B or MP3, built from the same audio cache.
+- **Language study:** translation, a word bank and quizzes. A small built-in
+  model (Opus-MT) translates between English, French and Arabic offline; each
+  language pair downloads once on first use, about 110 MB. A larger one
+  that is better with Arabic (NLLB-200, about 910 MB, non-commercial licence)
+  can be chosen in Settings. It can also make a
+  book's copies in the other two languages, and the reader switches between
+  them at the same paragraph.
+- **Study progress:** a page with a daily listening goal, a review of the words
+  that are due, a streak that earns rest days, a six-month calendar, time per
+  language and milestones.
+- **Connected apps:** a browser extension and other local clients can use the
+  library through an OAuth-protected API.
 
-## 💻 Download the Desktop App
+## Run it locally
 
-**[OpenReader Desktop](https://openreader.richardr.dev/download)** is the full reader in one app for macOS, Windows, and Linux, with local voices, audiobook export, and automatic updates. No server, Docker, or account to set up.
+You need:
 
-| Platform | Installers |
+- Node.js 26 and pnpm 12 (`packageManager` in `package.json`; with Corepack,
+  run `corepack enable`).
+- `weed` (SeaweedFS 4.48) and `nats-server` (2.11.17) on your `PATH`. These
+  are the versions pinned in `desktop/runtime-binaries.json`, and the download
+  URLs and SHA-256 checksums are listed there. If either is missing, startup
+  stops and tells you.
+- LibreOffice (`soffice` on `PATH`), only if you want to open DOCX files.
+
+Then:
+
+```bash
+pnpm install
+cp .env.example .env
+# Set AUTH_SECRET in .env, for example to the output of: openssl rand -base64 32
+pnpm dev
+```
+
+Open <http://127.0.0.1:3003>. The first visit signs your browser in as the
+owner. There is no password. The app listens on loopback only, so other
+computers can't reach it.
+
+- `AUTH_SECRET` encrypts saved provider keys, so keep it the same between
+  runs. `BASE_URL` stays `http://127.0.0.1:3003`.
+- `API_BASE`, `API_KEY` and `API_MODEL_NAME` in `.env` set up a first
+  OpenAI-compatible provider. After that, manage providers in
+  **Settings → Providers**, where you can also download the built-in Kokoro.
+- `pnpm dev` starts SeaweedFS, NATS and the compute worker next to Next.js, and
+  stops them when it exits.
+- For a production build, run `pnpm build`, then `pnpm start`.
+- Your data is kept in `docstore/`: the SQLite database (`sqlite3.db`),
+  documents and audio (`seaweedfs/`), the job store (`nats/`) and downloaded
+  models (`model/`). Back up that folder to keep your library.
+
+## Desktop app
+
+The desktop app (`desktop/`, Electron) runs the same app with SeaweedFS,
+NATS, ffmpeg and Node.js bundled. It also adds a native menu, file
+associations and automatic updates. To build it:
+
+```bash
+OPENREADER_DESKTOP_BUILD_VERSION=<version from desktop/package.json> pnpm build
+pnpm --dir desktop install
+pnpm --dir desktop run stage
+pnpm --dir desktop package
+```
+
+The desktop app signs in by itself with a secret that is new on every launch.
+
+## Browser extension
+
+`packages/browser-extension` builds a Chrome extension and a Safari companion
+for macOS. It saves the page you're reading, or a selection, to your library.
+It can also play a saved article on the page itself, with highlighting, and
+control the open reader.
+
+Builds are attached to [GitHub releases](https://github.com/richardr1126/openreader/releases).
+To build one yourself, run `pnpm --filter @openreader/browser-extension build`,
+then use **Load unpacked** on `dist/chrome`.
+
+To pair it, open the extension and choose **Connect**; it already points at
+`http://127.0.0.1:3003`. For the desktop app, choose **Use OpenReader Desktop**
+and enter the app's address instead. Then approve it in OpenReader. The
+extension registers itself as an OAuth client, so it shows as an unverified
+app. It never sees your session or a password. You can disconnect it in
+**Settings → Connected apps**.
+
+## Connecting apps (public API)
+
+Other clients use the versioned API under `/api/v1`. The specification is
+served at `/api/v1/openapi.json`.
+
+- Apps register themselves with OAuth dynamic client registration.
+- They sign in with the authorization code flow and PKCE, or with the device
+  flow for tools without a browser. You approve each app and its scopes on a
+  consent screen.
+- Scopes: `documents:read`, `documents:write`, `audio:generate`,
+  `reader:read`, `reader:control` and `offline_access`.
+- Access tokens last 15 minutes. Refresh tokens rotate and last 30 days.
+- Discovery is at `/.well-known/oauth-protected-resource/api/v1` and
+  `/.well-known/oauth-authorization-server/api/auth`.
+
+## Development
+
+| Command | What it does |
 | --- | --- |
-| macOS 12+ | `.dmg` for Apple silicon (signed and notarized) |
-| Windows 10+ | `.exe` for x64 and Arm |
-| Linux | `AppImage` and `.deb` for x86-64 and ARM64 |
+| `pnpm dev` | App and all services with hot reload |
+| `pnpm test` | All Vitest projects, on temporary SQLite databases |
+| `pnpm test:e2e` | Playwright (it starts and stops its own stack on port 3003) |
+| `pnpm exec tsc --noEmit` | Type-check the app |
+| `pnpm --dir packages/compute-worker exec tsc --noEmit` | Type-check the worker |
+| `pnpm lint` | ESLint |
+| `pnpm lint:route-errors`, `pnpm check:compute-boundary`, `pnpm check:desktop-app` | Architecture boundary checks |
+| `pnpm --filter @openreader/browser-extension test` | Extension unit tests |
+| `pnpm build` | Production build, including lint and types |
 
-**[Download for your computer](https://openreader.richardr.dev/download)** · [Desktop docs](https://docs.openreader.richardr.dev/desktop-app) · [All releases](https://github.com/richardr1126/openreader/releases)
+`AGENTS.md` and `knowledge-docs/` describe the architecture and the rules
+for changing it.
 
-Want to self-host for several people instead? **Get started in the [docs](https://docs.openreader.richardr.dev/)**. On iPhone, iPad, or Mac, try the separate native app on [TestFlight](https://testflight.apple.com/join/eJTYjDwV).
+## License
 
-## ✨ Highlights
-
-- ▶️ **Progressive background generation and playback** — begin listening as soon as the first
-  segment is ready while the worker continues generating ahead into one durable document timeline;
-  cached audio is reused across seeks, reloads, and exports.
-- 🧱 **Layout-aware PDF parsing** with PP-DocLayoutV3 (ONNX) — structured block detection, cross-page stitching, and geometry-based highlighting for precise read-along sync.
-- ⏱️ **Word-by-word highlighting** from local Kokoro's own phoneme durations, or ONNX Whisper alignment for other providers, through the compute worker control plane (NATS JetStream-backed).
-- 📚 **Five readable formats** — synchronized EPUB, PDF, TXT, MD, and worker-converted DOCX,
-  with generated PDF/EPUB library previews.
-- 🎯 **Multi-provider TTS** — Kokoro running locally with no API key, self-hosted OpenAI-compatible servers (Kokoro-FastAPI, KittenTTS-FastAPI, Orpheus-FastAPI, Supertonic), or cloud APIs (OpenAI, Replicate, Google AI Studio, Fish Audio, and OpenRouter).
-- 🎙️ **Your own voice** — record or import a short sample and narrate with it through Fish Audio or a voice-cloning OpenRouter model.
-- 🎨 **Reading your way** — typography, highlight colors, follow-or-browse narration, skipped citations and brackets, and added pauses, as app defaults with per-book overrides.
-- 🌐 **Multilingual support** — choose a document language for language-aware narration and highlighting. Available languages depend on the configured TTS provider and voice.
-- 🎧 **Audiobook export** in M4B or MP3, assembled by the worker from the same playback cache.
-- 🗂️ **Flexible backend** — embedded SeaweedFS or S3-compatible storage, SQLite or Postgres, server library import, and device sync.
-- 🤖 **Connect AI assistants and apps** — a built-in [MCP server](https://docs.openreader.richardr.dev/reference/mcp) and a versioned [REST API](https://docs.openreader.richardr.dev/reference/public-api) let approved clients add documents and make audiobooks, with [scoped OAuth sign-in](https://docs.openreader.richardr.dev/reference/oauth) and no API keys to copy.
-- 💻 **Desktop app** for macOS, Windows, and Linux, with local voices and automatic updates.
-- 🐳 **Self-host friendly** — Docker (amd64/arm64), built-in auth/session support, and automatic startup migrations.
-
-## 🚀 Start Here
-
-| Goal | Link |
-| --- | --- |
-| Install the desktop app | [Download](https://openreader.richardr.dev/download) · [Desktop App docs](https://docs.openreader.richardr.dev/desktop-app) |
-| Run with Docker Compose | [Docker Compose](https://docs.openreader.richardr.dev/deploy/docker-compose) |
-| Deploy on Vercel | [Vercel Deployment](https://docs.openreader.richardr.dev/deploy/vercel-deployment) |
-| Deploy external compute worker | [Compute Worker (NATS JetStream)](https://docs.openreader.richardr.dev/deploy/compute-worker) |
-| Develop locally | [Local Development](https://docs.openreader.richardr.dev/deploy/local-development) |
-| Configure auth | [Auth](https://docs.openreader.richardr.dev/configure/auth) |
-| Configure SQL database | [Database and Migrations](https://docs.openreader.richardr.dev/configure/database) |
-| Configure object storage | [Object / Blob Storage](https://docs.openreader.richardr.dev/configure/object-blob-storage) |
-| Configure TTS providers | [TTS Providers](https://docs.openreader.richardr.dev/configure/tts-providers) |
-| Run Kokoro locally | [Kokoro-FastAPI](https://docs.openreader.richardr.dev/configure/tts-provider-guides/kokoro-fastapi) |
-| Run KittenTTS locally | [KittenTTS-FastAPI](https://docs.openreader.richardr.dev/configure/tts-provider-guides/kitten-tts-fastapi) |
-| Connect an AI assistant or app | [Connected Apps](https://docs.openreader.richardr.dev/guide/connected-apps) · [MCP](https://docs.openreader.richardr.dev/reference/mcp) |
-| Build on the API | [Public API](https://docs.openreader.richardr.dev/reference/public-api) · [OAuth clients](https://docs.openreader.richardr.dev/reference/oauth) |
-| Upgrade a v4 instance | [Upgrade from v4](https://docs.openreader.richardr.dev/deploy/upgrade-from-v4) |
-| Get support or contribute | [Support and Contributing](https://docs.openreader.richardr.dev/about/support-and-contributing) |
-
-## 🧭 Community
-
-- Questions and ideas: [GitHub Discussions](https://github.com/richardr1126/openreader/discussions)
-- Bug reports: [GitHub Issues](https://github.com/richardr1126/openreader/issues)
-- Contributions: open a pull request
-
-## 📜 License
-
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). OpenReader was created by Richard Roberson
+([richardr1126/openreader](https://github.com/richardr1126/openreader)), and
+bundled third-party components keep their own licenses (Settings → About →
+Acknowledgements).

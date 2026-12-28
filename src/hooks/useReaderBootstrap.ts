@@ -143,11 +143,6 @@ export function useReaderBootstrap(documentId: string | undefined) {
     progressPersistenceEnabled.current = false;
     flushProgress();
   }, [flushProgress]);
-  const updateSettings = useCallback(async (settings: DocumentSettings) => {
-    const saved = await settingsMutation.mutateAsync({ target: documentId!, settings });
-    lastSettingsCommit.current = { owner: surfaceOwner, settings: saved.settings };
-    await query.refetch({ throwOnError: true });
-  }, [documentId, query, settingsMutation, surfaceOwner]);
   /** Records a complete settings write; a voice-only save does not own this snapshot. */
   const acknowledgeSettings = useCallback((settings: DocumentSettings) => {
     lastSettingsCommit.current = { owner: surfaceOwner, settings };
@@ -253,7 +248,6 @@ export function useReaderBootstrap(documentId: string | undefined) {
     retrying: retryOwner?.owner === surfaceOwner && retrying,
     retryError: retryOwner?.owner === surfaceOwner ? retryError : null,
     retryDocumentSource,
-    updateSettings,
     updateReaderSettings,
     acknowledgeSettings,
     scheduleProgress,

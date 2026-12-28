@@ -71,3 +71,10 @@ describe('sharing with connected apps', () => {
     expect(preserveDocumentAppearance(mergeDocumentSettings(DEFAULT_DOCUMENT_SETTINGS, { shareWithApps: true }), previous).shareWithApps).toBe(true);
   });
 });
+
+test('a book keeps a segment length down to the shortest preset', async () => {
+  const { clampTtsSegmentMaxBlockLength } = await import('@/types/config');
+  expect(clampTtsSegmentMaxBlockLength(50)).toBe(50);
+  expect(clampTtsSegmentMaxBlockLength(20)).toBe(50);
+  expect(clampTtsSegmentMaxBlockLength(5000)).toBe(1200);
+});

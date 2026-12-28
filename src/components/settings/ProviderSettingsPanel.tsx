@@ -22,6 +22,7 @@ import { useRuntimeConfig } from '@/contexts/RuntimeConfigContext';
 import { useSharedProviders } from '@/hooks/useSharedProviders';
 import { useVoiceManagement } from '@/hooks/audio/useVoiceManagement';
 import { useVoicePreview } from '@/hooks/audio/useVoicePreview';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { useVoiceFavorites } from '@/hooks/useVoiceFavorites';
 import { formatModelSpeed } from '@/lib/client/tts/voice-draft';
 import { MODEL_SPEED_MAX, MODEL_SPEED_MIN } from '@/lib/shared/document-settings';
@@ -36,6 +37,9 @@ import {
 } from '@openreader/tts/provider-policy';
 
 const noop = () => {};
+
+/** Long enough to gather the steps of a slider, or the voices of a blend, into one save. */
+const AUTOSAVE_DELAY_MS = 500;
 
 export function ProviderSettingsPanel({
   active = true,
@@ -61,6 +65,10 @@ export function ProviderSettingsPanel({
     isLoading: configLoading,
   } = useConfig();
   const [saving, setSaving] = useState(false);
+  // A choice saves itself; typed text waits for Save, so half a model name is never used.
+  const [edited, setEdited] = useState<{ chosen: boolean; typed: boolean }>({ chosen: false, typed: false });
+  const markChosen = () => setEdited((current) => ({ ...current, chosen: true }));
+  const markTyped = () => setEdited((current) => ({ ...current, typed: true }));
   const { providers: sharedProviders, isLoading: sharedProvidersLoading } = useSharedProviders();
   const [localProviderRef, setLocalProviderRef] = useState(providerRef);
   const [localProviderType, setLocalProviderType] = useState<TtsProviderType>(providerType);
@@ -237,6 +245,7 @@ export function ProviderSettingsPanel({
   }, [chooseProviderModel, selectedProvider, sharedProviders, viewModel.providers]);
 
   const resetToDefaults = () => {
+    markChosen();
     const defaults = resolveProviderDefaults({
       providerRef: runtimeConfig.defaultTtsProvider,
       sharedProviders,
@@ -271,12 +280,15 @@ export function ProviderSettingsPanel({
 
   const discard = () => {
     stopPreview();
+    setEdited({ chosen: false, typed: false });
     loadSaved();
   };
 
   const save = async () => {
     stopPreview();
     setSaving(true);
+    // Whatever is picked during this save is a new edit, saved after it.
+    setEdited({ chosen: false, typed: false });
     try {
       // One request; key order matters, so the voice lands under the new provider and model.
       await updateConfig({
@@ -295,8 +307,9 @@ export function ProviderSettingsPanel({
         ...(providerModelPolicy.supportsNativeModelSpeed ? { voiceSpeed: localSpeed } : {}),
       });
       // The displayed fallback voice becomes an explicit preference on Save.
-      // Keep the draft aligned with that committed selection as well.
-      if (shownVoice) setLocalVoice(shownVoice);
+      // Keep the draft aligned with that committed selection as well, unless
+      // another voice was picked during the save.
+      if (shownVoice) setLocalVoice((current) => current === localVoice ? shownVoice : current);
     } catch (error) {
       console.error('Failed to save TTS settings:', error);
       toast.error('Could not save TTS settings. Please try again.');
@@ -304,9 +317,25 @@ export function ProviderSettingsPanel({
     } finally {
       setSaving(false);
     }
-    toast.success('Voice settings saved');
+    toast.success('Voice settings saved', { id: 'voice-settings-saved' });
     onSaved?.();
   };
+
+  const canSave = viewModel.canSubmit && !sharedProvidersLoading && !modelOptions.error;
+  const autosaves = edited.chosen && !edited.typed && canSave;
+  const saveRef = useLatestRef(save);
+  useEffect(() => {
+    // The new model's voices supply its default voice, so the save waits for them.
+    if (!autosaves || !dirty || saving || voicesPending) return;
+    const timer = setTimeout(() => void saveRef.current(), AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [
+    autosaves, dirty, saving, voicesPending, saveRef, localProviderRef, finalModel, localVoice, localSpeed,
+    localSpeechText, localCustomization, localMaxSegmentLength, localPdfSkipKinds,
+  ]);
+  // Leaving before the delay ends still saves the choice.
+  const unsavedChoiceRef = useLatestRef(autosaves && dirty ? save : null);
+  useEffect(() => () => { void unsavedChoiceRef.current?.(); }, [unsavedChoiceRef]);
 
   if (configLoading || !hydrated) {
     return (
@@ -343,6 +372,7 @@ export function ProviderSettingsPanel({
               value={selectedProvider}
               options={viewModel.providers}
               onChange={(provider) => {
+                markChosen();
                 const defaults = resolveProviderDefaults({
                   providerRef: provider.id,
                   providerType: provider.providerType,
@@ -386,6 +416,7 @@ export function ProviderSettingsPanel({
                 </span>
               )}
               onChange={(model) => {
+                markChosen();
                 if (model.id === 'custom') {
                   chooseProviderModel({ model: customModelInput });
                 } else {
@@ -402,6 +433,7 @@ export function ProviderSettingsPanel({
               providerType={effectiveProviderType}
               providers={sharedProviders}
               onChoose={(choice) => {
+                markChosen();
                 chooseProviderModel({ providerRef: choice.slug, providerType: choice.providerType, model: choice.model });
                 setCustomModelInput(choice.model);
               }}
@@ -412,6 +444,7 @@ export function ProviderSettingsPanel({
                 aria-label="Custom model name"
                 value={customModelInput}
                 onChange={(event) => {
+                  markTyped();
                   setCustomModelInput(event.target.value);
                   chooseProviderModel({ model: event.target.value });
                 }}
@@ -423,7 +456,7 @@ export function ProviderSettingsPanel({
         {effectiveProviderType === 'openrouter' && <OpenRouterOptionsControls model={finalModel}
           modelName={catalog.data?.find(model => model.id === finalModel)?.name ?? finalModel}
           value={localModelOptions} providerDefault={selectedDefaults.modelOptions} error={modelOptions.error}
-          onChange={setLocalModelOptions} />}
+          onChange={(options) => { markTyped(); setLocalModelOptions(options); }} />}
       </Section>
 
       {providerModelPolicy.supportsInstructions && (
@@ -437,13 +470,13 @@ export function ProviderSettingsPanel({
             <Textarea
               aria-label="Voice instructions"
               value={localInstructions}
-              onChange={(event) => setLocalInstructions(event.target.value)}
+              onChange={(event) => { markTyped(); setLocalInstructions(event.target.value); }}
               placeholder="Optional voice instructions"
               className="h-24 resize-none"
             />
             {selectedDefaults.instructions && !followsProviderInstructions && (
               <div className="flex justify-end">
-                <Button size="xs" variant="ghost" onClick={() => setLocalInstructions(selectedDefaults.instructions)}>
+                <Button size="xs" variant="ghost" onClick={() => { markChosen(); setLocalInstructions(selectedDefaults.instructions); }}>
                   Use provider default
                 </Button>
               </div>
@@ -478,14 +511,14 @@ export function ProviderSettingsPanel({
               max={effectiveProviderType === 'fish-audio' || effectiveProviderType === 'openrouter' ? 2 : MODEL_SPEED_MAX}
               step={0.1}
               value={localSpeed}
-              onChange={(event) => setLocalSpeed(Number(Number(event.target.value).toFixed(2)))}
+              onChange={(event) => { markChosen(); setLocalSpeed(Number(Number(event.target.value).toFixed(2))); }}
             />
           </div>
         )}
 
         {effectiveProviderType === 'fish-audio' && (
           <p className="text-xs text-soft">{shownVoice === 'default'
-            ? 'Your saved default lets Fish choose a voice for each request. Select a named voice and Save to keep narration consistent.'
+            ? 'Your saved default lets Fish choose a voice for each request. Select a named voice to keep narration consistent.'
             : 'Named voices keep the same voice reference across narration segments. Custom voice IDs are also supported.'}</p>
         )}
         {voicesPending ? (
@@ -498,7 +531,7 @@ export function ProviderSettingsPanel({
             favorites={favorites}
             voices={voiceOptions}
             value={shownVoice}
-            onChange={setLocalVoice}
+            onChange={(next) => { markChosen(); setLocalVoice(next); }}
             pickPolicy={voicePickPolicy}
             groupByLanguage={providerModelPolicy.isKokoroModel}
             preview={pickerPreview}
@@ -510,21 +543,21 @@ export function ProviderSettingsPanel({
       </Section>
 
       <Section title="Skip when reading aloud" variant="group" footer="Each book can override these from its Voice panel.">
-        <SpeechTextControls value={localSpeechText} onChange={change => setLocalSpeechText({ ...localSpeechText, ...change })} />
-        <PdfBlockKindControls value={localPdfSkipKinds} onChange={setLocalPdfSkipKinds} />
+        <SpeechTextControls value={localSpeechText} onChange={change => { markChosen(); setLocalSpeechText({ ...localSpeechText, ...change }); }} />
+        <PdfBlockKindControls value={localPdfSkipKinds} onChange={kinds => { markChosen(); setLocalPdfSkipKinds(kinds); }} />
       </Section>
 
       <AdvancedSettings>
         <VoiceCustomizationControls value={localCustomization} local={effectiveProviderType === 'kokoro-local'}
-          onChange={change => setLocalCustomization({ ...localCustomization, ...change })} />
-        <MaxSegmentLengthControl value={localMaxSegmentLength} onChange={setLocalMaxSegmentLength} />
+          onChange={change => { markChosen(); setLocalCustomization({ ...localCustomization, ...change }); }} />
+        <MaxSegmentLengthControl value={localMaxSegmentLength} onChange={length => { markChosen(); setLocalMaxSegmentLength(length); }} />
       </AdvancedSettings>
 
       <TranslationModelSettings />
-      {dirty || saving ? (
+      {dirty && !autosaves && !saving ? (
         <SaveBar
           saving={saving}
-          saveDisabled={!viewModel.canSubmit || sharedProvidersLoading || !!modelOptions.error}
+          saveDisabled={!canSave}
           onDiscard={discard}
           onSave={() => void save()}
         />

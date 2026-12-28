@@ -8,7 +8,7 @@ type LiveSessionData = NonNullable<LiveSession['data']>;
 
 /** What the browser may hold: the session token stays out of server-rendered HTML. */
 export interface AuthSessionData {
-  user: Omit<LiveSessionData['user'], 'isAnonymous'> & { isAnonymous?: boolean | null };
+  user: LiveSessionData['user'];
   session: Pick<LiveSessionData['session'], 'id' | 'userId' | 'expiresAt'>;
 }
 

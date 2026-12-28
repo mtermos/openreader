@@ -19,10 +19,3 @@ export function trustedOriginsFromEnv(env: Record<string, string | undefined>): 
   }
   return Array.from(origins);
 }
-
-const DEFAULT_SITE_ORIGIN = 'https://openreader.richardr.dev';
-
-/** Canonical public origin for metadata, sitemaps, and structured data. */
-export function getSiteOrigin(): string {
-  return tryGetOrigin(process.env.BASE_URL) || DEFAULT_SITE_ORIGIN;
-}

@@ -232,6 +232,13 @@
       "when": 1796752992919,
       "tag": "0032_listening_remaining",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798255406156,
+      "tag": "0033_study_days",
+      "breakpoints": true
     }
   ]
 }

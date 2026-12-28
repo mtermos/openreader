@@ -11,7 +11,6 @@ import {
 } from '@/lib/server/admin/settings';
 import { logDegraded } from '@/lib/server/errors/logging';
 import { validateProviderType, validateSlug } from '@/lib/server/admin/providers';
-import { parseAccountEmailSettingsSeed, seedAccountEmailSettings, type AccountEmailSettingsSeed } from '@/lib/server/admin/email-settings';
 import { parseGutendexSettingsSeed, seedGutendexSettings, type GutendexSettingsSeed } from '@/lib/server/admin/gutendex-settings';
 import { parseScheduledTasksSeed, seedScheduledTasks, type ScheduledTasksSeed } from '@/lib/server/tasks/seed';
 import type { TtsProviderId } from '@openreader/tts/provider-catalog';
@@ -22,15 +21,12 @@ import type { TtsProviderId } from '@openreader/tts/provider-catalog';
  *  1) Optional JSON seed from RUNTIME_SEED_JSON_PATH or RUNTIME_SEED_JSON
  *     - runtimeConfig: strict validation against RUNTIME_CONFIG_SCHEMA
  *     - providers: optional shared providers seed list
- *     - accountEmail: optional Resend delivery configuration
  *     - gutendex: optional Project Gutenberg catalog server and API key
  *     - scheduledTasks: optional initial maintenance task settings
  *  2) First-provider env seed: if providers were not supplied in JSON and
  *     no provider rows exist, seed default-openai from API_KEY/API_BASE and
  *     use API_MODEL_NAME for its default model when provided.
- *  3) USE_ANONYMOUS_AUTH_SESSIONS=true seeds allowAnonymousSessions once,
- *     only when no row exists.
- *  4) Cleanup of historical defaultTtsProvider/defaultTtsModel rows.
+ *  3) Cleanup of historical defaultTtsProvider/defaultTtsModel rows.
  */
 
 const RUNTIME_SEED_JSON = 'RUNTIME_SEED_JSON';
@@ -52,7 +48,6 @@ type ServerSeedDocument = {
   version: number;
   runtimeConfig?: Record<string, unknown>;
   providers?: SeedProviderInput[];
-  accountEmail?: AccountEmailSettingsSeed;
   gutendex?: GutendexSettingsSeed;
   scheduledTasks?: ScheduledTasksSeed;
 };
@@ -97,10 +92,6 @@ async function runSeed(): Promise<void> {
     await seedAdminProvidersFromJson(parsedSeed.seed.providers);
   }
 
-  if (parsedSeed?.seed.accountEmail) {
-    await seedAccountEmailSettings(parsedSeed.seed.accountEmail);
-  }
-
   if (parsedSeed?.seed.gutendex) {
     await seedGutendexSettings(parsedSeed.seed.gutendex);
   }
@@ -112,8 +103,6 @@ async function runSeed(): Promise<void> {
   if (shouldUseEnvProviderFallback(parsedSeed?.hasProvidersSection ?? false)) {
     await seedDefaultAdminProviderFromEnvFallback();
   }
-
-  await seedAnonymousSessionsFromEnvFallback();
 
   await cleanupLegacyDefaultTtsProviderSeedRow();
   await cleanupLegacyDefaultTtsModelRows();
@@ -151,7 +140,7 @@ function parseRuntimeSeedDocument(raw: string): ParsedSeedResult {
   }
 
   const record = parsed as Record<string, unknown>;
-  const allowedTopLevel = new Set(['version', 'runtimeConfig', 'providers', 'accountEmail', 'gutendex', 'scheduledTasks']);
+  const allowedTopLevel = new Set(['version', 'runtimeConfig', 'providers', 'gutendex', 'scheduledTasks']);
   const unknownTopLevel = Object.keys(record).filter((key) => !allowedTopLevel.has(key));
   if (unknownTopLevel.length > 0) {
     throw new Error(`Seed JSON contains unknown top-level keys: ${unknownTopLevel.join(', ')}`);
@@ -177,9 +166,6 @@ function parseRuntimeSeedDocument(raw: string): ParsedSeedResult {
     providers = record.providers.map((entry, index) => validateSeedProviderEntry(entry, index));
   }
 
-  const accountEmail = record.accountEmail === undefined
-    ? undefined
-    : parseAccountEmailSettingsSeed(record.accountEmail);
   const gutendex = record.gutendex === undefined
     ? undefined
     : parseGutendexSettingsSeed(record.gutendex);
@@ -192,7 +178,6 @@ function parseRuntimeSeedDocument(raw: string): ParsedSeedResult {
       version: SEED_VERSION,
       ...(runtimeConfig ? { runtimeConfig } : {}),
       ...(providers ? { providers } : {}),
-      ...(accountEmail ? { accountEmail } : {}),
       ...(gutendex ? { gutendex } : {}),
       ...(scheduledTasks ? { scheduledTasks } : {}),
     },
@@ -383,12 +368,6 @@ async function seedDefaultAdminProviderFromEnvFallback(): Promise<void> {
       error,
     });
   }
-}
-
-async function seedAnonymousSessionsFromEnvFallback(): Promise<void> {
-  if (process.env.USE_ANONYMOUS_AUTH_SESSIONS?.trim().toLowerCase() !== 'true') return;
-  // Inserts only when absent, so a JSON seed or an admin edit always wins.
-  await seedRuntimeConfigFromValues({ allowAnonymousSessions: true }, 'env-seed');
 }
 
 async function cleanupLegacyDefaultTtsProviderSeedRow(): Promise<void> {

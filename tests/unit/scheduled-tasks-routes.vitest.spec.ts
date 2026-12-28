@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
@@ -18,9 +18,6 @@ vi.mock('@/lib/server/tasks/engine', () => ({
 }));
 
 describe('scheduled task routes', () => {
-  const originalCronSecret = process.env.CRON_SECRET;
-  const originalVercel = process.env.VERCEL;
-
   beforeEach(() => {
     mocks.requireAdminContext.mockReset();
     mocks.requireAdminContext.mockResolvedValue({ userId: 'admin-1' });
@@ -30,32 +27,6 @@ describe('scheduled task routes', () => {
     mocks.runDueTasks.mockResolvedValue(undefined);
     mocks.updateTask.mockReset();
     mocks.updateTask.mockResolvedValue(undefined);
-    delete process.env.CRON_SECRET;
-    delete process.env.VERCEL;
-  });
-
-  afterEach(() => {
-    if (originalCronSecret === undefined) delete process.env.CRON_SECRET;
-    else process.env.CRON_SECRET = originalCronSecret;
-    if (originalVercel === undefined) delete process.env.VERCEL;
-    else process.env.VERCEL = originalVercel;
-  });
-
-  test('cron tick requires the configured bearer secret', async () => {
-    const { GET } = await import('../../src/app/api/admin/tasks/tick/route');
-
-    const unconfigured = await GET(new NextRequest('http://localhost/api/admin/tasks/tick'));
-    expect(unconfigured.status).toBe(503);
-
-    process.env.CRON_SECRET = 'cron-secret';
-    const unauthorized = await GET(new NextRequest('http://localhost/api/admin/tasks/tick'));
-    expect(unauthorized.status).toBe(401);
-
-    const authorized = await GET(new NextRequest('http://localhost/api/admin/tasks/tick', {
-      headers: { authorization: 'Bearer cron-secret' },
-    }));
-    expect(authorized.status).toBe(200);
-    expect(mocks.runDueTasks).toHaveBeenCalledTimes(1);
   });
 
   test('admin task list enforces admin authorization', async () => {
@@ -69,27 +40,23 @@ describe('scheduled task routes', () => {
     expect(mocks.listTasks).not.toHaveBeenCalled();
   });
 
-  test('reports daily Vercel cadence and rejects shorter intervals', async () => {
-    process.env.VERCEL = '1';
+  test('clamps intervals to the scheduler tick and rejects shorter ones', async () => {
     mocks.listTasks.mockResolvedValue([{
       key: 'cleanup-temp-uploads',
-      intervalMs: 60 * 60 * 1000,
+      intervalMs: 1_000,
     }]);
     const { GET } = await import('../../src/app/api/admin/tasks/route');
     const listResponse = await GET(new NextRequest('http://localhost/api/admin/tasks'));
     await expect(listResponse.json()).resolves.toMatchObject({
-      tasks: [{ intervalMs: 86_400_000 }],
-      scheduler: {
-        mode: 'vercel-cron',
-        minimumIntervalMs: 86_400_000,
-      },
+      tasks: [{ intervalMs: 60_000 }],
+      minimumIntervalMs: 60_000,
     });
 
     const { PATCH } = await import('../../src/app/api/admin/tasks/[key]/route');
     const patchResponse = await PATCH(new NextRequest('http://localhost/api/admin/tasks/cleanup-temp-uploads', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ intervalMs: 60 * 60 * 1000 }),
+      body: JSON.stringify({ intervalMs: 59_000 }),
     }), { params: Promise.resolve({ key: 'cleanup-temp-uploads' }) });
 
     expect(patchResponse.status).toBe(400);

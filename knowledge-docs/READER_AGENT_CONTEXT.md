@@ -1,13 +1,13 @@
 # Reader context and control for connected apps
 
-A connected app the user chose, such as a self-hosted agent or a hosted MCP
-client, can search a document, see what the user is reading, and move or play
-the reader, but only with the user's consent. Everything here goes through the existing public API and MCP on
-the sixth authentication boundary (OAuth). Nothing assumes a particular agent
-service or protocol beyond OAuth 2.1 for v1 and MCP for `/api/mcp`.
+A connected app the user chose, such as the browser extension or a local tool,
+can search a document, see what the user is reading, and move or play the
+reader, but only with the user's consent. Everything here goes through the
+public API on the sixth authentication boundary (OAuth). Nothing assumes a
+particular client beyond OAuth 2.1 for `/api/v1`.
 
 This extends `PUBLIC_API.md`, which keeps live playback streaming out of
-scope. Live reader playback still never streams through v1 or MCP (only
+scope. Live reader playback still never streams through v1 (only
 `POST /speech` returns audio). Apps read reader context and send a few
 commands; the browser keeps playing audio itself.
 
@@ -15,7 +15,7 @@ commands; the browser keeps playing audio itself.
 
 1. **Context:** saved state (last-opened document, saved position, page or
    chapter, nearby text) plus live state an open reader answers with (visible
-   page, current selection). The privacy policy says what is shared and why.
+   page, current selection).
 2. **Control:** live navigation and play/pause of an open reader. Play also
    needs `audio:generate`, since playback generates speech.
 3. **Consent:** new OAuth scopes on the consent screen. Approving an app
@@ -27,28 +27,16 @@ commands; the browser keeps playing audio itself.
    search. A search may create the document's reading plan, which is worker
    compute and counts toward the user's compute limits. Library search stays
    on names and authors.
-5. **Command parsing** stays the `gh`-style command line, with typed
-   definitions in TypeScript (`src/lib/server/mcp/cli.ts`).
-
 Later, not now: in-app reader tabs (several open documents in one window).
 Until then, "a reader view" means one open reader page.
 
 ## Commands and document navigation
 
-### Typed command layer
-
-A command declares its arguments and flags
-once, and `commandsFor<Context>()` infers the types `run` receives. A
-trailing `name...` argument takes the rest of the line, and a string flag's
-`parse` validates and converts it during parsing. Rules the shared v1
-parsers own, such as audiobook speed ranges, stay there.
-
 ### Document search
 
 `src/lib/shared/book-search.ts` is shared by the
 reader and `src/lib/server/documents/search.ts`, which backs both
-`GET /api/v1/documents/{id}/search?q=&limit=` (`documents:read`) and
-`openreader docs search <doc> <query...> [--limit]`. It resolves the default
+`GET /api/v1/documents/{id}/search?q=&limit=` (`documents:read`). It resolves the default
 plan with `createAdmittedPlaybackPlanOperation`, the same way opening the
 reader does, and searches its segments. A plan that is still building
 answers 409 `DOCUMENT_PREPARING` with a retry time instead of waiting for
@@ -69,8 +57,7 @@ resume the saved position.
 
 ### Reader context (`reader:read`)
 
-`GET /api/v1/reader` and
-`openreader_reader reader view` return the most recently active reader's
+`GET /api/v1/reader` returns the most recently active reader's
 live state (`source: live`) when one is sharing a document the user still
 has, else the saved position of the last-opened document (`source:
 saved`, without sentence or page, which would need the plan). Both come
@@ -80,10 +67,7 @@ from `readReaderContext` in `src/lib/server/reader/presence.ts`.
 
 `POST /api/v1/reader/commands`
 takes `{ type: goto, documentId, at?, page? }`, `{ type: play }` or
-`{ type: pause }`, and the `openreader_control` tool runs `reader goto
-<doc> [--at <segmentKey>] [--page <n>]`, `reader play` and `reader pause`.
-Control is its own tool because each MCP tool needs exactly one scope. The
-answer is 200 with an `outcome` (`done`, `sent`, `needs_user_gesture`,
+`{ type: pause }`. The answer is 200 with an `outcome` (`done`, `sent`, `needs_user_gesture`,
 `not_found`, `failed` or `not_open`) and, for goto, a `webUrl` the user
 can open whether or not a view was open to move. A missing document is 404;
 play without `audio:generate` is 403, and so is goto to a document the user
@@ -108,15 +92,14 @@ Plan operation keys also carry the encoded storage owner, so clearing audio
 cannot invalidate another owner's plan operation for the same document bytes.
 
 `packages/tts/src/chapters.ts` owns `deriveChapters` for the reader contents,
-`GET /api/v1/documents/{id}/chapters` and `docs chapters <doc>`
-(`documents:read`), and audiobook titles. The app supplies the stored outline
+`GET /api/v1/documents/{id}/chapters` (`documents:read`), and audiobook titles. The app supplies the stored outline
 through the bootstrap plan; browsers do not extract a separate outline. Chapters
 start and end on real plan ordinals, preserve outline nesting, and fall back to
 resource/page titles or the document title when no outline exists. Chapter
 responses include `title`, `depth`, `startOrdinal`, `endOrdinal`, `segmentKey`,
 `page` and `webUrl`. They share search's admitted plan preparation and
-`DOCUMENT_PREPARING` response. Apps jump with the existing
-`reader goto <doc> --at <segmentKey>`.
+`DOCUMENT_PREPARING` response. Apps jump with a `goto` command carrying the
+chapter's `segmentKey`.
 
 Audiobooks retain their existing contiguous locator groups (EPUB resource,
 PDF page, HTML block). The shared derived chapter containing each group's first
@@ -130,13 +113,11 @@ Existing built audio files remain reusable.
 
 The live state and commands go through the worker's NATS, not SQL:
 
-- Next.js has no pub/sub. On Vercel each request may run on a different
-  instance, so a SQL relay would need a polling loop, which the playback
-  invariants rule out, and a table and migration for short-lived data.
-- NATS is in every deployment, desktop included, and Next.js already proxies
-  worker SSE (`proxyOperationEvents`).
+- Next.js has no pub/sub. A SQL relay would need a polling loop, which the
+  playback invariants rule out, and a table and migration for short-lived data.
+- NATS always runs beside the app, and the worker already serves direct SSE.
 - Only core NATS messaging is used. Nothing is stored, so there is no JetStream
-  bucket to fit an account's limits and no copy to expire or keep in step.
+  bucket to size and no copy to expire or keep in step.
 - The worker never sees a user's OAuth token or queries the database. Next.js
   authorizes every call and passes only the user ID and validated payload
   over boundary 2 (`COMPUTE_WORKER_TOKEN`).
@@ -157,7 +138,7 @@ Shape:
   the one left most recently. `idleMs` is a duration because devices' clocks differ.
 - Any other app page (the library, settings) stands for OpenReader being
   open: with the default set to Share it answers the same shape with
-  `documentId` and `readerType` null. `reader view` then reports
+  `documentId` and `readerType` null. `GET /api/v1/reader` then reports
   `open: "library"`, play and pause answer `not_open`, and goto opens the
   book in that tab. With the default not Share it answers null.
 - `ReaderAppsProvider` (`src/contexts/ReaderAppsContext.tsx`, mounted once in
@@ -186,7 +167,7 @@ Shape:
   invalidations contain no reading state. The panel gets the current
   shared state through the existing authorization path only on demand;
   automatic updates never initiate a sharing prompt. No sentence or word
-  timer drives this channel, and no Vercel request carries the stream.
+  timer drives this channel, and no app request carries the stream.
 - Commands do not need playback: goto moves a paused reader's cursor through
   the same seek owner as a tapped sentence. Only play needs a user gesture.
 - A goto to another document navigates to its reader URL with `at=` or
@@ -205,8 +186,8 @@ Known risks:
   every reader it opens. Until then, as after a reload, `play` reports
   `needs_user_gesture` without starting. A start the browser still refuses
   stops at once and asks the user to press Play.
-- One more SSE per reader view. Plain-HTTP self-hosted deployments are on
-  HTTP/1.1, which limits each origin to six connections.
+- One more SSE per reader view. The local app is plain HTTP/1.1, which limits
+  each origin to six connections.
 
 ## Consent
 
@@ -240,7 +221,5 @@ Known risks:
   view answers `not_found` if it has moved on. A view still open on another
   device has its answer refused (`409 DOCUMENT_NOT_SHARED`), so the text never
   reaches the worker; it answers null from then on and its switch shows off.
-- Disconnecting an app in Connected apps revokes it as today. Once no app holds
-  a reader scope, readers are not asked.
-- The privacy policy describes connected apps and live reader state: what is
-  shared, why, that OpenReader does not keep it, and how to stop it.
+- Disconnecting an app in Connected apps revokes it. Once no app holds a reader
+  scope, readers are not asked.

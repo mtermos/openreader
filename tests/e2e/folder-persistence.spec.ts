@@ -1,13 +1,11 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
-test('anonymous user creates a folder by dragging documents together and keeps it after reload', async ({ page }) => {
-  // Keep release availability out of this folder journey.
-  await page.route('**/extension/releases.json', route => route.fulfill({ json: { browsers: [] } }));
-  await enterAnonymousLibrary(page);
+test('reader creates a folder by dragging documents together and keeps it after reload', async ({ page }) => {
+  await openNewLibrary(page);
 
   await uploadLibraryFiles(page, [
     resolve('tests/files/multilingual-sample.txt'),

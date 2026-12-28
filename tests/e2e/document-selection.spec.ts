@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
-test('anonymous user selects documents, moves them into a folder, and deletes in bulk', async ({ page }) => {
+test('reader selects documents, moves them into a folder, and deletes in bulk', async ({ page }) => {
   test.setTimeout(90_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, [
     resolve('tests/files/sample.md'),
     resolve('tests/files/sample.pdf'),
@@ -65,7 +65,7 @@ test('anonymous user selects documents, moves them into a folder, and deletes in
 });
 
 test('a folder write does not override later sidebar navigation', async ({ page }) => {
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, [resolve('tests/files/sample.md')]);
 
   let releaseSave!: () => void;

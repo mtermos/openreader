@@ -9,19 +9,19 @@ import type { TestProject } from 'vitest/node';
 
 declare module 'vitest' {
   export interface ProvidedContext {
-    sqliteDbPath: string;
+    sqliteTemplatePath: string;
   }
 }
 
 const migrationsFolder = fileURLToPath(new URL('../../packages/database/migrations/sqlite', import.meta.url));
 
-/** Specs write real rows, so each run gets its own migrated database, never the dev one. */
+/** Migrates one database per run, never the dev one. `setup-env.ts` copies it for each test file. */
 export default function setup(project: TestProject) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openreader-vitest-'));
-  const databasePath = path.join(directory, 'sqlite3.db');
-  const sqlite = new Database(databasePath);
+  const templatePath = path.join(directory, 'template.db');
+  const sqlite = new Database(templatePath);
   migrate(drizzle(sqlite), { migrationsFolder });
   sqlite.close();
-  project.provide('sqliteDbPath', databasePath);
+  project.provide('sqliteTemplatePath', templatePath);
   return () => fs.rmSync(directory, { recursive: true, force: true });
 }

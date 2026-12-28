@@ -1074,3 +1074,11 @@ export function ReturnIcon(props: React.SVGProps<SVGSVGElement>) {
     </OutlineIcon>
   );
 }
+
+export function FlameIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M12 3c.7 3.7 6.5 5.9 6.5 11.6A6.5 6.5 0 0 1 12 21a6.5 6.5 0 0 1-6.5-6.4c0-2.3 1-4 2.3-5.4.4 1.5 1.1 2.4 2.2 2.8C9.7 8.6 10.2 5.6 12 3Z" />
+    </svg>
+  );
+}

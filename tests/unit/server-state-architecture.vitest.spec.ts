@@ -111,12 +111,11 @@ describe('server-state architecture', () => {
     expect(offenders).toEqual([]);
   });
 
-  test('keeps localStorage limited to theme and analytics consent', () => {
+  test('keeps localStorage limited to the theme', () => {
     const localStorageCall = /\blocalStorage\.(?:getItem|setItem|removeItem|clear)\s*\(/;
     const allowed = new Set([
       'src/app/layout.tsx',
       'src/contexts/ThemeContext.tsx',
-      'src/lib/client/analytics.ts',
     ]);
     const offenders = sourceFiles
       .filter((file) => localStorageCall.test(readFileSync(file, 'utf8')))
@@ -195,12 +194,10 @@ describe('server-state architecture', () => {
     expect(uploadEventsRoute).toContain('operationEventTicketResponse');
   });
 
-  test('loads TTS voice metadata and claims through centralized query hooks', () => {
+  test('loads TTS voice metadata through centralized query hooks', () => {
     const voiceHook = source('src/hooks/audio/useVoiceManagement.ts');
     expect(voiceHook).toContain('queryKeys.ttsVoices');
     expect(voiceHook).toContain('resolveTtsProviderModelPolicy');
-    expect(source('src/components/auth/ClaimDataModal.tsx')).toContain('useClaimData(false)');
-    expect(source('src/contexts/OnboardingFlowContext.tsx')).toContain('useClaimData(');
   });
 
   test('keeps the compute worker API surface on the hard-cut route map', () => {
@@ -227,12 +224,15 @@ describe('server-state architecture', () => {
       'POST /v1/document-conversions/docx/resolve',
       'POST /v1/document-previews/jobs',
       'POST /v1/document-previews/resolve',
-      'POST /v1/email-deliveries/jobs',
       'POST /v1/maintenance/jobs',
       'POST /v1/models/:model/cancel',
       'POST /v1/models/:model/download',
       'POST /v1/pdf-layout/jobs',
       'POST /v1/pdf-layout/resolve',
+      'POST /v1/translations',
+      'POST /v1/translations/documents',
+      'POST /v1/translations/documents/cancel',
+      'POST /v1/translations/documents/status',
       'POST /v1/tts-playback/sessions/:sessionId/cancel',
       'POST /v1/tts-playback/cache/clear',
       'POST /v1/tts-playback/cache/reclaim',
@@ -279,10 +279,6 @@ describe('server-state architecture', () => {
 
   test('keeps the Next API surface on the hard-cut route map', () => {
     expect(collectNextRoutePaths()).toEqual([
-      '/api/account/delete',
-      '/api/admin/email',
-      '/api/admin/email/test',
-      '/api/admin/email/test/event-ticket',
       '/api/admin/gutendex',
       '/api/admin/local-voices',
       '/api/admin/local-voices/cancel',
@@ -296,33 +292,28 @@ describe('server-state architecture', () => {
       '/api/admin/tasks',
       '/api/admin/tasks/[key]',
       '/api/admin/tasks/[key]/run',
-      '/api/admin/tasks/tick',
-      '/api/admin/users',
-      '/api/admin/users/[id]',
-      '/api/admin/users/delete',
       '/api/auth/[...all]',
       '/api/documents/[id]/annotations',
       '/api/documents/[id]/annotations/[annotationId]',
       '/api/documents/[id]/pdf-layout/dismiss',
       '/api/documents/[id]/reader-bootstrap',
       '/api/documents/[id]/settings',
+      '/api/documents/[id]/translations',
+      '/api/documents/[id]/translations/event-ticket',
       '/api/documents/blob/preview',
       '/api/documents/blob/preview/ensure',
       '/api/documents/blob/preview/event-ticket',
-      '/api/documents/blob/preview/presign',
       '/api/gutenberg/books',
       '/api/gutenberg/import',
-      '/api/internal/compute/email-execution',
       '/api/internal/compute/limits/complete',
       '/api/internal/compute/limits/consume',
       '/api/internal/compute/limits/policy',
       '/api/internal/compute/maintenance',
       '/api/internal/compute/storage',
+      '/api/internal/compute/translations',
       '/api/internal/compute/tts-credentials',
       '/api/local-library',
       '/api/local-library/content',
-      '/api/mcp',
-      '/api/oauth/client-logo',
       '/api/oauth/request',
       '/api/reader/presence',
     '/api/reader/presence/commands',
@@ -336,7 +327,6 @@ describe('server-state architecture', () => {
       '/api/tts/storage/document/reclaim',
       '/api/tts/storage/reclaim',
       '/api/tts/voice-preview',
-      '/api/user/claim',
       '/api/user/connected-apps',
       '/api/user/connected-apps/[clientId]',
       '/api/user/export',
@@ -345,6 +335,7 @@ describe('server-state architecture', () => {
       '/api/user/state/changelog/version-check',
       '/api/user/state/onboarding',
       '/api/user/state/preferences',
+      '/api/user/study',
       '/api/v1/documents',
       '/api/v1/documents/[id]',
       '/api/v1/documents/[id]/audiobooks',
@@ -399,15 +390,14 @@ describe('server-state architecture', () => {
     expect(accountExportRoute).toContain('resolveAccountExport');
     expect(accountExportRoute).toContain('resolveAccountExportReference');
     expect(accountExportRoute).toContain('getS3InternalClient().send(new PutObjectCommand');
-    expect(accountExportRoute).not.toContain('getS3Client().send(new PutObjectCommand');
     expect(accountExportRoute).toContain('/api/user/export/download');
     expect(accountExportRoute).not.toContain('createAccountExportDownloadToken');
     expect(accountExportDownloadRoute).toContain('sendStorageArtifact');
     expect(accountExportDownloadRoute).toContain('resolveAccountExport');
     expect(accountExportDownloadRoute).toContain('resolveAccountExportReference');
     const artifactDownloadHelper = source('src/lib/server/storage/artifact-download.ts');
-    expect(artifactDownloadHelper).toContain('getSignedUrl');
-    expect(artifactDownloadHelper).toContain('NextResponse.redirect');
+    expect(artifactDownloadHelper).toContain('getS3InternalClient().send(new GetObjectCommand');
+    expect(artifactDownloadHelper).not.toContain('NextResponse.redirect');
     expect(accountExportRoute).not.toContain("archiver('zip'");
     expect(accountExportRoute).not.toContain('Readable.toWeb');
     expect(accountExportEventsRoute).toContain("operation.subject.kind !== 'account_export'");
@@ -534,7 +524,6 @@ describe('server-state architecture', () => {
     expect(playbackModel).not.toContain('clearPlaybackSegments');
     expect(sourceFiles.map((file) => readFileSync(file, 'utf8')).join('\n')).not.toContain('skipBlank');
     expect(source('src/app/(app)/pdf/[id]/usePdfDocument.ts')).toContain('setDocumentPlaybackAnchor(currDocPageNumber, Boolean(text.trim()))');
-    expect(pdfPage).toContain('void updateDocumentSettings(nextSettings)');
     expect(pdfPage).not.toContain('invalidatePlaybackPlan');
     expect(source('src/app/(app)/pdf/[id]/usePdfDocument.ts')).not.toContain('setTTSText(text');
     expect(source('src/app/(app)/html/[id]/useHtmlDocument.ts')).toContain('setDocumentPlaybackAnchor(1, true');
@@ -552,15 +541,6 @@ describe('server-state architecture', () => {
     expect(streamSessionRoute).toContain('audioUrl: buildWorkerPlaybackAudioUrl');
     expect(streamSessionRoute).not.toContain('downloadUrl');
     expect(existsSync(path.join(root, 'src/app/api/tts/stream/[sessionId]/audio/route.ts'))).toBe(false);
-    for (const composePath of [
-      'examples/docker/compose.yml',
-      'examples/docker/compose.local-slim.yml',
-    ]) {
-      const slimCompose = source(composePath);
-      expect(slimCompose, composePath).toContain('COMPUTE_WORKER_HOST: 0.0.0.0');
-      expect(slimCompose, composePath).toContain('COMPUTE_WORKER_PUBLIC_URL: ${COMPUTE_WORKER_PUBLIC_URL:-http://localhost:8081}');
-      expect(slimCompose, composePath).toContain('- "8081:8081"');
-    }
     expect(clientTts).toContain('/api/v1/documents/');
     expect(audiobooks).toContain('buildTtsPlaybackExportArtifactId');
     expect(audiobooks).toContain('createTtsPlaybackExportArtifactOperation');
@@ -584,7 +564,6 @@ describe('server-state architecture', () => {
     expect(source('src/app/api/tts/segments/clear/route.ts')).toContain('clearTtsPlaybackScope');
     expect(source('src/app/api/tts/segments/clear/route.ts')).not.toContain('deleteTtsSegmentPrefix');
     expect(source('packages/compute-worker/src/jobs/maintenance.ts')).toContain('cleanupUserStorage');
-    expect(source('src/lib/server/user/data-cleanup.ts')).not.toContain('deleteTtsSegmentPrefix');
     expect(workerRoutes).toContain("/v1/tts-playback/plans/jobs");
     expect(workerRoutes).toContain("/v1/tts-playback/sessions/resolve");
     expect(workerRoutes).not.toContain("/v1/tts-playback/:sessionId/audio");

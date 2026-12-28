@@ -7,70 +7,84 @@ database URLs, or other secrets in this file, commits, logs, or PR text.
 
 ## Project
 
-OpenReader is a self-host-friendly Next.js document reader with synchronized
-text-to-speech playback for EPUB, PDF, TXT, Markdown, and DOCX. It supports
+OpenReader is a single-user, local document reader with synchronized
+text-to-speech playback for EPUB, PDF, TXT, Markdown, and DOCX. It runs on the
+owner's own computer, as the desktop app (Electron) or in a browser at
+`http://127.0.0.1:3003` (`pnpm dev` / `pnpm start`), with no sign-in. It supports
 progressive generation, a durable reusable document-audio timeline, word-level
 alignment, PDF layout analysis, previews, and audiobook export.
 
-The v5 architecture is a hard redesign, not a compatibility layer over every
-intermediate implementation. v5.0.0 has shipped (tagged 2026-09-17), so released
-v5 data and behavior now need the same care as v4: do not break stored data or the
-documented upgrade path. Still delete superseded code rather than retaining
-duplicate logic or dead fallback paths. Preserve released v4 data and the
-documented v4-to-v5 upgrade (`docs-site/content/docs/(self-host)/deploy/upgrade-from-v4.mdx`).
+This repository is mtermos's local-only fork of `richardr1126/openreader`
+(remote `upstream`). Hosting, multi-user accounts, Postgres, Docker, the docs
+site and the MCP server were removed on purpose; do not reintroduce them.
+Existing SQLite databases (including ones upgraded from v4) must keep opening:
+`packages/database/migrations/sqlite` is migration history, never rewritten.
+Delete superseded code rather than retaining duplicate logic or dead fallback
+paths.
 
-The owner creates version bumps, tags, and releases. Do not bump the root package
-version or tag a release unless asked.
+The owner tags releases. Do not bump the root package version or tag a release
+unless asked.
 
 ## Architecture Boundaries
 
-- Next.js is the authenticated control plane. It owns users, sessions, SQL,
-  authorization, provider configuration, and bounded operation creation.
+- Next.js is the authenticated control plane. It owns the owner's session, SQL
+  (SQLite), authorization, provider configuration, and bounded operation
+  creation.
 - The compute worker is the heavy/long-running data plane. It owns parsing,
   layout analysis, TTS generation/alignment, derived artifacts, and cleanup.
+  Bootstrap always runs it embedded, on loopback.
 - NATS JetStream carries durable operation/job state and events.
-- Object storage is SeaweedFS locally or an S3-compatible service externally.
+- Object storage is SeaweedFS (`weed mini`), run by bootstrap on loopback.
+  Browsers get file bytes through app or worker routes, never presigned URLs.
 - The worker must not query the application database. It obtains provider
   execution configuration, and runs the few SQL steps it needs (limits, storage
   usage, maintenance), through the authenticated app-owned broker routes under
-  `/api/internal/compute/`.
+  `/api/internal/compute/` (`pnpm check:compute-boundary`).
 - Provider credentials must never appear in NATS jobs, operation state, events,
   logs, browser responses, or artifacts.
-- Keep the six authentication boundaries distinct:
-  1. browser to Next.js: Better Auth session/cookie;
+- Keep the six authentication boundaries distinct
+  (`knowledge-docs/AUTHENTICATION.md`):
+  1. browser to Next.js: Better Auth session cookie for the local owner,
+     started by `GET /api/auth/local/session` (loopback `Host` allowlist and
+     Fetch Metadata guard; `knowledge-docs/LOCAL_OWNER.md`);
   2. Next.js to worker: `COMPUTE_WORKER_TOKEN`;
   3. client to worker audio, operation events and reader commands: short-lived
      HMAC tickets signed for distinct purposes;
   4. worker to app broker: `COMPUTE_CREDENTIAL_BROKER_TOKEN`;
-  5. desktop shell to Next.js: per-launch `DESKTOP_LAUNCH_TOKEN`, exchanged once
-     at `POST /api/auth/desktop/session` for a boundary-1 session for the single
-     owner. Unset everywhere except the desktop app; the route is then absent.
-     Embedded services never receive it (`packages/bootstrap` filters it).
-  6. external clients to Next.js v1: OAuth access token, bound to this instance's
-     `/api/v1` resource and approved scopes. Cookie session behavior is unchanged;
-     OAuth tokens cannot authenticate private/admin routes or worker services.
-     MCP has its own `/api/mcp` audience and never accepts a cookie. Disconnecting an app revokes
-     its consent and refresh access; JWT verification checks the current grant.
-- `installProfile` (`server` | `desktop`, see `knowledge-docs/DESKTOP_SINGLE_OWNER.md`) is a
-  derived, presentation-only fact. It must never take part in authorization;
-  `pnpm check:install-profile` keeps it out of `src/app/api/**`,
+  5. desktop shell to Next.js: per-launch `DESKTOP_LAUNCH_TOKEN`, exchanged at
+     `POST /api/auth/desktop/session` for a boundary-1 owner session. Unset
+     everywhere except the desktop app; the route is then absent. Embedded
+     services never receive it (`packages/bootstrap` filters it).
+  6. connected apps to Next.js v1: OAuth access token (DCR clients, auth code
+     with PKCE or device grant), bound to this instance's `/api/v1` resource and
+     approved scopes. OAuth tokens cannot authenticate private/admin routes or
+     worker services. Disconnecting an app revokes its consent and refresh
+     access; JWT verification checks the current grant.
+- The server binds `127.0.0.1`. Any local process that can reach the port can
+  act as the owner (as with the desktop app); web pages cannot. Do not weaken the
+  Host or Fetch Metadata checks.
+- `desktopApp` (true when `DESKTOP_LAUNCH_TOKEN` is configured) is a derived,
+  presentation-only fact. It must never take part in authorization;
+  `pnpm check:desktop-app` keeps it out of `src/app/api/**`,
   `src/lib/server/auth/**` and `src/proxy.ts`.
-- Existing v4 provider ciphertext remains app-owned and encrypted with
-  `AUTH_SECRET`; do not invent a second at-rest key without a complete migration.
+- Provider ciphertext is encrypted with `AUTH_SECRET`; do not invent a second
+  at-rest key without a complete migration.
 
-Normative architecture and history:
+Knowledge docs (current behavior):
 
 - `knowledge-docs/PLAYBACK_ARCHITECTURE.md`
 - `knowledge-docs/READER_BOOTSTRAP.md`
+- `knowledge-docs/READER_SETTINGS.md`
+- `knowledge-docs/READER_ANNOTATIONS.md`
 - `knowledge-docs/OPERATION_EVENT_STREAMS.md`
 - `knowledge-docs/PDF_LAYOUT.md`
+- `knowledge-docs/TTS_PROVIDERS.md`
 - `knowledge-docs/AUTHENTICATION.md`
+- `knowledge-docs/LOCAL_OWNER.md`
 - `knowledge-docs/COMPUTE_LIMITS.md`
 - `knowledge-docs/CODEBASE_CONVENTIONS.md`
 - `knowledge-docs/BROWSER_TESTING.md`
 - `knowledge-docs/BROWSER_EXTENSION.md`
-- `knowledge-docs/USER_MANAGEMENT_AND_BOOTSTRAP.md`
-- `knowledge-docs/DESKTOP_SINGLE_OWNER.md`
 - `knowledge-docs/DESKTOP_SHELL.md`
 - `knowledge-docs/PUBLIC_API.md`
 - `knowledge-docs/READER_AGENT_CONTEXT.md`
@@ -114,13 +128,20 @@ flags, independent seek polling, duplicate cursor writers, or scattered teardown
 Commands:
 
 - `pnpm test` runs all Vitest projects on a migrated temporary SQLite database,
-  never `docstore/` or `POSTGRES_URL`.
+  never `docstore/`. Each app test file gets its own copy
+  (`tests/unit/setup-env.ts`).
 - `pnpm test:e2e` runs Playwright.
 - `pnpm exec tsc --noEmit` checks the application.
 - `pnpm --dir packages/compute-worker exec tsc --noEmit` checks the worker.
 - `pnpm build` is the production build and lint/type gate.
-- `pnpm lint:route-errors`, `pnpm check:compute-boundary` and
-  `pnpm check:install-profile` enforce boundaries.
+- `pnpm lint`, `pnpm lint:route-errors`, `pnpm check:compute-boundary` and
+  `pnpm check:desktop-app` enforce lint and boundaries.
+- `pnpm --filter @openreader/browser-extension test` runs the extension's unit
+  tests.
+- `tests/unit/__snapshots__/openapi.json` is a reviewed copy of the served v1
+  spec; rewrite it with
+  `pnpm vitest run tests/unit/public-api-openapi.vitest.spec.ts -u` and review
+  the diff.
 
 Browser tests were rebuilt from a clean slate. For new or changed user journeys:
 
@@ -145,11 +166,16 @@ Current Playwright policy:
   one playback journey runs per browser.
 - True playback cases do not run in GitHub CI because CI lacks the external TTS
   service; ordinary browser journeys still run there.
-- As of 2026-12-23 the expected clean result is 2329 Vitest tests and 159 local
-  Playwright cases (bootstrap setup plus Chromium/WebKit journeys, including the
-  playback cases). Treat the counts as a checkpoint, not a rule preventing
-  legitimate new coverage.
-- A flaky test is a product bug to root-cause, never to retry or loosen.
+- As of 2026-12-28 the expected clean result is 2216 passing Vitest tests (4 skipped).
+  Playwright lists 136 tests: on Windows 128 pass and 8 skip (six because its
+  WebKit has no audio, two because only Chromium loads the browser extension).
+  Each test gets an owner of its own (`knowledge-docs/BROWSER_TESTING.md`).
+  Treat counts as a checkpoint, not a rule preventing legitimate new coverage.
+- A flaky test is a product bug to root-cause, never to retry or loosen. First
+  rule out an overloaded machine: on the owner's 6-core Windows computer six
+  workers hold the CPU at 100% and different waits run out each time, while
+  `pnpm test:e2e --workers=3` passes cleanly in about the same time. Run nothing
+  else beside the suite.
 
 ## Local Stack Discipline
 
@@ -157,15 +183,15 @@ Port 3003 belongs to one app stack at a time. Duplicate stacks have repeatedly
 caused conflicts, high CPU, misleading failures, and overheating.
 
 - Before starting a stack or E2E run, check whether port 3003 is already in use.
-- Playwright owns and tears down its own stack. Do not start a manual Compose or
-  Next.js stack before `pnpm test:e2e`.
+- Playwright owns and tears down its own stack. Do not start a manual stack
+  before `pnpm test:e2e`.
 - Never run a manual stack and the Playwright stack simultaneously.
-- The owner may already have a Supertonic-compatible TTS server in an iTerm
-  window. Do not kill or restart processes you did not start.
+- The owner may already have a dev server on port 3003 or a TTS server running
+  in a terminal. Do not kill or restart processes you did not start.
 - Stop only the exact servers/processes launched for the current task.
 - Avoid broad process-killing commands and repeated stack restarts.
-- When manual testing is genuinely needed, use the existing Docker Compose
-  examples or the owner's normal `pnpm build` then `pnpm start` flow.
+- When manual testing is genuinely needed, use the owner's normal `pnpm build`
+  then `pnpm start` flow (or `pnpm dev`, if one is not already running).
 - Start that stack from the shell as a background command, then open its URL
   in the browser. Do not use the desktop app's preview server tool or
   `.claude/launch.json`: it stops the session to ask for approval in the
@@ -202,44 +228,24 @@ caused conflicts, high CPU, misleading failures, and overheating.
 - Explain material architecture or data-model decisions before expanding scope.
 - If behavior regressed, compare recent commits and the `knowledge-docs/` documents before
   redesigning it; many playback invariants were solved and documented already.
-- Use the browser and logs together for product diagnosis. Production latency and
-  event delivery can expose issues that a fast local stack hides.
+- Use the browser and logs together for product diagnosis. Real provider latency
+  and event delivery can expose issues that a fast fixture hides.
 - Commit only when requested, using a concise conventional message. Before a PR
   merge, inspect all inline/general comments and checks, fix valid findings,
-  revalidate, then squash-merge.
+  revalidate, then squash-merge. Version bumps, tags and releases are the
+  owner's: do not bump the root package version or tag unless asked.
 - An in-progress or planned PR keeps its plan and remaining work in
   `knowledge-docs/prs/<branch>.md`.
   As part of the PR, before it merges, fold whatever stays true into the parent
   knowledge docs, written as current behavior rather than a log, and delete the
   PR file. Nothing under `knowledge-docs/prs/` should outlive its PR.
 
-## Deployment and Release Workflow
-
-- Production web deploys through Vercel from `main`; the docs are a second
-  Vercel project (`openreader-docs`, root directory `docs-site`), production
-  from `main` and a preview per PR.
-- Each project's `ignoreCommand` skips a build when nothing it serves changed
-  since its last successful deployment on that branch (`VERCEL_GIT_PREVIOUS_SHA`):
-  the root `vercel.json` ignores `docs-site/` and `knowledge-docs/`, and
-  `docs-site/vercel.json` looks only at `docs-site/`. A project with no baseline
-  builds. The same check cancels a Redeploy after only an environment variable
-  changed: deploy a clean `git archive` of the branch with `vercel deploy`
-  instead, never the working tree, which holds `.env` and `docstore/`.
-- The external compute worker runs on Railway and is redeployed separately from
-  the GHCR `main` image.
-- Manual Docker publishing uses `.github/workflows/docker-publish.yml` on ref
-  `main` with `use_latest_tag=false`; this publishes branch-tagged `main` images.
-- Production database migrations are deliberate owner-coordinated operations.
-  Never run them merely because a deployment is pending.
-- The owner commonly takes the old production version offline, applies Neon
-  migrations, deploys web and worker, smoke-tests production, and only then
-  creates the final version bump/tag/release.
-
 ## Desktop App
 
 - `desktop/` is a separate pnpm project (Electron + electron-builder) outside the
-  root workspace. It stages the Docker image's runtime layout for the host
-  platform (`pnpm --dir desktop run stage`, after the production build with
+  root workspace. It stages the runtime `pnpm start` runs, with `weed`,
+  `nats-server`, ffmpeg and Node.js bundled, for the host platform
+  (`pnpm --dir desktop run stage`, after the production build with
   `OPENREADER_DESKTOP_BUILD_VERSION` set from `desktop/package.json`) and packages it
   (`pnpm --dir desktop package`). See `knowledge-docs/DESKTOP_SHELL.md`.
 - The shell adds no server code and no environment variables beyond
@@ -249,79 +255,66 @@ caused conflicts, high CPU, misleading failures, and overheating.
 - The desktop runtime picks free app ports, and bootstrap moves any of
   `weed mini`'s internal ports that are taken, so desktop can run beside a dev
   stack. Keep weed's admin UI off: its server ignores `-ip.bind`.
+- The Help menu links to this repository's README; the in-app changelog and the
+  extension offers read GitHub releases of the repository named in
+  `src/lib/shared/repository.ts`.
 
-## Docs Site
+## Startup Configuration
 
-- `docs-site/` is a Fumadocs Next.js app and its own pnpm project, so nothing it
-  installs reaches the Docker image or the desktop app (`pnpm docs:dev`,
-  `pnpm docs:build`; Docs Check runs its typecheck and build).
-- Pages live in `content/docs/(guide)`, `(self-host)` and `(api)` and are served
-  at the root. Shipped code (`packages/bootstrap`, `desktop/src/menu.mjs`, `src/`)
-  and the README link to them, including `/reference/mcp#connect-a-client`: a
-  moved page needs a permanent redirect, and a linked heading keeps its ID.
-- `/changelog/manifest.json` and the release files it lists are fetched by
-  installed apps. They are built from GitHub releases (`src/lib/releases.ts`,
-  optional read-only `GITHUB_TOKEN`), refresh every 10 minutes, and must keep
-  `Access-Control-Allow-Origin: *`.
-- `generated/openapi.json` and `generated/mcp-tools.json` are Vitest file
-  snapshots of the public API spec and MCP tool list, so a stale file fails the
-  suite and the docs build needs none of the app's dependencies.
-- Docs for v5.5.4 and older are the frozen last GitHub Pages deployment of the
-  old Docusaurus site. The app rewrites `/v<x.y.z>/…` and `/assets/…` to it and
-  lists them under About → Older Versions. Keep that Pages site published, with no
-  custom domain and no further deploys.
-
-## Startup Configuration and Upgrades
-
-- `packages/bootstrap` owns startup. `preflight.mjs` reports every configuration
-  problem at once and exits; `v4-upgrade.mjs` prints the v4 upgrade notice when a
-  pre-v5 database is detected; `runtime-secrets.mjs` derives the playback secret.
-- With the embedded worker, `TTS_PLAYBACK_TOKEN_SECRET` is derived from
-  `AUTH_SECRET` when unset (an explicit value wins). External workers cannot
-  derive it and need the explicit shared value. It only signs short-lived audio
-  and reader-stream URLs: rotating it breaks open players and reader streams
-  until they reconnect, not cached audio.
-- Keep the v4 upgrade page, the bootstrap notice, and the env reference in sync
-  when upgrade behavior changes. Never reference pre-v5 storage prefixes from v5
-  runtime code; `runV4Decommission` alone owns the legacy purge.
-- **Settings → Admin → Maintenance** (`/api/admin/system-check`) is the admin-facing
-  health check. Prefer extending it over adding a setup wizard. The `setup` onboarding
-  step (`SetupCheckModal`, before the changelog) runs the same check once per app
-  version for each admin and opens only when a row is not OK.
-- Example Compose files ship local-only defaults for some secrets. Do not add new
-  known-default secrets; the slim files generate the broker token at startup.
+- `packages/bootstrap` owns startup for `pnpm dev`, `pnpm start` and desktop.
+  `preflight.mjs` reports every configuration problem at once and exits:
+  `AUTH_SECRET` and `BASE_URL` are required, `weed` and `nats-server` must be on
+  `PATH` (desktop bundles them), and a desktop launch token must be long enough.
+- Bootstrap starts `weed mini`, embedded NATS and the compute worker on
+  loopback, generates the worker and broker tokens per start when unset, and
+  stops them on exit. Data lives under `docstore/` by default.
+- `runtime-secrets.mjs` derives `TTS_PLAYBACK_TOKEN_SECRET` from `AUTH_SECRET`
+  when unset (an explicit value wins) and keeps app-only settings
+  (`AUTH_SECRET`, `SQLITE_DB_PATH`, `DESKTOP_LAUNCH_TOKEN`) out of the embedded
+  services' environment. The playback secret only signs short-lived audio and
+  reader-stream URLs: rotating it breaks open players and reader streams until
+  they reconnect, not cached audio.
+- The owner record is created or adopted on first use, so `AUTH_SECRET` and
+  `BASE_URL` are the only required settings.
+- **Settings → Maintenance** (`/api/admin/system-check`) is the health check.
+  Prefer extending it over adding a setup wizard. The `setup` onboarding step
+  (`SetupCheckModal`, before the changelog) runs the same check once per app
+  version and opens only when a row is not OK.
 
 ## Current State
 
-- Public API phases 1 to 5.5 are on `main` (#210, #212, #216; contract in
-  `knowledge-docs/PUBLIC_API.md`), and production has every migration through 0029
-  (`end_segment_*` bookmark columns for highlights). Main adds 0030 (precise highlights),
-  0031 (`user_onboarding.setup_check_seen_version`) and 0032
-  (`user_document_progress.cached_remaining_ms`); confirm with the owner
-  which are applied before a deploy. Phase 6, the Chrome extension, is still only planned.
-- Connected apps and the MCP also run on desktop, managed from a Connected apps
-  settings tab (#258); `knowledge-docs/DESKTOP_SINGLE_OWNER.md` has the details.
-- `S3_ENDPOINT` is deprecated but still honoured as v4's single endpoint, for
-  external storage only: `resolveStorageTransport` uses it for whichever of
-  `S3_INTERNAL_ENDPOINT`/`S3_PUBLIC_ENDPOINT` is unset, and Maintenance flags it.
-- The MCP at `/api/mcp` is six `gh`-style command tools: one per scope
-  (`openreader`, `openreader_docs`, `openreader_audio`, `openreader_reader`,
-  `openreader_control`), plus `openreader_delete`, the only destructive one. It never shipped in a release
-  before this shape, so no older tool names need keeping.
+- Undecided, so do not change either without the owner:
+  - Release links still point at upstream `richardr1126/openreader`, not this
+    fork: `GITHUB_REPOSITORY` in `src/lib/shared/repository.ts`, the desktop Help
+    menu (`desktop/src/menu.mjs`), the updater feed (`publish` in
+    `desktop/scripts/package.mjs`) and the README. Change them all together.
+  - The v1 `Me` schema keeps `storageLimit` (never sent), `isAnonymous` and
+    `userType`, and the compute-limit defaults keep `audience: 'anonymous'` rows.
+    Removing them breaks the public contract.
+- SQLite migrations run through 0033.
+  Old multi-user columns and tables stay until an explicit cleanup migration,
+  which needs the owner's approval.
+- Settings are one layout for every install: General (Customize, Model & Voice,
+  Providers, Library and storage, Profile, Word bank, Connected apps), Advanced
+  (Features, Maintenance) and About. The owner is always an admin.
+- Per-user and site compute-limit policies are off by default and have no admin
+  UI; worker safety and provider-capacity limits always apply
+  (`knowledge-docs/COMPUTE_LIMITS.md`).
 - Connected apps with `reader:read` see the open reader (`/api/v1/reader`), and
   with `reader:control` move, play or pause it (`/api/v1/reader/commands`; play
-  also needs `audio:generate`). Live reader state is
-  never stored: the worker asks the open tabs over plain NATS when an app asks;
-  `src/lib/server/reader/presence.ts` owns it. See `knowledge-docs/READER_AGENT_CONTEXT.md`.
+  also needs `audio:generate`). Live reader state is never stored: the worker
+  asks the open tabs over plain NATS when an app asks;
+  `src/lib/server/reader/presence.ts` owns it. See
+  `knowledge-docs/READER_AGENT_CONTEXT.md`.
 - Chapters come from the worker-extracted outline (EPUB nav/NCX, PDF bookmarks,
   Markdown headings), stored as a sidecar beside each plan. They serve the reader,
-  `GET /documents/{id}/chapters`, MCP `docs chapters` and audiobook titles.
+  `GET /documents/{id}/chapters` and audiobook titles.
 - Audiobooks are listed with `GET /documents/{id}/audiobooks`, stopped with
   `POST .../{audiobookId}/cancel`, and deleted (request and file, never the cached
   segment audio) with `DELETE .../{audiobookId}`.
-- Admin settings are the Users, Access, Providers, Features, Limits and
-  Maintenance sections (#215); desktop shows Providers under General and
-  Features and Maintenance under Advanced.
+- The in-app changelog reads `https://api.github.com/repos/<repo>/releases`
+  straight from the browser (`src/lib/client/changelog.ts`); a failure shows a
+  link to the releases page and nothing else.
 - Modals are native `<dialog>` elements through `ModalFrame` and `DrawerFrame` in
   `src/components/ui/dialog.tsx`; do not reintroduce Headless UI `Dialog`, z-index
   stacking or `afterLeave` sequencing. An open modal makes the page inert, so
@@ -337,9 +330,11 @@ caused conflicts, high CPU, misleading failures, and overheating.
   add a tool there as a row, not as a player-bar button. `/api/translate` allows
   a loopback model only to an administrator and charges a provider model to the
   `tts_synthesis` character limit; keep both.
-- Open follow-ups for the owner: whether the full Compose files should require
-  worker/broker/playback secrets instead of shipping known defaults, and whether
-  to bump the pinned `kokoro-fastapi-cpu:v0.2.4` image in the Compose examples.
+- Study progress (the Progress page, `/app/progress`) is computed from the
+  `study_days` table by `studySummary` (`src/lib/shared/study-progress.ts`).
+  Store only seconds and answers per day and language; never store a streak, rest
+  day, total or milestone. On a page, `StudyProgressContext` is the only owner
+  that sends to `/api/user/study`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

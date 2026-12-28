@@ -44,6 +44,12 @@ export type AccountExportManifest = AccountExportManifestBase & {
   entries: AccountExportManifestEntries & {
     computeLimitAdmissions: unknown[];
     computeLimitEvents: unknown[];
+    // Absent from a version 5 manifest queued before the archive wrote them.
+    bookmarks?: unknown[];
+    studyDays?: unknown[];
+    connectedApps?: unknown[];
+    audiobookRequests?: unknown[];
+    documentAudioUsage?: unknown[];
   };
 };
 
@@ -128,6 +134,11 @@ export async function buildAccountExportArchive(input: BuildAccountExportArchive
     appendJson(archive, 'tts_usage.json', manifest.entries.ttsUsage);
     appendJson(archive, 'job_events.json', manifest.entries.jobEvents);
   } else {
+    appendJson(archive, 'bookmarks.json', manifest.entries.bookmarks ?? []);
+    appendJson(archive, 'study_days.json', manifest.entries.studyDays ?? []);
+    appendJson(archive, 'connected_apps.json', manifest.entries.connectedApps ?? []);
+    appendJson(archive, 'audiobook_requests.json', manifest.entries.audiobookRequests ?? []);
+    appendJson(archive, 'document_audio_usage.json', manifest.entries.documentAudioUsage ?? []);
     appendJson(archive, 'compute_limit_admissions.json', manifest.entries.computeLimitAdmissions);
     appendJson(archive, 'compute_limit_events.json', manifest.entries.computeLimitEvents);
   }

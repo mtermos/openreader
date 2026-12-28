@@ -12,7 +12,6 @@ import {
 } from './routes/document-jobs';
 import { registerHealthRoutes } from './routes/health';
 import { registerOperationRoutes } from './routes/operations';
-import { registerEmailDeliveryRoutes } from './routes/email-deliveries';
 import { registerModelRoutes } from './routes/models';
 import { registerMaintenanceRoutes } from './routes/maintenance';
 import { registerPlaybackAudioRoutes } from './routes/playback/audio';
@@ -27,6 +26,7 @@ import {
 } from './routes/playback/sessions';
 import { registerVoicePreviewRoutes } from './routes/playback/voice-preview';
 import { registerReaderPresenceRoutes } from './routes/reader-presence';
+import { registerDocumentTranslationRoutes, registerTranslationRoutes } from './routes/translations';
 
 export type { ComputeWorkerRouteDeps } from './route-context';
 
@@ -49,8 +49,9 @@ export function registerComputeWorkerRoutes(context: ComputeWorkerRouteContext) 
   registerPlaybackJobRoutes(context, playbackController);
   registerVoicePreviewRoutes(context);
   registerAccountExportRoutes(context);
-  registerEmailDeliveryRoutes(context);
   registerModelRoutes(context);
+  registerTranslationRoutes(context);
+  registerDocumentTranslationRoutes(context);
   registerMaintenanceRoutes(context);
   registerPlaybackExportJobRoutes(context);
   registerDocumentResolutionRoutes(context);

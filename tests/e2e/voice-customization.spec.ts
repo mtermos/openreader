@@ -1,7 +1,8 @@
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { signInAdmin } from './support/admin';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
+import { addProvider } from './support/providers';
+import { savedByChoosing } from './support/preferences';
 import { uploadLibraryFiles } from './support/upload';
 
 async function choose(page: Page, label: string, option: string) {
@@ -26,14 +27,12 @@ async function expectInlineSetting(page: Page, label: string) {
   }).toBeLessThan(2);
 }
 
-test('added pauses keep Automatic defaults and independent book inheritance', async ({ page, playwright }, testInfo) => {
+test('added pauses keep Automatic defaults and independent book inheritance', async ({ page }, testInfo) => {
   test.setTimeout(75_000);
-  await enterAnonymousLibrary(page);
-  // A local model is optional on a hosted installation. Configure one through
-  // the supported admin API without changing the stack's default provider.
-  const admin = await signInAdmin(playwright);
+  await openNewLibrary(page);
+  // Added through the admin API, so the stack's default provider stays as it is.
   const providerName = `Local pause check ${testInfo.project.name}`;
-  const provider = await admin.createProvider({
+  const provider = await addProvider(page, {
     slug: `pause-check-${testInfo.project.name}`, displayName: providerName,
     providerType: 'kokoro-local', defaultModel: 'kokoro',
   });
@@ -45,31 +44,24 @@ test('added pauses keep Automatic defaults and independent book inheritance', as
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(between).toContainText('Automatic (0 ms)');
     await expectInlineSetting(page, 'Between segments');
-    await choose(page, 'Between segments', 'Custom…');
+    await savedByChoosing(page, () => choose(page, 'Between segments', 'Custom…'));
     const pauseSlider = page.getByRole('slider', { name: 'Adjust between segments', exact: true });
     await expect(pauseSlider).toBeVisible();
     await pauseSlider.focus();
-    await page.keyboard.press('ArrowRight');
+    await savedByChoosing(page, () => page.keyboard.press('ArrowRight'));
     await expect(between).toHaveText('50 ms');
-    await choose(page, 'Between segments', '500 ms');
+    await savedByChoosing(page, () => choose(page, 'Between segments', '500 ms'));
     await expect(pauseSlider).toHaveCount(0);
-    await page.getByRole('button', { name: 'Discard', exact: true }).click();
-    await expect(between).toContainText('Automatic (0 ms)');
-    await choose(page, 'Between segments', '500 ms');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Unsaved changes', exact: true })).toBeHidden();
     await page.reload();
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(between).toContainText('500 ms');
 
     await page.getByRole('button', { name: 'Provider', exact: true }).click();
-    await page.getByRole('option', { name: providerName, exact: true }).click();
+    await savedByChoosing(page, () => page.getByRole('option', { name: providerName, exact: true }).click());
     await expect(page.getByRole('button', { name: 'Piece length', exact: true })).toHaveText('Automatic');
     await expect(page.getByRole('button', { name: 'Between pieces', exact: true })).toContainText('Automatic (0 ms)');
-    await choose(page, 'Piece length', '100 characters');
-    await choose(page, 'Between pieces', '150 ms');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Unsaved changes', exact: true })).toBeHidden();
+    await savedByChoosing(page, () => choose(page, 'Piece length', '100 characters'));
+    await savedByChoosing(page, () => choose(page, 'Between pieces', '150 ms'));
     await page.reload();
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Piece length', exact: true })).toContainText('100 characters');
@@ -131,6 +123,6 @@ test('added pauses keep Automatic defaults and independent book inheritance', as
     }
     await page.screenshot({ path: test.info().outputPath('voice-customization-web-mobile.png') });
   } finally {
-    await admin.deleteProvider(provider.id);
+    await provider.remove();
   }
 });

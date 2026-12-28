@@ -18,15 +18,12 @@ interface ConfigContextType {
   audioPlayerSpeed: number;
   languagePlaybackSpeeds: AppConfigValues['languagePlaybackSpeeds'];
   wordBank: AppConfigValues['wordBank'];
-  wordReview: AppConfigValues['wordReview'];
-  sectionQuizzes: AppConfigValues['sectionQuizzes'];
-  editionPairs: AppConfigValues['editionPairs'];
+  languageEditions: AppConfigValues['languageEditions'];
   studyLanguages: AppConfigValues['studyLanguages'];
   sentenceTranslations: AppConfigValues['sentenceTranslations'];
   translationModel: AppConfigValues['translationModel'];
   interfaceLanguage: AppConfigValues['interfaceLanguage'];
-  listeningStreak: AppConfigValues['listeningStreak'];
-  listeningGoal: AppConfigValues['listeningGoal'];
+  listeningGoalMinutes: AppConfigValues['listeningGoalMinutes'];
   voice: string;
   epubTheme: boolean;
   playbackShortcuts: boolean;
@@ -113,15 +110,12 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       audioPlayerSpeed: config.audioPlayerSpeed,
       languagePlaybackSpeeds: config.languagePlaybackSpeeds,
       wordBank: config.wordBank,
-      wordReview: config.wordReview,
-      sectionQuizzes: config.sectionQuizzes,
-      editionPairs: config.editionPairs,
+      languageEditions: config.languageEditions,
       studyLanguages: config.studyLanguages,
       sentenceTranslations: config.sentenceTranslations,
       translationModel: config.translationModel,
       interfaceLanguage: config.interfaceLanguage,
-      listeningStreak: config.listeningStreak,
-      listeningGoal: config.listeningGoal,
+      listeningGoalMinutes: config.listeningGoalMinutes,
       voice: config.voice,
       epubTheme: config.epubTheme,
       playbackShortcuts: config.playbackShortcuts,

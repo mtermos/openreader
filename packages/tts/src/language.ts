@@ -1,5 +1,5 @@
 import { isKokoroModel } from './kokoro';
-import { KOKORO_LOCAL_VOICES, type TtsProviderType } from './provider-catalog';
+import { KOKORO_LOCAL_VOICES, supertonicSpeaker, type TtsProviderType } from './provider-catalog';
 
 export const DEFAULT_TTS_LANGUAGE = 'en';
 
@@ -142,24 +142,28 @@ export function getLanguageDisplayName(language: string): string {
   }
 }
 
+export type SupertonicLanguage = 'ar' | 'en' | 'fr';
+
 /**
  * Kokoro speech that this install speaks with Supertonic 3 instead.
  * Local Kokoro has no Arabic voice and no French phonemizer. A Kokoro server
  * has no Arabic voice either. It still speaks French itself when the selected
  * voice is already French, such as `ff_siwis`. Any other voice speaks French
- * with Supertonic, so the reader does not have to change voices.
+ * with Supertonic, so the reader does not have to change voices. A Supertonic
+ * voice is always spoken by Supertonic, English included.
  */
 export function kokoroSupertonicLanguage(input: {
   model?: string | null;
   providerType?: string | null;
   language?: string | null;
   voice?: string | null;
-}): 'ar' | 'fr' | null {
+}): SupertonicLanguage | null {
   if (!isKokoroModel(input.model || '')) return null;
+  const namesSupertonic = supertonicSpeaker(input.voice) !== null;
   const canonical = normalizeOptionalLanguageTag(input.language);
-  if (!canonical) return null;
+  if (!canonical) return namesSupertonic ? 'en' : null;
   const base = toBaseLanguageCode(canonical);
-  if (base !== 'ar' && base !== 'fr') return null;
+  if (base !== 'ar' && base !== 'fr') return namesSupertonic ? 'en' : null;
   if (input.providerType === 'kokoro-local') return base;
   if (base === 'ar') return 'ar';
   // A Kokoro server still speaks French when the selected voice is French.

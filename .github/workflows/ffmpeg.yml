@@ -1,6 +1,6 @@
 name: Build LGPL ffmpeg
 
-# Builds the LGPL ffmpeg that Docker images and desktop packages ship, for every
+# Builds the LGPL ffmpeg that desktop packages ship, for every
 # target, and publishes it with its exact sources as the release named in
 # packaging/ffmpeg/manifest.json. Start it by pushing that release's tag
 # (ffmpeg-lgpl-<version>-<revision>); then record the printed SHA-256 values in

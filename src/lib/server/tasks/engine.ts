@@ -13,10 +13,8 @@ import type { MaintenanceResult } from '@/lib/server/compute-worker/protocol';
 // A task still marked 'running' after this long is assumed abandoned (process
 // crashed mid-run) and may be reclaimed by the next tick.
 const STALE_RUNNING_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-// Next control-plane invocations must remain comfortably below Vercel's
-// request ceiling. Handlers must observe the supplied AbortSignal so a future
-// larger maintenance job is moved to the worker instead of stretching a route.
+// Handlers must observe the supplied AbortSignal so a larger maintenance job
+// is moved to the worker instead of stretching a control-plane run.
 const DEFAULT_TASK_MAX_RUN_MS = 45_000;
 
 /**
@@ -28,7 +26,7 @@ async function ensureTaskRows(registry: TaskRegistry = TASK_REGISTRY): Promise<v
   if (registry === TASK_REGISTRY && !await ensureAdminSeed()) return;
   const now = Date.now();
   const rows = Object.entries(registry).map(([key, def]) => ({
-    key, enabled: def.defaultEnabled ?? true, intervalMs: def.defaultIntervalMs,
+    key, enabled: true, intervalMs: def.defaultIntervalMs,
     lastStatus: 'idle', nextRunAt: now,
   }));
   if (rows.length) await db
@@ -105,12 +103,6 @@ async function finishTask(
   finishedAt = Date.now(),
 ): Promise<void> {
   const now = Date.now();
-  // Hobby cron runs once daily at midnight UTC. Anchor that cadence to the
-  // run's UTC day so execution latency and late reconciliation cannot skip a
-  // day. Long-lived installations keep their completion-based interval.
-  const scheduleFrom = process.env.VERCEL
-    ? Math.floor(outcome.startedAt / DAY_MS) * DAY_MS
-    : finishedAt;
   await db
     .update(scheduledTasks)
     .set({
@@ -121,7 +113,7 @@ async function finishTask(
       // A failed run keeps the cursor it started from so progress is not lost.
       lastResultJson: encodeStoredResult(outcome.status === 'ok' ? outcome.summary : null, outcome.cursor),
       // Schedule the next run off the row's (possibly user-edited) interval.
-      nextRunAt: sql`${scheduleFrom} + ${scheduledTasks.intervalMs}`,
+      nextRunAt: sql`${finishedAt} + ${scheduledTasks.intervalMs}`,
       leaseOwner: null,
       runningSince: null,
       updatedAt: now,
@@ -223,7 +215,7 @@ async function executeTask(key: string, def: TaskDef, leaseOwner: string): Promi
 /**
  * Run every task that is due (interval elapsed or a manual run was requested),
  * claiming each first so concurrent ticks don't double-run. Safe to call from
- * any trigger: the self-host interval, a Vercel cron route, or a manual run.
+ * any trigger: the scheduler interval or a manual run.
  *
  * Every due task is claimed before any runs. `sequential` runs them one after
  * another: on SQLite a task holding the transaction connection would otherwise
@@ -290,7 +282,7 @@ export async function updateTask(
     .insert(scheduledTasks)
     .values({
       key,
-      enabled: typeof set.enabled === 'boolean' ? set.enabled : def.defaultEnabled ?? true,
+      enabled: typeof set.enabled === 'boolean' ? set.enabled : true,
       intervalMs: typeof set.intervalMs === 'number' ? set.intervalMs : def.defaultIntervalMs,
       lastStatus: 'idle',
       nextRunAt: now,

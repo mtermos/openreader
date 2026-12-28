@@ -22,8 +22,8 @@ function resolveDocstoreDir(): string {
   const repoRoot = findMonorepoRoot(process.cwd());
   if (repoRoot) return path.join(repoRoot, 'docstore');
 
-  // Bootstrap preserves the launcher's PWD: the desktop data directory or /app
-  // in Docker. Deployed workers reuse its existing persistent docstore.
+  // Bootstrap preserves the launcher's PWD: the desktop data directory.
+  // Deployed workers reuse its existing persistent docstore.
   if (process.env.PWD) {
     const pwdDocstore = path.join(process.env.PWD, 'docstore');
     if (fs.existsSync(pwdDocstore)) return pwdDocstore;

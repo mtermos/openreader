@@ -24,8 +24,8 @@ describe('worker job composition', () => {
       'runDocumentPreview',
       'runDocumentConversion',
       'runAccountExport',
-      'runEmailDelivery',
       'runModelDownload',
+      'runDocumentTranslation',
     ]);
     expect(Object.values(handlers).every((handler) => typeof handler === 'function')).toBe(true);
   });

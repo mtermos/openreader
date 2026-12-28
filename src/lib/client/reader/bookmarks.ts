@@ -280,6 +280,53 @@ export function highlightText(plan: readonly PlanSegment[], entry: HighlightRang
     .join(' ');
 }
 
+const WORD_CHARACTER = /[\p{L}\p{M}\p{N}'’-]/u;
+const WORDS = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu;
+const SENTENCE_CLOSE = /[.!?…؟]["'”’»)\]]*(?=\s|$)/gu;
+/** A selection this long is meant as a sentence, not as a word or an expression. */
+const PASSAGE_WORDS = 4;
+/** Words a drag may miss at either end of a sentence. */
+const MISSED_WORDS = 2;
+
+const wordCount = (text: string) => text.match(WORDS)?.length ?? 0;
+
+function passageStart(text: string, offset: number, passage: boolean): number {
+  let start = offset;
+  while (start < text.length && /\s/u.test(text[start])) start += 1;
+  while (start > 0 && start < text.length && WORD_CHARACTER.test(text[start - 1]) && WORD_CHARACTER.test(text[start])) start -= 1;
+  if (!passage) return start;
+  const opened = Array.from(text.matchAll(SENTENCE_CLOSE), (match) => match.index + match[0].length)
+    .filter((end) => end < start).at(-1) ?? 0;
+  return wordCount(text.slice(opened, start)) <= MISSED_WORDS ? opened : start;
+}
+
+function passageEnd(text: string, offset: number, passage: boolean): number {
+  let end = offset;
+  while (end > 0 && /\s/u.test(text[end - 1])) end -= 1;
+  while (end > 0 && end < text.length && WORD_CHARACTER.test(text[end - 1]) && WORD_CHARACTER.test(text[end])) end += 1;
+  if (!passage) return end;
+  const closes = Array.from(text.matchAll(SENTENCE_CLOSE), (match) => match.index + match[0].length)
+    .find((close) => close >= end) ?? text.length;
+  return wordCount(text.slice(end, closes)) <= MISSED_WORDS ? closes : end;
+}
+
+/**
+ * A selection as it should be translated. A drag often starts or ends inside a
+ * word, or misses a sentence's first or last word, and what is left of the
+ * sentence then means something else ("Je m'appelle" without its "Je" is "Call
+ * me"). Cut words are completed, and so is a sentence missing a word or two.
+ */
+export function translationRange<T extends HighlightRange>(plan: readonly PlanSegment[], entry: T): T {
+  const sources = annotationPlan(plan, entry.sourceTexts ?? []);
+  const textOf = (ordinal: number) => sources.find((segment) => segment.ordinal === ordinal)?.text ?? '';
+  const passage = wordCount(highlightText(plan, entry)) >= PASSAGE_WORDS;
+  return {
+    ...entry,
+    startOffset: passageStart(textOf(entry.start), entry.startOffset ?? 0, passage),
+    endOffset: passageEnd(textOf(entry.end), entry.endOffset ?? textOf(entry.end).length, passage),
+  };
+}
+
 /** Every highlight as a Markdown quote, in reading order, under the document title. */
 export function highlightsToMarkdown(
   title: string,

@@ -1,6 +1,7 @@
 import type { ModelComponentProgress, ModelDownloadProgress } from '../inference/model-download';
 import type { ParsedPdfDocument } from '../api/types';
 import type { WorkerOperationAction } from '@openreader/runtime-config/compute-limits';
+import type { OfflineTranslator, TranslationLanguage } from '../inference/translation/text';
 
 export type {
   TTSAudioBuffer,
@@ -293,22 +294,6 @@ export interface AccountExportJobResult {
   timing?: WorkerJobTiming;
 }
 
-export type EmailDeliveryPurpose = 'email_verification' | 'password_reset' | 'admin_test';
-
-export interface EmailDeliveryJobRequest {
-  deliveryId: string;
-  purpose: EmailDeliveryPurpose;
-  envelopeCiphertext: string;
-  envelopeIv: string;
-  expiresAt: number;
-}
-
-export interface EmailDeliveryJobResult {
-  deliveryId: string;
-  status: 'accepted';
-  resendMessageId: string;
-}
-
 /** A model the worker can download ahead of first use. Only local Kokoro today. */
 export type DownloadableModel = 'kokoro-82m';
 
@@ -320,17 +305,49 @@ export interface ModelDownloadJobResult {
   model: DownloadableModel;
 }
 
+/**
+ * A translated copy of one document, made paragraph by paragraph from the
+ * plan the reader plays. The app registers the copy through its broker before
+ * the operation succeeds, so success means the copy is in the library.
+ */
+export interface DocumentTranslationJobRequest {
+  /** The owner the app registers the copy for. */
+  userId: string;
+  storageUserId: string;
+  sourceDocumentId: string;
+  translator: OfflineTranslator;
+  sourceLanguage: TranslationLanguage;
+  targetLanguage: TranslationLanguage;
+  /** The source's playback plan; its paragraphs are what gets translated. */
+  planObjectKey: string;
+  /** The source's title, which names a chapter its outline leaves untitled. */
+  title: string;
+}
+
+export interface DocumentTranslationProgress {
+  phase: 'downloading_model' | 'translating' | 'saving';
+  completedParagraphs: number;
+  totalParagraphs: number;
+  downloadedBytes?: number;
+  totalBytes?: number;
+}
+
+export interface DocumentTranslationJobResult {
+  /** The registered copy. */
+  documentId: string;
+  paragraphs: number;
+  format: 'md' | 'txt';
+  timing?: WorkerJobTiming;
+}
+
 export const MAINTENANCE_TASKS = [
-  'delete-users', 'expire-anonymous-users', 'reap-orphaned-blobs',
-  'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage',
+  'reap-orphaned-blobs', 'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage',
 ] as const;
 export type MaintenanceTask = typeof MAINTENANCE_TASKS[number];
 
 export interface MaintenanceJobRequest {
   runId: string;
   task: MaintenanceTask;
-  userIds?: string[];
-  idleBefore?: number;
   activeSince?: number;
 }
 
@@ -432,6 +449,7 @@ export type WorkerOperationProgress =
   | DocumentConversionProgress
   | AccountExportProgress
   | ModelDownloadProgress
+  | DocumentTranslationProgress
   | MaintenanceProgress;
 
 export type WorkerOperationKind =
@@ -442,15 +460,16 @@ export type WorkerOperationKind =
   | 'document_preview'
   | 'document_conversion'
   | 'account_export'
-  | 'email_delivery'
   | 'model_download'
+  | 'document_translation'
   | 'maintenance';
 
 /**
- * Kinds outside compute limits: email is queued by the app itself, and model
- * downloads are started by an admin.
+ * Kinds outside compute limits: model downloads are started by an admin,
+ * maintenance by the app's scheduler, and translated copies use only the
+ * worker's own offline models, one at a time.
  */
-type UnlimitedOperationKind = 'email_delivery' | 'model_download' | 'maintenance';
+type UnlimitedOperationKind = 'model_download' | 'document_translation' | 'maintenance';
 
 /**
  * The two exhaustive sides keep worker operation kinds and the shared compute
@@ -502,9 +521,11 @@ export const WORKER_OPERATION_KIND_POLICY: Record<WorkerOperationKind, {
   document_preview: { reusesSucceeded: false, enforcesQueueDeadline: true, slowJobLogThresholdMs: 120_000 },
   document_conversion: { reusesSucceeded: false, enforcesQueueDeadline: true, slowJobLogThresholdMs: 120_000 },
   account_export: { reusesSucceeded: true, enforcesQueueDeadline: true, slowJobLogThresholdMs: 120_000 },
-  email_delivery: { reusesSucceeded: true, enforcesQueueDeadline: true, slowJobLogThresholdMs: 10_000 },
   // The files on disk are the cache; each request checks them again.
   model_download: { reusesSucceeded: false, enforcesQueueDeadline: true, slowJobLogThresholdMs: 600_000 },
+  // The registered copy is the result; a request after success checks the
+  // library again. A copy waits behind another one, never expiring in the queue.
+  document_translation: { reusesSucceeded: false, enforcesQueueDeadline: false, slowJobLogThresholdMs: 3_600_000 },
   // Waiting behind a storage sweep does not invalidate durable cleanup intent.
   maintenance: { reusesSucceeded: true, enforcesQueueDeadline: false, slowJobLogThresholdMs: 600_000 },
 };
@@ -551,16 +572,16 @@ export interface AccountExportOperationRequest {
   payload: AccountExportJobRequest;
 }
 
-export interface EmailDeliveryOperationRequest {
-  kind: 'email_delivery';
-  opKey: string;
-  payload: EmailDeliveryJobRequest;
-}
-
 export interface ModelDownloadOperationRequest {
   kind: 'model_download';
   opKey: string;
   payload: ModelDownloadJobRequest;
+}
+
+export interface DocumentTranslationOperationRequest {
+  kind: 'document_translation';
+  opKey: string;
+  payload: DocumentTranslationJobRequest;
 }
 
 export interface MaintenanceOperationRequest {
@@ -577,8 +598,8 @@ export type WorkerOperationRequest =
   | DocumentPreviewOperationRequest
   | DocumentConversionOperationRequest
   | AccountExportOperationRequest
-  | EmailDeliveryOperationRequest
   | ModelDownloadOperationRequest
+  | DocumentTranslationOperationRequest
   | MaintenanceOperationRequest;
 
 export interface WorkerOperationState<Result = unknown> {

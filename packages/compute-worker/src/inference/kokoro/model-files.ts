@@ -14,13 +14,12 @@
  * as is.
  */
 
-import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { mkdir, readdir, rename, rm, rmdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { DOCSTORE_DIR } from '../../infrastructure/platform';
 import {
   downloadModelArtifact,
+  pinnedFileMatches,
   type ModelComponentProgress,
   type ModelDownloadProgressHandler,
   type ModelFetch,
@@ -212,18 +211,6 @@ function selectedComponents(
   })).filter((component) => component.files.length > 0);
 }
 
-async function sha256OfFile(filePath: string): Promise<string> {
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(filePath)) hash.update(chunk as Buffer);
-  return hash.digest('hex');
-}
-
-async function fileMatches(filePath: string, file: KokoroFile): Promise<boolean> {
-  const info = await stat(filePath).catch(() => null);
-  if (!info || info.size !== file.size) return false;
-  return (await sha256OfFile(filePath)) === file.sha256;
-}
-
 /**
  * Makes the selected Kokoro files present and verified (the default voice and
  * US pronunciation when selection is omitted). Explicit components are used
@@ -296,7 +283,7 @@ async function downloadKokoroAssetFiles(
     const absent: KokoroFile[] = [];
     for (const file of component.files) {
       if (verified.has(file.path)) continue;
-      if (await fileMatches(kokoroAssetPath(file.path, modelDir), file)) verified.add(file.path);
+      if (await pinnedFileMatches(kokoroAssetPath(file.path, modelDir), file)) verified.add(file.path);
       else absent.push(file);
     }
     return absent;
@@ -344,7 +331,7 @@ async function downloadKokoroAssetFiles(
         });
         state.state = 'verifying';
         await report();
-        if (!(await fileMatches(tmp, file))) {
+        if (!(await pinnedFileMatches(tmp, file))) {
           await unlink(tmp).catch(() => undefined);
           throw new Error(`Local Kokoro file failed verification: ${file.path}`);
         }

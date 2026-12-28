@@ -1,6 +1,6 @@
 import { offerReaderLanguage } from '@/lib/shared/reader-languages';
 
-type MenuSectionId = 'api' | 'customize' | 'account' | 'words' | 'connected-apps' | 'storage' | 'about' | 'users' | 'access' | 'providers' | 'features' | 'limits' | 'maintenance';
+type MenuSectionId = 'api' | 'customize' | 'account' | 'words' | 'connected-apps' | 'storage' | 'about' | 'providers' | 'features' | 'maintenance';
 
 export type InterfaceLanguage = 'en' | 'fr' | 'ar';
 
@@ -19,28 +19,21 @@ const MESSAGES = {
   settings: { en: 'Settings', fr: 'Réglages', ar: 'الإعدادات' },
   closeSettings: { en: 'Close settings', fr: 'Fermer les réglages', ar: 'إغلاق الإعدادات' },
   changelog: { en: 'Changelog', fr: 'Nouveautés', ar: 'المستجدات' },
-  privacy: { en: 'Privacy', fr: 'Confidentialité', ar: 'الخصوصية' },
   general: { en: 'General', fr: 'Général', ar: 'عام' },
-  admin: { en: 'Admin', fr: 'Administration', ar: 'الإدارة' },
   advanced: { en: 'Advanced', fr: 'Avancé', ar: 'متقدم' },
   about: { en: 'About', fr: 'À propos', ar: 'حول' },
   modelVoice: { en: 'Model & Voice', fr: 'Modèle et voix', ar: 'النموذج والصوت' },
   voice: { en: 'Voice', fr: 'Voix', ar: 'الصوت' },
   customize: { en: 'Customize', fr: 'Personnaliser', ar: 'تخصيص' },
-  account: { en: 'Account', fr: 'Compte', ar: 'الحساب' },
   wordBank: { en: 'Word bank', fr: 'Banque de mots', ar: 'بنك الكلمات' },
   words: { en: 'Words', fr: 'Mots', ar: 'الكلمات' },
   connectedApps: { en: 'Connected apps', fr: 'Applications connectées', ar: 'التطبيقات المتصلة' },
   apps: { en: 'Apps', fr: 'Applications', ar: 'التطبيقات' },
-  storage: { en: 'Storage', fr: 'Stockage', ar: 'التخزين' },
   libraryAndStorage: { en: 'Library and storage', fr: 'Bibliothèque et stockage', ar: 'المكتبة والتخزين' },
   library: { en: 'Library', fr: 'Bibliothèque', ar: 'المكتبة' },
   profile: { en: 'Profile', fr: 'Profil', ar: 'الملف' },
-  users: { en: 'Users', fr: 'Utilisateurs', ar: 'المستخدمون' },
-  access: { en: 'Access', fr: 'Accès', ar: 'الوصول' },
   providers: { en: 'Providers', fr: 'Fournisseurs', ar: 'المزوّدون' },
   features: { en: 'Features', fr: 'Fonctions', ar: 'الميزات' },
-  limits: { en: 'Limits', fr: 'Limites', ar: 'الحدود' },
   maintenance: { en: 'Maintenance', fr: 'Maintenance', ar: 'الصيانة' },
   search: { en: 'Search', fr: 'Rechercher', ar: 'بحث' },
   searchDocuments: { en: 'Search documents', fr: 'Rechercher des documents', ar: 'البحث في المستندات' },
@@ -93,8 +86,6 @@ const MESSAGES = {
   saving: { en: 'Saving…', fr: 'Enregistrement…', ar: 'جارٍ الحفظ…' },
   discard: { en: 'Discard', fr: 'Annuler les changements', ar: 'تجاهل' },
   unsavedChanges: { en: 'Unsaved changes', fr: 'Modifications non enregistrées', ar: 'تغييرات غير محفوظة' },
-  signOut: { en: 'Sign out', fr: 'Se déconnecter', ar: 'تسجيل الخروج' },
-  accountSettings: { en: 'Account settings', fr: 'Réglages du compte', ar: 'إعدادات الحساب' },
   contents: { en: 'Contents', fr: 'Sommaire', ar: 'المحتويات' },
   bookmarks: { en: 'Bookmarks', fr: 'Signets', ar: 'العلامات' },
   highlights: { en: 'Highlights', fr: 'Surlignages', ar: 'التمييز' },
@@ -157,9 +148,40 @@ const MESSAGES = {
   quizChapter: { en: 'Quiz this chapter', fr: 'Quiz sur ce chapitre', ar: 'اختبار هذا الفصل' },
   quizHighlight: { en: 'Quiz a highlight', fr: 'Quiz sur un surlignage', ar: 'اختبار تظليل' },
   quizSelection: { en: 'Quiz the selection', fr: 'Quiz sur la sélection', ar: 'اختبار النص المحدد' },
+  bookLanguages: { en: 'This book in other languages', fr: 'Ce livre dans d’autres langues', ar: 'هذا الكتاب بلغات أخرى' },
+  originalLanguage: { en: 'original', fr: 'original', ar: 'الأصل' },
+  translateInto: { en: 'Translate into', fr: 'Traduire en', ar: 'ترجمة إلى' },
+  translateIntoNote: {
+    en: 'Makes a copy of this book, translated paragraph by paragraph on this computer. You can keep reading meanwhile.',
+    fr: 'Crée une copie de ce livre, traduite paragraphe par paragraphe sur cet ordinateur. Vous pouvez continuer à lire.',
+    ar: 'ينشئ نسخة من هذا الكتاب مترجمة فقرة فقرة على هذا الحاسوب. يمكنك مواصلة القراءة في الأثناء.',
+  },
+  readFromHere: { en: 'Read from here', fr: 'Lire à partir d’ici', ar: 'القراءة من هنا' },
+  translate: { en: 'Translate', fr: 'Traduire', ar: 'ترجمة' },
+  translateFrom: { en: 'From', fr: 'De', ar: 'من' },
+  translateTo: { en: 'To', fr: 'Vers', ar: 'إلى' },
+  yourTranslation: { en: 'Translation', fr: 'Traduction', ar: 'الترجمة' },
+  translationUnavailable: { en: 'Translation is unavailable right now.', fr: 'La traduction est indisponible pour le moment.', ar: 'الترجمة غير متاحة الآن.' },
+  writeTranslation: { en: 'Write a translation.', fr: 'Écrivez une traduction.', ar: 'اكتب ترجمة.' },
+  translationSaved: { en: 'Translation saved', fr: 'Traduction enregistrée', ar: 'تم حفظ الترجمة' },
+  translationNotSaved: { en: 'Could not save this translation.', fr: 'Impossible d’enregistrer cette traduction.', ar: 'تعذّر حفظ هذه الترجمة.' },
+  translationTooLong: {
+    en: 'This passage is too long to save. Up to 1,000 characters can be saved.',
+    fr: 'Ce passage est trop long pour être enregistré (1 000 caractères au maximum).',
+    ar: 'هذا المقطع أطول من أن يُحفظ. يمكن حفظ 1000 حرف كحد أقصى.',
+  },
+  saveTranslation: { en: 'Save translation', fr: 'Enregistrer la traduction', ar: 'حفظ الترجمة' },
+  copy: { en: 'Copy', fr: 'Copier', ar: 'نسخ' },
+  copied: { en: 'Copied', fr: 'Copié', ar: 'تم النسخ' },
+  translating: { en: 'Translating…', fr: 'Traduction…', ar: 'جارٍ الترجمة…' },
+  translatorDownloading: { en: 'Getting the translator ready…', fr: 'Préparation du traducteur…', ar: 'جارٍ تجهيز المترجم…' },
+  stopTranslating: { en: 'Stop translating', fr: 'Arrêter la traduction', ar: 'إيقاف الترجمة' },
+  retryTranslation: { en: 'Try again', fr: 'Réessayer', ar: 'إعادة المحاولة' },
   pairEdition: { en: 'Pair another edition', fr: 'Associer une autre édition', ar: 'ربط طبعة أخرى' },
   openOtherEdition: { en: 'This chapter in the other edition', fr: 'Ce chapitre dans l’autre édition', ar: 'هذا الفصل في الطبعة الأخرى' },
-  unpairEdition: { en: 'Unpair edition', fr: 'Dissocier l’édition', ar: 'فك ربط الطبعة' },
+  openSameParagraph: { en: 'This paragraph in', fr: 'Ce paragraphe en', ar: 'هذه الفقرة بـ' },
+  openSameChapter: { en: 'This chapter in', fr: 'Ce chapitre en', ar: 'هذا الفصل بـ' },
+  unpairEdition: { en: 'Leave this group of editions', fr: 'Retirer de ce groupe d’éditions', ar: 'إخراج من مجموعة الطبعات' },
   sameSense: { en: 'Same sense', fr: 'Même sens', ar: 'نفس المعنى' },
   clozeSheet: { en: 'Download a cloze sheet', fr: 'Télécharger une fiche à trous', ar: 'تنزيل ورقة فراغات' },
   minutes: { en: 'minutes', fr: 'minutes', ar: 'دقائق' },
@@ -167,7 +189,7 @@ const MESSAGES = {
   readerSettings: { en: 'Reader Settings', fr: 'Réglages de lecture', ar: 'إعدادات القراءة' },
   documentSettings: { en: 'Document settings', fr: 'Réglages du document', ar: 'إعدادات المستند' },
   language: { en: 'Language', fr: 'Langue', ar: 'اللغة' },
-  automaticLanguage: { en: 'Automatic (voice or metadata)', fr: 'Automatique (voix ou métadonnées)', ar: 'تلقائي (الصوت أو البيانات)' },
+  automaticLanguage: { en: 'Automatic', fr: 'Automatique', ar: 'تلقائي' },
   detectedLanguage: { en: 'Detected', fr: 'Détecté', ar: 'المكتشفة' },
   skipWhenReading: { en: 'Skip when reading aloud', fr: 'Ignorer à la lecture', ar: 'تخطي عند القراءة بصوت' },
   citations: { en: 'Citations', fr: 'Citations', ar: 'الاستشهادات' },
@@ -189,38 +211,26 @@ export function interfaceText(language: InterfaceLanguage, key: InterfaceMessage
 const SECTION_MESSAGE: Record<MenuSectionId, { label: InterfaceMessageKey; short: InterfaceMessageKey }> = {
   api: { label: 'modelVoice', short: 'voice' },
   customize: { label: 'customize', short: 'customize' },
-  account: { label: 'account', short: 'account' },
+  account: { label: 'profile', short: 'profile' },
   words: { label: 'wordBank', short: 'words' },
   'connected-apps': { label: 'connectedApps', short: 'apps' },
-  storage: { label: 'storage', short: 'storage' },
+  storage: { label: 'libraryAndStorage', short: 'library' },
   about: { label: 'about', short: 'about' },
-  users: { label: 'users', short: 'users' },
-  access: { label: 'access', short: 'access' },
   providers: { label: 'providers', short: 'providers' },
   features: { label: 'features', short: 'features' },
-  limits: { label: 'limits', short: 'limits' },
   maintenance: { label: 'maintenance', short: 'maintenance' },
-};
-
-const DESKTOP_SECTION_MESSAGE: Partial<Record<MenuSectionId, { label: InterfaceMessageKey; short: InterfaceMessageKey }>> = {
-  storage: { label: 'libraryAndStorage', short: 'library' },
-  account: { label: 'profile', short: 'profile' },
 };
 
 export function settingsSectionText(
   language: InterfaceLanguage,
   id: MenuSectionId,
-  installProfile: 'server' | 'desktop',
   field: 'label' | 'short',
 ): string {
-  const desktop = installProfile === 'desktop' ? DESKTOP_SECTION_MESSAGE[id] : undefined;
-  const key = (desktop ?? SECTION_MESSAGE[id])[field];
-  return interfaceText(language, key);
+  return interfaceText(language, SECTION_MESSAGE[id][field]);
 }
 
 export function settingsGroupText(language: InterfaceLanguage, label: string): string {
   if (label === 'General') return interfaceText(language, 'general');
-  if (label === 'Admin') return interfaceText(language, 'admin');
   if (label === 'Advanced') return interfaceText(language, 'advanced');
   if (label === 'About') return interfaceText(language, 'about');
   return label;
@@ -245,24 +255,11 @@ export function interfaceUnsavedChanges(language: InterfaceLanguage, count?: num
   return `${count} unsaved change${count === 1 ? '' : 's'}`;
 }
 
-export function interfaceListeningStreak(language: InterfaceLanguage, count: number): string {
-  if (language === 'fr') return count === 1 ? '1 jour d’écoute' : `${count} jours d’écoute`;
-  if (language === 'ar') return count === 1 ? 'يوم استماع واحد' : `${count} أيام استماع`;
-  return count === 1 ? '1 day listening streak' : `${count} day listening streak`;
-}
-
-/** Today's listening against the daily goal, such as "12 of 20 min today". */
-export function interfaceListeningGoal(language: InterfaceLanguage, heardMinutes: number, goalMinutes: number): string {
-  if (language === 'fr') return `${heardMinutes} sur ${goalMinutes} min aujourd’hui`;
-  if (language === 'ar') return `${heardMinutes} من ${goalMinutes} دقيقة اليوم`;
-  return `${heardMinutes} of ${goalMinutes} min today`;
-}
-
 export function interfaceMinutes(language: InterfaceLanguage, count: number): string {
   if (language === 'ar') {
     if (count === 1) return 'دقيقة واحدة';
     if (count === 2) return 'دقيقتان';
-    return `${count} دقائق`;
+    return count % 100 >= 3 && count % 100 <= 10 ? `${count} دقائق` : `${count} دقيقة`;
   }
   if (language === 'fr') return count === 1 ? '1 minute' : `${count} minutes`;
   return count === 1 ? '1 minute' : `${count} minutes`;

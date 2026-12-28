@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 import { LIBRARY_PAGE_SIZE } from '../../src/lib/client/api/documents';
 
-test('anonymous user narrows the library by search words and reading status', async ({ page }) => {
-  await enterAnonymousLibrary(page);
+test('reader narrows the library by search words and reading status', async ({ page }) => {
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, [
     resolve('tests/files/sample.md'),
     resolve('tests/files/sample.pdf'),
@@ -37,7 +37,7 @@ test('anonymous user narrows the library by search words and reading status', as
 
 test('library search reaches beyond the first server page and Load more continues the sort', async ({ page }) => {
   test.setTimeout(75_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   const files = Array.from({ length: LIBRARY_PAGE_SIZE + 1 }, (_, index) => ({
     name: `Chapter ${index + 1}.txt`,
     mimeType: 'text/plain',

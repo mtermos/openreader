@@ -73,10 +73,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/documents/blob/preview/ensure': [
       // pdf.js runtime assets are resolved through filesystem paths at runtime,
-      // so trace them explicitly for Vercel/standalone serverless bundles.
-      ...pdfjsTraceFiles,
-    ],
-    '/api/documents/blob/preview/presign': [
+      // so trace them explicitly for the standalone bundle.
       ...pdfjsTraceFiles,
     ],
   },

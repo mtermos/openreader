@@ -63,9 +63,10 @@ export function getComputeLimitCompletionBrokerConfig(): TtsCredentialBrokerConf
   return { ...config, url };
 }
 
-export function getEmailExecutionBrokerConfig(): TtsCredentialBrokerConfig {
+/** Registers a finished translated copy as a document of its owner. */
+export function getTranslationBrokerConfig(): TtsCredentialBrokerConfig {
   const config = getTtsCredentialBrokerConfig();
   const url = new URL(config.url);
-  url.pathname = '/api/internal/compute/email-execution';
+  url.pathname = '/api/internal/compute/translations';
   return { ...config, url };
 }

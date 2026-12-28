@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
 import { uploadLibraryFiles } from './support/upload';
 
-test('anonymous user navigates PDF pages, zoom, and page modes', async ({ page }) => {
+test('reader navigates PDF pages, zoom, and page modes', async ({ page }) => {
   test.setTimeout(90_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
 
   await uploadLibraryFiles(page, resolve('tests/files/sample.pdf'));
 
@@ -121,7 +121,7 @@ test('anonymous user navigates PDF pages, zoom, and page modes', async ({ page }
 
 test('PDF narration reveals the highlight on the right of a zoomed mixed-size spread', async ({ page }) => {
   test.setTimeout(150_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await uploadLibraryFiles(page, resolve('tests/files/mixed-size-spreads.pdf'));
   await page.getByRole('link', { name: 'mixed-size-spreads.pdf', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'mixed-size-spreads.pdf', exact: true }))

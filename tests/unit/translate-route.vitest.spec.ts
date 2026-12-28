@@ -20,9 +20,7 @@ const modelCalls: ModelCall[] = [];
 let translate: typeof import('@/app/api/translate/route').POST;
 let putPreferences: typeof import('@/app/api/user/state/preferences/route').PUT;
 let app: Awaited<ReturnType<typeof startSessionApp>>;
-let reader: Account;
-let admin: Account;
-let guest: Account;
+let owner: Account;
 
 /** Saved through the same route the settings page uses. */
 async function chooseModel(account: Account, translationModel: Record<string, unknown>) {
@@ -76,10 +74,7 @@ beforeAll(async () => {
 
   ({ POST: translate } = await import('@/app/api/translate/route'));
   ({ PUT: putPreferences } = await import('@/app/api/user/state/preferences/route'));
-  reader = await app.account('reader');
-  admin = await app.account('admin');
-  guest = await app.guest();
-  app.withDatabase((database) => database.prepare("update user set is_admin = 1, admin_source = 'managed' where id = ?").run(admin.id));
+  owner = await app.owner();
 }, 60_000);
 
 afterAll(async () => {
@@ -90,71 +85,67 @@ afterAll(async () => {
 beforeEach(() => {
   modelCalls.length = 0;
   modelReply = { status: 200, body: JSON.stringify({ choices: [{ message: { content: ' Hello world ' } }] }) };
-  app.withDatabase((database) => database.exec('delete from compute_limit_events; delete from compute_limit_buckets;'));
+  app.withDatabase((database) => database.exec('delete from compute_limit_events; delete from compute_limit_buckets; delete from user_preferences;'));
 });
 
 describe('POST /api/translate', () => {
-  test('needs a session, and an account that has chosen a model', async () => {
+  test('needs a session, and a complete choice of model', async () => {
     expect((await ask(null)).status).toBe(401);
-    expect(await ask(reader)).toMatchObject({ status: 409, body: { code: 'TRANSLATION_MODEL_UNSET' } });
+    await chooseModel(owner, { ...providerModel, model: '' });
+    expect(await ask(owner)).toMatchObject({ status: 409, body: { code: 'TRANSLATION_MODEL_UNSET' } });
     expect(modelCalls).toEqual([]);
   });
 
   test('translates with the shared provider, keeps its key private and charges the characters', async () => {
-    await chooseModel(reader, providerModel);
-    const answer = await ask(reader);
+    await chooseModel(owner, providerModel);
+    const answer = await ask(owner);
 
     expect(answer).toMatchObject({ status: 200, body: { translation: 'Hello world' } });
     expect(modelCalls).toEqual([expect.objectContaining({ path: '/v1/chat/completions', authorization: `Bearer ${PROVIDER_KEY}` })]);
     expect(modelCalls[0].body.model).toBe('chat-model');
     expect(modelCalls[0].body.messages.at(-1)).toEqual({ role: 'user', content: 'Bonjour le monde' });
     expect(JSON.stringify(answer.body)).not.toContain(PROVIDER_KEY);
-    expect(charged(reader)).toBe('Bonjour le monde'.length);
+    expect(charged(owner)).toBe('Bonjour le monde'.length);
   });
 
   test('stops at the character limit before calling the provider', async () => {
-    await chooseModel(reader, providerModel);
-    expect((await ask(reader)).status).toBe(200);
-    expect((await ask(reader)).status).toBe(200);
-    const refused = await ask(reader);
+    await chooseModel(owner, providerModel);
+    expect((await ask(owner)).status).toBe(200);
+    expect((await ask(owner)).status).toBe(200);
+    const refused = await ask(owner);
 
     expect(refused).toMatchObject({ status: 429, body: { code: 'COMPUTE_USAGE_LIMITED' } });
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
     expect(modelCalls).toHaveLength(2);
     // The unit that crosses the limit is admitted whole; the next one is not.
-    expect(charged(reader)).toBe(2 * 'Bonjour le monde'.length);
+    expect(charged(owner)).toBe(2 * 'Bonjour le monde'.length);
   });
 
-  test('a guest cannot spend the shared provider key', async () => {
-    await chooseModel(guest, providerModel);
-    expect(await ask(guest)).toMatchObject({ status: 403, body: { code: 'TRANSLATION_ACCOUNT_REQUIRED' } });
-    expect(modelCalls).toEqual([]);
-  });
+  test('a model on this machine needs an administrator, and no key or charge', async () => {
+    await chooseModel(owner, localModel());
+    const setAdmin = (value: 0 | 1) => app.withDatabase((database) => database.prepare('update user set is_admin = ? where id = ?').run(value, owner.id));
+    setAdmin(0);
+    try {
+      expect(await ask(owner)).toMatchObject({ status: 403, body: { code: 'TRANSLATION_LOCAL_ADMIN_ONLY' } });
+      expect(modelCalls).toEqual([]);
+    } finally { setAdmin(1); }
 
-  test('only an administrator can have the server call its own machine, without a key or a charge', async () => {
-    await chooseModel(guest, localModel());
-    await chooseModel(reader, localModel());
-    expect(await ask(guest)).toMatchObject({ status: 403, body: { code: 'TRANSLATION_LOCAL_ADMIN_ONLY' } });
-    expect(await ask(reader)).toMatchObject({ status: 403, body: { code: 'TRANSLATION_LOCAL_ADMIN_ONLY' } });
-    expect(modelCalls).toEqual([]);
-
-    await chooseModel(admin, localModel());
-    expect(await ask(admin)).toMatchObject({ status: 200, body: { translation: 'Hello world' } });
+    expect(await ask(owner)).toMatchObject({ status: 200, body: { translation: 'Hello world' } });
     expect(modelCalls).toEqual([expect.objectContaining({ authorization: undefined })]);
-    expect(charged(admin)).toBe(0);
+    expect(charged(owner)).toBe(0);
   });
 
   test('hides what the upstream answered, and never follows its redirect', async () => {
-    await chooseModel(admin, localModel());
+    await chooseModel(owner, localModel());
     modelReply = { status: 418, body: '{"secret":"internal"}' };
-    const refused = await ask(admin);
+    const refused = await ask(owner);
     expect(refused.status).toBe(502);
     expect(JSON.stringify(refused.body)).not.toMatch(/418|internal/);
 
     modelReply = { status: 302, body: '{}', location: `${modelOrigin}/elsewhere` };
-    expect((await ask(admin)).status).toBe(502);
+    expect((await ask(owner)).status).toBe(502);
     modelReply = { status: 200, body: 'not json' };
-    expect((await ask(admin)).status).toBe(502);
+    expect((await ask(owner)).status).toBe(502);
     expect(modelCalls.map((call) => call.path)).not.toContain('/elsewhere');
   });
 
@@ -166,19 +157,19 @@ describe('POST /api/translate', () => {
     ['an oversized body', `{"text":"Bonjour","source":"fr","target":"en","padding":"${'x'.repeat(16_000)}"}`],
     ['a body that is not JSON', 'Bonjour'],
   ])('refuses %s before calling a model', async (_name, body) => {
-    await chooseModel(reader, providerModel);
-    expect((await ask(reader, body)).status).toBe(400);
+    await chooseModel(owner, providerModel);
+    expect((await ask(owner, body)).status).toBe(400);
     expect(modelCalls).toEqual([]);
-    expect(charged(reader)).toBe(0);
+    expect(charged(owner)).toBe(0);
   });
 
-  test('a provider the administrator turned off is not used', async () => {
+  test('a provider that was turned off is not used', async () => {
     const { getAdminProviderBySlug, updateAdminProvider } = await import('@/lib/server/admin/providers');
     const provider = await getAdminProviderBySlug('chat');
-    await chooseModel(reader, providerModel);
+    await chooseModel(owner, providerModel);
     await updateAdminProvider(provider!.id, { enabled: false });
     try {
-      expect(await ask(reader)).toMatchObject({ status: 409, body: { code: 'TRANSLATION_PROVIDER_UNAVAILABLE' } });
+      expect(await ask(owner)).toMatchObject({ status: 409, body: { code: 'TRANSLATION_PROVIDER_UNAVAILABLE' } });
       expect(modelCalls).toEqual([]);
     } finally {
       await updateAdminProvider(provider!.id, { enabled: true });

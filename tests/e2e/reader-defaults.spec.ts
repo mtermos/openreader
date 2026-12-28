@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { enterAnonymousLibrary } from './support/onboarding';
+import { openNewLibrary } from './support/onboarding';
+import { savedByChoosing } from './support/preferences';
 import { uploadLibraryFiles } from './support/upload';
 
 async function choose(page: Page, label: string, option: string) {
@@ -13,9 +14,9 @@ async function save(page: Page, regenerate = false) {
   await expect(page.getByRole('region', { name: 'Unsaved changes', exact: true })).toBeHidden();
 }
 
-test('reader defaults inherit independently and speech saves preserve book display choices', async ({ page }, testInfo) => {
+test('reader defaults inherit independently and speech saves preserve book display choices', async ({ page }) => {
   test.setTimeout(90_000);
-  await enterAnonymousLibrary(page);
+  await openNewLibrary(page);
   await page.goto('/app/settings?section=customize');
   await page.getByRole('switch', { name: 'Show the pages', exact: true }).click();
   await save(page);
@@ -26,10 +27,9 @@ test('reader defaults inherit independently and speech saves preserve book displ
   await save(page);
   await page.getByRole('button', { name: 'Model & Voice', exact: true }).click();
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await choose(page, 'Max segment length', '600 characters');
+  await savedByChoosing(page, () => choose(page, 'Max segment length', '600 characters'));
   await page.getByRole('button', { name: 'PDF block kinds', exact: true }).click();
-  await page.getByRole('switch', { name: 'Header', exact: true }).click();
-  await save(page);
+  await savedByChoosing(page, () => page.getByRole('switch', { name: 'Header', exact: true }).click());
 
   await page.getByRole('link', { name: 'Close settings', exact: true }).click();
   await uploadLibraryFiles(page, resolve('tests/files/sample.pdf'));

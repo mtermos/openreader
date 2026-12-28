@@ -15,7 +15,6 @@ import {
   ReaderShell,
   type ReaderRendererProps,
 } from '@/components/reader/ReaderShell';
-import type { DocumentSettings as DocumentSettingsValue } from '@/types/document-settings';
 import { usePdfDocument } from './usePdfDocument';
 import { useReaderAppearance } from '@/contexts/ReaderAppearanceContext';
 import { PlanTextReader } from '@/components/views/HTMLViewer';
@@ -47,7 +46,6 @@ export default function PDFViewerPage() {
 function PdfReader({
   payload,
   document: sourceDocument,
-  bootstrap,
   rendererReady,
   restartBootstrap,
   headerActions,
@@ -60,15 +58,12 @@ function PdfReader({
     sourceDocument,
     payload.settings,
     payload.parsedDocument,
-    bootstrap.updateSettings,
   );
   const {
     currDocName,
     currDocPage,
     currDocPages,
     isPlaybackReady,
-    documentSettings,
-    updateDocumentSettings,
     parsedOverlayEnabled,
     setParsedOverlayEnabled,
   } = pdfState;
@@ -111,6 +106,8 @@ function PdfReader({
               onOpenAudiobook={() => setActiveSidebar((prev) => prev === 'audiobook' ? null : 'audiobook')}
               isSettingsOpen={activeSidebar === 'settings'}
               isAudiobookOpen={activeSidebar === 'audiobook'}
+              onOpenVoice={() => setActiveSidebar((prev) => prev === 'voice' ? null : 'voice')}
+              isVoiceOpen={activeSidebar === 'voice'}
               showAudiobookExport={canExportAudiobook}
               reader={rendererReady ? {
                 contentsOpen: activeSidebar === 'contents',
@@ -194,16 +191,6 @@ function PdfReader({
         isOpen={activeSidebar === 'settings'}
         setIsOpen={(isOpen) => setActiveSidebar((prev) => isOpen ? 'settings' : (prev === 'settings' ? null : prev))}
         documentId={routeDocumentId}
-        language={documentSettings.language ?? 'auto'}
-        detectedLanguage={payload.document.language}
-        onLanguageChange={(language) => {
-          const nextSettings: DocumentSettingsValue = {
-            ...documentSettings,
-            schemaVersion: 1,
-            language,
-          };
-          void updateDocumentSettings(nextSettings);
-        }}
         pdf={{
           parseStatus: 'ready',
           parsedOverlayEnabled,

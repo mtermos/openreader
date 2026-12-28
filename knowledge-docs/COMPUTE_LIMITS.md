@@ -1,7 +1,7 @@
 # Compute Limits
 
-How OpenReader limits user-initiated compute, metered TTS and document intake,
-provider throughput, queued work and worker execution. The contract lives in
+How OpenReader limits compute, metered TTS and document intake, provider
+throughput, queued work and worker execution on the owner's machine. The contract lives in
 `packages/runtime-config/src/compute-limits.ts`; the app side is in
 `src/lib/server/compute-limits/`.
 
@@ -10,7 +10,7 @@ provider throughput, queued work and worker execution. The contract lives in
 Everything shares one policy vocabulary, but each boundary enforces it with the
 smallest correct mechanism:
 
-- **Next.js and SQL** own per-user and site admission, active-work and usage
+- **Next.js and SQLite** own per-user and site admission, active-work and usage
   limits.
 - **The compute worker** owns local execution scheduling and provider-capacity
   coordination. It never reads the application database.
@@ -19,9 +19,13 @@ smallest correct mechanism:
 - **Object storage** decides whether a derived artifact or TTS segment already
   exists.
 
-Every action is configurable in **Settings → Admin → Limits** and through the
-runtime seed JSON. User and provider limits have a direct enabled switch
-(enabled means enforced). Worker safety limits are always enforced.
+OpenReader has one local owner, so the per-user and site usage policies are
+**disabled by default** and have no admin UI. They stay configurable only
+through the `computeLimitPolicies` runtime setting (seed JSON, or a direct
+`PATCH /api/admin/settings`). The admission engine stays in the request path
+and is a no-op for a disabled action. Worker safety limits (queue, execution,
+resources) and provider-capacity limits protect the machine and the upstream
+service, are enabled by default and are always in force.
 
 Constraints:
 
@@ -32,16 +36,12 @@ Constraints:
   addresses and device identifiers reach neither NATS nor the worker.
 - Cached playback, plan creation, alignment and export assembly are never billed
   as TTS characters, and synthesis is never interrupted mid-segment.
-- `maxUploadMb` is a separate request and storage limit, and Better Auth request
+- `maxUploadMb` is a separate request limit, and Better Auth request
   throttling is not a substitute for compute admission.
 
-Limits are per user and per site only. The only IP-based check is the account
-and guest creation cap (`src/lib/server/auth/creation-limits.ts`), which keeps
-rolling counts in `compute_limit_buckets` under scope type `creation_ip` with an
-IP hash labeled separately from session IP hashing. Migration 0027 removed the
-earlier IP and device scopes, and the parser drops any `ip` or
-`anonymous_device` rows still present in a saved policy while keeping its user
-and site values.
+Limits are per user and per site only; there are no IP or device scopes. The
+parser drops any `ip` or `anonymous_device` rows still present in an older saved
+policy while keeping its user and site values.
 
 ## TTS threshold
 
@@ -127,8 +127,8 @@ Validation:
 ## Defaults
 
 The maintained default leaves every operation admission limit and both usage
-allowances disabled; the values are opt-in guardrails for a public or shared
-install. Worker, resource and provider capacity stay enforced.
+allowances disabled; the values below apply only if the owner enables an
+action through the seed. Worker, resource and provider capacity stay enforced.
 
 | Action | User admission windows | User active | Site active | Queue / per-worker |
 | --- | --- | ---: | ---: | --- |
@@ -141,28 +141,21 @@ install. Worker, resource and provider capacity stay enforced.
 | `document_conversion` | 4 / 600 s; 20 / day | 1 | 8 | 50 / 1 |
 | `account_export` | 2 / hour; 4 / day | 1 | 4 | 20 / 1 |
 
-Daily usage allowances, when enabled: `tts_synthesis` 50,000 characters for
-anonymous users and 500,000 for signed-in users; `document_intake` 10 files for
-anonymous users and 100 for signed-in users.
+Daily usage allowances, when enabled: `tts_synthesis` 500,000 characters and
+`document_intake` 100 files for the owner. Usage entries still carry an
+`audience` (`anonymous`, `authenticated` or `all`); the owner is always
+`authenticated`, so the `anonymous` rows are accepted but never apply.
 
 Worker defaults are `maxExecutingPerWorker` 3, one unit each of `cpu_heavy`,
 `model_inference`, `whisper_alignment`, `ffmpeg` and `libreoffice`, and two of
 `archive_io`. Provider defaults are enabled with 3 concurrent requests, 60
 requests and 100,000 characters per minute, and a 30-second maximum wait.
 
-## Admin settings and seed
-
-**Settings → Admin → Limits** has a card per action with its enabled switch and
-numeric controls, worker totals and resources, and provider defaults and
-overrides. It explains that the TTS character value is a soft per-segment
-threshold and that cached audio is free, refuses to save an invalid document
-with one clear error, resets the whole document to defaults, and shows whether
-the value comes from the default, the seed or an admin.
+## Seed
 
 Unknown policy fields fail the complete seed before any setting or provider is
 written, matching the seed's all-or-nothing validation. When the contract
-changes, update `examples/openreader-seed.json`, the environment and admin docs,
-seed parsing and full-key coverage tests, and the client `RuntimeConfig` shape
+changes, update `examples/openreader-seed.json`, seed parsing and full-key coverage tests, and the client `RuntimeConfig` shape
 together. `tests/unit/compute-limit-policy.vitest.spec.ts` checks that the
 example below equals `DEFAULT_COMPUTE_LIMIT_POLICIES`.
 
@@ -319,7 +312,7 @@ Both seed forms must support the complete policy document:
             "maxQueued": 50,
             "maxConcurrentPerWorker": 1,
             "maxQueueAgeSeconds": 600,
-            "resources": { "cpu_heavy": 1, "libreoffice": 1 }
+            "resources": { "libreoffice": 1 }
           }
         },
         "account_export": {
@@ -404,8 +397,7 @@ from `maxExecutingPerWorker`. There is no `COMPUTE_JOB_CONCURRENCY` variable.
 
 ## SQL data model
 
-SQLite and PostgreSQL express the same constraints and indexes
-(`packages/database/src/schema_{sqlite,postgres}.ts`).
+Tables live in `packages/database/src/schema_sqlite.ts`.
 
 ### `compute_limit_admissions`
 
@@ -417,8 +409,8 @@ through which the worker consumes metered usage.
 | --- | --- |
 | `id` | Opaque UUID, safe to place in a job or session |
 | `request_key` | Idempotency identity chosen by the action |
-| `user_id` | Better Auth user (including anonymous), cascade delete |
-| `is_anonymous` | Audience snapshot for later worker-originated usage |
+| `user_id` | Better Auth user, cascade delete |
+| `is_anonymous` | Audience snapshot for later worker-originated usage (always false for the owner) |
 | `action` | A `ComputeAction` |
 | `state` | `reserved`, `active`, `finished` or `cancelled` (check constraint) |
 | `operation_id` | Worker operation once created (indexed for terminal callbacks) |
@@ -452,8 +444,7 @@ released; the start window keeps counting the attempt.
 
 Atomic fixed-window counters and active gauges, keyed by
 `(scope_type, scope_key, action, metric, window_start)`, with `window_end`,
-non-negative `used` and `updated_at`. Scope types are `user`, `site` and
-`creation_ip`; metrics are `starts`, `characters`, `input_bytes`, `files` and
+non-negative `used` and `updated_at`. Scope types are `user` and `site`; metrics are `starts`, `characters`, `input_bytes`, `files` and
 `active`. Active gauges use `window_start = window_end = 0`. Index
 `(window_end, metric)` serves pruning.
 
@@ -487,8 +478,8 @@ so genuinely regenerated audio is charged again. Document intake uses
 
 Usage is consumed once, immediately before the provider call; there is no
 reserve, commit or refund. A failed or cancelled provider request costs at most
-one segment. Add refunds to the event lifecycle only if production shows those
-charges are materially unfair.
+one segment. Add refunds to the event lifecycle only if those charges prove materially
+unfair.
 
 ## Admission flow
 
@@ -557,8 +548,7 @@ Denials take two shapes. Admission (rate or active work) fails operation
 creation with `ComputeAdmissionLimitedError`: HTTP 429,
 `COMPUTE_ADMISSION_RATE_LIMITED`, `details.retryAfterMs`. A character-usage
 denial at an uncached segment stops the run with `stopReason: 'usage_limit'`
-and `lastError` `COMPUTE_USAGE_LIMIT_REACHED` (or the account or guest storage
-limit code), reported through the existing SSE snapshots and as export state
+and `lastError` `COMPUTE_USAGE_LIMIT_REACHED`, reported through the existing SSE snapshots and as export state
 `usage_limited`. The player stays available so cached audio can be played and
 sought: the worker records the stop without replacing the player or discarding
 the timeline, and starts no new sessions or continuations while the bucket is
@@ -601,10 +591,17 @@ scale with the number and size of workers.
 | `tts_playback_document` | background | provider capacity, leaving one request for interactive playback |
 | `tts_playback_plan` | foreground | object I/O |
 | `pdf_layout` | foreground | model inference, CPU, memory |
-| `document_conversion` | foreground | LibreOffice, CPU, memory |
+| `document_conversion` | foreground | LibreOffice, memory |
 | `tts_playback_export` | foreground | FFmpeg, object I/O |
 | `account_export` | background | archive and object I/O |
 | `document_preview` | background | CPU rendering, object I/O |
+
+`pdf_layout` and `document_preview` share the one `cpu_heavy` unit, so they run
+one at a time. A Word conversion does not take it: LibreOffice mostly waits on its
+own start-up, and can take a minute on a busy computer, which opening a PDF must
+not wait for. Conversions still run one at a time (`libreoffice`). They reuse one
+LibreOffice profile, `docstore/libreoffice-profile`; after a failed conversion the
+worker deletes it and uses a new profile per conversion until it restarts.
 
 A job whose resource profile changes takes a scoped scheduler lease around the
 expensive phase: provider synthesis and Whisper alignment are separate, and
@@ -646,8 +643,8 @@ cancellation settles the shared operation.
 
 ## Provider throughput
 
-Provider limits protect an external service; the daily allowance protects site
-spend and fairness. The worker resolves the effective provider, then applies the
+Provider limits protect an external service (or a single-request local
+server); the optional daily allowance caps spend. The worker resolves the effective provider, then applies the
 default or override policy before the upstream call:
 
 - `maxConcurrent` is a lease renewed every 30 seconds while the request runs, so
@@ -668,10 +665,10 @@ server.
 
 ## Status, errors and observability
 
-The signed-in user's TTS allowance is part of the account read model
+The owner's TTS allowance is part of the account read model
 (`src/lib/server/api/me.ts`). It shows only that user's policies and usage, with
 an explicit enabled state and a nullable limit rather than placeholder maximums,
-and never scope keys, other users or provider details.
+and never scope keys or provider details.
 
 Rejections use `application/problem+json`: `429` for user, provider or site
 limits, `409` only for genuine identity conflicts, `503` when enforcement or
@@ -689,5 +686,5 @@ buckets, repairs active gauges from live admissions, and reports counts without
 identifiers.
 
 Account export includes sanitized user-scoped admission and usage history and no
-site bucket identities. User deletion cascades admissions and events and removes
-the user's bucket rows; site buckets are retention-owned.
+site bucket identities. There is no account deletion; user and site buckets are
+retention-owned.

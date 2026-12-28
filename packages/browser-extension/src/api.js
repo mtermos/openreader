@@ -5,10 +5,9 @@ import { DESKTOP_PROTOCOL, desktopReaderPath } from '../../../desktop/src/protoc
 export const CONNECTION_STORAGE_KEY = 'openreaderConnection';
 export const SAVE_SCOPES = ['documents:read', 'documents:write'];
 export const READER_SCOPES = EXTENSION_READER_SCOPES;
-export const DEFAULT_ORIGIN = 'https://openreader.richardr.dev';
+export const DEFAULT_ORIGIN = 'http://127.0.0.1:3003';
 export const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 export const CALLBACK_PATH = EXTENSION_RETURN_PATH;
-export const EXTENSION_CLIENT_ID = DEFAULT_ORIGIN + '/oauth/browser-extension.json';
 
 export function connectionScopes(scopeSelection, enableReader) {
   // A legacy instance approves every requested scope. Never include playback
@@ -114,6 +113,15 @@ export function hostPermission(origin) {
   return url.protocol + '//' + url.hostname + '/*';
 }
 
+/** The same local app under its other name: localhost and 127.0.0.1 share a port. */
+export function localAlias(origin) {
+  const url = new URL(origin);
+  const other = { localhost: '127.0.0.1', '127.0.0.1': 'localhost' }[url.hostname];
+  if (url.protocol !== 'http:' || !other) return null;
+  url.hostname = other;
+  return url.origin;
+}
+
 export class ApiError extends Error {
   constructor(status, body) {
     super(body?.error?.message || body?.error_description || 'OpenReader returned HTTP ' + status + '.');
@@ -139,8 +147,16 @@ export async function request(origin, url, { accessToken, json, form, method, si
   return body;
 }
 
-export async function discover(origin) {
-  const protectedResource = await request(origin, '/.well-known/oauth-protected-resource/api/v1');
+export async function discover(entered) {
+  let origin = entered;
+  let protectedResource = await request(origin, '/.well-known/oauth-protected-resource/api/v1');
+  // OAuth is bound to the one address in BASE_URL. Follow it only between the
+  // two local names, and require that address to describe itself.
+  const alias = localAlias(origin);
+  if (alias && protectedResource.resource === alias + '/api/v1') {
+    origin = alias;
+    protectedResource = await request(origin, '/.well-known/oauth-protected-resource/api/v1');
+  }
   const resource = origin + '/api/v1';
   if (protectedResource.resource !== resource ||
       !protectedResource.authorization_servers?.includes(origin + '/api/auth')) {
@@ -151,12 +167,11 @@ export async function discover(origin) {
     throw new Error('This OpenReader instance doesn’t advertise browser sign-in.');
   }
   return {
-    resource, token: instanceUrl(meta.token_endpoint, origin),
+    origin, resource, token: instanceUrl(meta.token_endpoint, origin),
     scopeSelection: protectedResource.openreader_scope_selection_supported === true,
     desktopApproval: protectedResource.openreader_desktop_protocol === DESKTOP_PROTOCOL,
     authorize: instanceUrl(meta.authorization_endpoint, origin),
     device: meta.device_authorization_endpoint && instanceUrl(meta.device_authorization_endpoint, origin),
-    cimd: meta.client_id_metadata_document_supported === true,
     registration: meta.registration_endpoint && instanceUrl(meta.registration_endpoint, origin),
   };
 }

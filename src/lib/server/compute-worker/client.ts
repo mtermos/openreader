@@ -44,8 +44,17 @@ import type {
   ReaderPresence,
   ReaderAnswer,
   ReaderOutcomeReport,
+  TranslationRequest,
+  TranslatorDownloading,
+  DocumentTranslationRequest,
+  DocumentTranslationSubject,
+  DocumentTranslationStatus,
 } from './protocol';
 import { WORKER_STORAGE_TIMEOUT_MS } from './protocol';
+
+export type BuiltinTranslationResult =
+  | { ok: true; translation: string }
+  | { ok: false; downloading: Omit<TranslatorDownloading, 'error' | 'code'> };
 
 export type TtsVoicePreviewResult =
   | { ok: true; audio: ArrayBuffer }
@@ -57,6 +66,7 @@ class WorkerHttpError extends Error {
     readonly status: number,
     readonly retryAfterMs: number | null = null,
     readonly code: string | null = null,
+    readonly detail: unknown = null,
   ) {
     super(message);
     this.name = 'WorkerHttpError';
@@ -122,9 +132,9 @@ export function getComputeWorkerConfigFromEnv(): { baseUrl: string; token: strin
   };
 }
 
+/** The browser reaches the embedded worker at the same loopback address as the app. */
 export function getComputeWorkerPublicBaseUrl(): string {
-  const publicUrl = process.env.COMPUTE_WORKER_PUBLIC_URL?.trim();
-  return normalizeWorkerBaseUrl(publicUrl || readRequiredEnv('COMPUTE_WORKER_URL'));
+  return normalizeWorkerBaseUrl(readRequiredEnv('COMPUTE_WORKER_URL'));
 }
 
 export function isComputeWorkerAvailable(): boolean {
@@ -173,16 +183,6 @@ export class ComputeWorkerClient {
     return this.requestJson('POST', '/v1/maintenance/jobs', input, { signal: AbortSignal.timeout(10_000) });
   }
 
-  createEmailDeliveryOperation(input: {
-    deliveryId: string;
-    purpose: 'email_verification' | 'password_reset' | 'admin_test';
-    envelopeCiphertext: string;
-    envelopeIv: string;
-    expiresAt: number;
-  }): Promise<ComputeOperation> {
-    return this.requestJson('POST', '/v1/email-deliveries/jobs', input);
-  }
-
   getModelStatus(model: DownloadableModel): Promise<ModelStatus> {
     return this.requestJson('GET', `/v1/models/${model}`);
   }
@@ -197,6 +197,43 @@ export class ComputeWorkerClient {
 
   async removeModel(model: DownloadableModel): Promise<void> {
     await this.requestJson('DELETE', `/v1/models/${model}`);
+  }
+
+  /** Starts a translated copy of a document, or joins the one already being made. */
+  createDocumentTranslation(input: DocumentTranslationRequest): Promise<ComputeOperation> {
+    return this.requestJson('POST', '/v1/translations/documents', input);
+  }
+
+  getDocumentTranslation(input: DocumentTranslationSubject): Promise<DocumentTranslationStatus> {
+    return this.requestJson('POST', '/v1/translations/documents/status', input);
+  }
+
+  cancelDocumentTranslation(input: DocumentTranslationSubject): Promise<{ cancelled: boolean }> {
+    return this.requestJson('POST', '/v1/translations/documents/cancel', input);
+  }
+
+  /**
+   * Translates with the worker's built-in offline models. While a first use
+   * still downloads them the worker answers 503 with the download's progress,
+   * which is returned here instead of thrown.
+   */
+  async translateBuiltin(input: TranslationRequest, init?: { signal?: AbortSignal }): Promise<BuiltinTranslationResult> {
+    try {
+      const { translation } = await this.requestJson<{ translation: string }>('POST', '/v1/translations', input, init);
+      return { ok: true, translation };
+    } catch (error) {
+      if (error instanceof WorkerHttpError && error.status === 503 && error.code === 'TRANSLATOR_DOWNLOADING') {
+        const detail = error.detail as Partial<TranslatorDownloading> | null;
+        return {
+          ok: false,
+          downloading: {
+            downloadedBytes: Number(detail?.downloadedBytes) || 0,
+            totalBytes: Number(detail?.totalBytes) || 0,
+          },
+        };
+      }
+      throw error;
+    }
   }
 
   resolvePdfLayout(input: PdfLayoutResolveRequest): Promise<PdfLayoutResolution> {
@@ -519,6 +556,7 @@ export class ComputeWorkerClient {
         response.status,
         parseRetryAfterMs(response.headers.get('retry-after')),
         parseErrorCode(detail),
+        parseDetail(detail),
       );
     }
     if (response.status === 204) return undefined as T;
@@ -527,13 +565,17 @@ export class ComputeWorkerClient {
   }
 }
 
-function parseErrorCode(detail: string): string | null {
+function parseDetail(detail: string): unknown {
   try {
-    const code = (JSON.parse(detail) as { code?: unknown } | null)?.code;
-    return typeof code === 'string' ? code : null;
+    return JSON.parse(detail) as unknown;
   } catch {
     return null;
   }
+}
+
+function parseErrorCode(detail: string): string | null {
+  const code = (parseDetail(detail) as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : null;
 }
 
 let client: ComputeWorkerClient | null = null;

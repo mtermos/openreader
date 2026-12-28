@@ -8,34 +8,24 @@ import { useTTS } from '@/contexts/TTSContext';
 import { ReaderSidebarShell } from '@/components/reader/ReaderSidebarShell';
 import {
   Section,
-  Select,
   ToggleRow,
 } from '@/components/ui';
 import {
   EyeIcon,
 } from '@/components/icons/Icons';
-import { usePlanChangeConfirm } from '@/components/PlanChangeConfirm';
+import { BookLanguagePicker } from '@/components/player/BookLanguagePicker';
 import { DocumentStorageSection } from '@/components/documents/DocumentStorageSection';
 import type { PdfParseStatus } from '@/types/parsed-pdf';
 import type { ReaderBootstrapRestart } from '@/types/reader-bootstrap';
-import { getLanguageDisplayName, getTtsLanguageCompatibilityWarnings } from '@openreader/tts/language';
-import { READER_LANGUAGES } from '@/lib/shared/reader-languages';
+import { getTtsLanguageCompatibilityWarnings } from '@openreader/tts/language';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 
-const DOCUMENT_LANGUAGE_OPTIONS = [
-  { value: 'auto', labelKey: 'automaticLanguage' as const },
-  ...READER_LANGUAGES.map((language) => ({ value: language.value, label: language.label })),
-];
-
-export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, language, detectedLanguage, onLanguageChange, pdf }: {
+export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, pdf }: {
   isOpen: boolean,
   setIsOpen: (isOpen: boolean) => void,
   documentId?: string,
   epub?: boolean,
   html?: boolean,
-  language?: string,
-  detectedLanguage?: string | null,
-  onLanguageChange?: (language: string) => void,
   pdf?: {
     parseStatus: PdfParseStatus | null;
     parsedOverlayEnabled: boolean;
@@ -47,25 +37,17 @@ export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, la
     ttsModel,
     providerType,
   } = useConfig();
-  const { voice } = useTTS();
+  const { voice, documentLanguage, detectedDocumentLanguage } = useTTS();
   const { presentation } = useReaderAppearance();
   const languageWarnings = getTtsLanguageCompatibilityWarnings({
     model: ttsModel,
     providerType,
     voice,
-    configuredLanguage: language,
-    documentLanguage: detectedLanguage,
+    configuredLanguage: documentLanguage,
+    documentLanguage: detectedDocumentLanguage,
   });
   const isPdfMode = !epub && !html && !!pdf;
-  const { confirmPlanChange, planChangeDialog } = usePlanChangeConfirm();
   const { text } = useInterfaceLanguage();
-  const languageOptions = DOCUMENT_LANGUAGE_OPTIONS.map((option) => (
-    'labelKey' in option ? { value: option.value, label: text(option.labelKey) } : option
-  ));
-  const selectedLanguage = languageOptions.find((option) => option.value === language)
-    ?? (language && language !== 'auto'
-      ? { value: language, label: getLanguageDisplayName(language) }
-      : languageOptions[0]!);
 
   return (
     <ReaderSidebarShell
@@ -77,33 +59,12 @@ export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, la
       panelClassName="w-full sm:w-120"
     >
       <div className="space-y-5">
-        {language && onLanguageChange ? (
-          <Section title={text('language')} variant="group">
-            <div className="space-y-1.5">
-              <Select
-                value={selectedLanguage}
-                onChange={(option) => {
-                  if (option.value === selectedLanguage.value) return;
-                  confirmPlanChange({
-                    setting: 'the document language',
-                    apply: () => onLanguageChange(option.value),
-                  });
-                }}
-                options={languageOptions}
-              />
-              {language === 'auto' && detectedLanguage ? (
-                <p className="text-xs text-soft">
-                  {text('detectedLanguage')}: {getLanguageDisplayName(detectedLanguage)}
-                </p>
-              ) : null}
-              {languageWarnings.map((warning) => (
-                <p key={warning} className="text-xs text-warning">
-                  {warning}
-                </p>
-              ))}
-            </div>
-          </Section>
-        ) : null}
+        <Section title={text('language')} variant="group">
+          <BookLanguagePicker />
+          {languageWarnings.map((warning) => (
+            <p key={warning} className="mt-1.5 text-xs text-warning">{warning}</p>
+          ))}
+        </Section>
 
         <ReaderAppearanceSettings scope="book" showTypography={!isPdfMode || !presentation.showsLayout} />
 
@@ -122,7 +83,6 @@ export function DocumentSettings({ isOpen, setIsOpen, documentId, epub, html, la
           </Section>
         )}
       </div>
-      {planChangeDialog}
     </ReaderSidebarShell>
   );
 }

@@ -7,7 +7,6 @@ import { queryKeys } from '@/lib/client/query-keys';
 import { useAuthSession } from '@/hooks/useAuthSession';
 
 export interface RateLimitStatus {
-  storageLimit?: string;
   allowed: boolean;
   currentCount: number;
   limit: number | null;
@@ -17,16 +16,9 @@ export interface RateLimitStatus {
   enabled: boolean;
 }
 
-export interface OidcAuthPublicConfig {
-  providerId: string;
-  providerName: string;
-}
-
 interface AuthRateLimitContextType {
   // Auth Config
   authBaseUrl: string | null;
-  githubAuthEnabled: boolean;
-  oidcAuth: OidcAuthPublicConfig | null;
 
   // Rate Limit
   status: RateLimitStatus | null;
@@ -48,8 +40,8 @@ export function useAuthRateLimit(): AuthRateLimitContextType {
 }
 
 export function useAuthConfig() {
-  const { authBaseUrl, githubAuthEnabled, oidcAuth } = useAuthRateLimit();
-  return { baseUrl: authBaseUrl, githubAuthEnabled, oidcAuth };
+  const { authBaseUrl } = useAuthRateLimit();
+  return { baseUrl: authBaseUrl };
 }
 
 function calculateTimeUntilReset(resetTimeMs: number): string {
@@ -89,7 +81,6 @@ function parseRateLimitStatus(raw: unknown): RateLimitStatus | null {
     resetTimeMs: coerceTimestampMs(data.resetTimeMs ?? data.resetTime, nextUtcMidnightTimestampMs()),
     userType,
     enabled: data.enabled === true,
-    ...(typeof data.storageLimit === 'string' ? { storageLimit: data.storageLimit } : {}),
   };
 }
 
@@ -108,15 +99,11 @@ export function formatCharCount(count: number): string {
 interface AuthRateLimitProviderProps {
   children: ReactNode;
   authBaseUrl: string | null;
-  githubAuthEnabled: boolean;
-  oidcAuth: OidcAuthPublicConfig | null;
 }
 
 export function AuthRateLimitProvider({
   children,
   authBaseUrl,
-  githubAuthEnabled,
-  oidcAuth,
 }: AuthRateLimitProviderProps) {
   const { data: session } = useAuthSession();
   // Scope the rate-limit cache per session so a previous user's quota cannot be
@@ -159,13 +146,11 @@ export function AuthRateLimitProvider({
   }, [refetch]);
 
   const timeUntilReset = status ? calculateTimeUntilReset(status.resetTimeMs) : '';
-  const isAtLimit = Boolean(status?.storageLimit) || (status?.enabled === true
+  const isAtLimit = (status?.enabled === true
     && ((status.remainingChars !== null && status.remainingChars <= 0) || !status.allowed));
 
   const contextValue: AuthRateLimitContextType = {
     authBaseUrl,
-    githubAuthEnabled,
-    oidcAuth,
     status,
     loading,
     error,

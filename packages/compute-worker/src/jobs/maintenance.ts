@@ -41,7 +41,7 @@ export function createMaintenanceHandler(input: {
     };
     const attempt = async (run: () => Promise<void>, phase: string): Promise<boolean> => {
       // Object deletion and the SQL completions are idempotent. Short transient
-      // outages should not turn an entire selected page into stranded accounts.
+      // outages should not strand a whole page of items.
       for (let retry = 0; ; retry++) {
         await assertActive();
         try { await run(); return true; }
@@ -86,42 +86,7 @@ export function createMaintenanceHandler(input: {
       return { summary: `Repaired storage usage for ${completed} user(s)`, completed, failed };
     }
 
-    const deleteAccounts = async (claim: boolean) => {
-      let after: string | null = null;
-      do {
-        await assertActive();
-        const { userIds }: { userIds: string[] } = claim
-          ? await database<{ userIds: string[] }>({ action: 'claim-users', after, idleBefore: request.idleBefore })
-          : { userIds: request.userIds ?? [] };
-        if (!userIds.length) break;
-        for (const userId of userIds) {
-          if (await attempt(async () => {
-            await clearUserStorage(userId);
-            await assertActive();
-            await database({ action: 'finalize-user', userId });
-          }, 'Deleting accounts')) completed++;
-          await report('Deleting accounts');
-        }
-        after = userIds.at(-1)!;
-      } while (claim);
-    };
-
-    if (request.task === 'delete-users' || request.task === 'expire-anonymous-users') {
-      await deleteAccounts(request.task === 'expire-anonymous-users');
-      return { summary: `Deleted ${completed} account(s); ${failed} failed`, completed, failed };
-    }
-
     if (request.task === 'retry-storage-cleanups') {
-      // Without an idle cutoff the claim only finds accounts already marked for
-      // deletion. A failed claim must not keep queued storage cleanup waiting.
-      try { await deleteAccounts(true); }
-      catch (error) {
-        await assertActive();
-        failed++;
-        // The cleanup loop's next progress report carries this failure.
-        input.logger.warn({ task: request.task, phase: 'Deleting accounts', error: String(error) }, 'maintenance.item_failed');
-      }
-      const accounts = completed;
       let after: string | null = null;
       for (;;) {
         const page: { rows: CleanupRow[]; after: string | null; done: boolean } = await database({ action: 'cleanup-next', after });
@@ -142,7 +107,7 @@ export function createMaintenanceHandler(input: {
         }
         after = page.after;
       }
-      return { summary: `Deleted ${accounts} pending account(s), cleared ${completed - accounts} storage scope(s); ${failed} failed`, completed, failed };
+      return { summary: `Cleared ${completed} storage scope(s); ${failed} failed`, completed, failed };
     }
 
     if (request.task === 'cleanup-temp-uploads') {

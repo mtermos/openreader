@@ -6,19 +6,19 @@ import { AdvancedSettingsGroup } from './AdvancedSettings';
 import { TextCursorIcon } from '@/components/icons/Icons';
 import { TTS_SEGMENT_MAX_BLOCK_LENGTH_MIN, TTS_SEGMENT_MAX_BLOCK_LENGTH_MAX, TTS_SEGMENT_MAX_BLOCK_LENGTH_STEP } from '@/types/config';
 
-const presets = [150, 300, 450, 600, 900, 1200];
+const presets = [50, 75, 100, 150, 300, 450, 600, 900, 1200];
 
 export function MaxSegmentLengthControl({ value, onChange, overridden = false, onReset }: {
   value: number; onChange: (value: number) => void; overridden?: boolean; onReset?: () => void;
 }) {
   const [editingCustom, setEditingCustom] = useState(false);
   const options: Array<{ value: number | 'custom'; label: string }> = [
-    ...presets.map(value => ({ value, label: `${value} characters` })),
+    ...presets.map(value => ({ value, label: value === TTS_SEGMENT_MAX_BLOCK_LENGTH_MIN ? `${value} characters (about one sentence)` : `${value} characters` })),
     { value: 'custom', label: presets.includes(value) ? 'Custom…' : `${value} characters` },
   ];
   return <AdvancedSettingsGroup title="Narration segments">
     <SettingRow label="Max segment length" icon={<TextCursorIcon />} controlClassName="w-40 max-w-[48%]"
-      info="The longest passage narrated as one segment. Changing it rebuilds the narration plan."
+      info="The longest passage narrated and highlighted as one segment. Shorter segments highlight less text at a time. Changing it rebuilds the narration plan."
       labelAction={overridden && onReset ? <ResetButton label="Use app default for max segment length" onClick={onReset} /> : null}>
       <div className="space-y-2">
         <Select aria-label="Max segment length" value={options.find(option => option.value === value) ?? options.at(-1)} options={options}

@@ -6,6 +6,9 @@ import { nanos } from '@nats-io/transport-node';
  * KV.keys() leaves its ordered consumer alive for five minutes, including
  * when the result is empty. Maintenance scans can exhaust the server's
  * consumer limit long before that. Own and delete the scan consumer instead.
+ * It keeps its state in memory: a file-backed consumer leaves a directory that
+ * Windows cannot remove while the server still holds it open, so the delete,
+ * and the scan with it, fails.
  */
 export async function* listKvKeys(input: {
   js: JetStreamClient;
@@ -23,6 +26,7 @@ export async function* listKvKeys(input: {
     ack_policy: AckPolicy.None,
     replay_policy: ReplayPolicy.Instant,
     headers_only: true,
+    mem_storage: true,
     inactive_threshold: nanos(30_000),
   });
   try {

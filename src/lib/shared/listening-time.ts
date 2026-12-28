@@ -1,3 +1,5 @@
+import type { InterfaceLanguage } from '@/lib/shared/interface-language';
+
 type CachedSegment = {
   startMs: number;
   endMs: number;
@@ -25,12 +27,18 @@ export function cachedListeningRemainingMs(segments: readonly CachedSegment[], p
 }
 
 /** A short library label, or null when there is no cached audio left to hear. */
-export function formatListeningRemaining(ms: number | null | undefined): string | null {
+export function formatListeningRemaining(ms: number | null | undefined, language: InterfaceLanguage): string | null {
   if (ms == null || !Number.isFinite(ms) || ms <= 0) return null;
   const minutes = Math.round(ms / 60_000);
-  if (minutes < 1) return '<1 min left';
-  if (minutes < 60) return `${minutes} min left`;
+  if (language === 'ar') {
+    if (minutes < 1) return 'بقي أقل من دقيقة';
+    const hours = Math.floor(minutes / 60);
+    return `بقي ${[hours > 0 ? `${hours} س` : null, minutes % 60 > 0 ? `${minutes % 60} د` : null].filter(Boolean).join(' ')}`;
+  }
+  const left = language === 'fr' ? (time: string) => `Reste ${time}` : (time: string) => `${time} left`;
+  if (minutes < 1) return language === 'fr' ? 'Moins de 1 min restante' : '<1 min left';
+  if (minutes < 60) return left(`${minutes} min`);
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest === 0 ? `${hours} h left` : `${hours} h ${rest} min left`;
+  return left(rest === 0 ? `${hours} h` : `${hours} h ${rest} min`);
 }

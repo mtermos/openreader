@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Assembles the runtime the desktop app bundles into desktop/stage/runtime, for
-// this machine's platform and architecture. It is the Docker image's layout (the
-// standalone Next.js app plus the deployed bootstrap and worker) with Node.js,
-// NATS, SeaweedFS and ffmpeg beside it:
+// this machine's platform and architecture: the standalone Next.js app plus the
+// deployed bootstrap and worker, with Node.js, NATS, SeaweedFS and ffmpeg beside it:
 //
 //   node/                      node (node.exe) and its LICENSE
 //   app/                       .next/standalone, .next/static, public
@@ -132,7 +131,6 @@ function stageApp() {
 }
 
 function stageDeployments() {
-  // The same deployments the Docker image ships.
   run('pnpm', ['--config.inject-workspace-packages=true', '--filter', '@openreader/bootstrap', 'deploy', path.join(runtimeDir, 'bootstrap')], { cwd: repoRoot });
   run('pnpm', ['--dir', path.join(runtimeDir, 'bootstrap'), 'rebuild', 'better-sqlite3'], { cwd: repoRoot });
   if (!fs.existsSync(path.join(repoRoot, 'packages', 'compute-worker', 'dist', 'server.js'))) {

@@ -2,137 +2,118 @@
 
 ## Decision
 
-The compute worker has no application-database access. The Next.js
-application is the only owner of users, sessions, admin configuration and
-encrypted TTS provider credentials. When a worker begins a TTS generation job,
-it resolves the requested provider through one authenticated credential-broker
-endpoint owned by the application.
+The Next.js application owns the owner's session, SQL (SQLite), admin
+configuration and encrypted TTS provider credentials. The compute worker has no
+database access. When it needs a provider or one of a few bounded SQL steps, it
+calls authenticated app-owned broker routes under `/api/internal/compute/`.
 
 - one app-owned provider resolver;
-- one worker-to-app credential-broker contract;
-- no worker database resolver or database fallback;
-- no provider credentials in NATS jobs, operation state, events, logs, or
+- one worker-to-app broker contract;
+- no worker database resolver or fallback;
+- no provider credentials in NATS jobs, operation state, events, logs or
   artifacts;
-- no `POSTGRES_URL`, SQLite database path, or `AUTH_SECRET` in the standalone
-  worker environment;
+- no `SQLITE_DB_PATH`, `AUTH_SECRET` or `DESKTOP_LAUNCH_TOKEN` in the worker
+  environment (`embeddedServiceEnv` in `packages/bootstrap/src/runtime-secrets.mjs`);
 - no `@openreader/database` or `drizzle-orm` dependency in the compute-worker
-  package.
+  package (`pnpm check:compute-boundary`).
 
-Provider credentials stored by v4 stay encrypted and decrypted by the app with
-`AUTH_SECRET`. Moving provider encryption to a second at-rest key would need a
-migration for existing installations and is not planned.
+Provider credentials are encrypted at rest with `AUTH_SECRET`. A second at-rest
+key would need a migration of existing rows and is not planned.
 
 ## Constraints
 
 - Never send provider credentials in a NATS job, even as an encrypted blob.
-- Never give the worker a database role, even read-only.
+- Never give the worker a database connection, even read-only.
 - The worker calls TTS providers directly; synthesis is not proxied through
   Next.js.
-- No application-layer encryption on top of HTTPS: transport encryption and
-  authenticated endpoints own in-transit protection.
-- No second provider-at-rest key without a complete v4 data migration.
+- No application-layer encryption on top of the transport: everything runs on
+  loopback, and authenticated endpoints own access.
 
 ---
 
 ## Authentication Boundaries
 
-There are six explicit request boundaries. A credential valid at one boundary
-must not be reused by a browser at another boundary. The fifth exists only in
-the desktop app (`knowledge-docs/DESKTOP_SINGLE_OWNER.md`).
+There are six request boundaries. A credential valid at one must never be
+accepted at another.
 
-| Boundary | Authentication | Authorization purpose |
-| --- | --- | --- |
-| Browser to Next.js | Better Auth session/cookie | User identity, document ownership, admin access, quota decisions |
-| Next.js to compute worker | `COMPUTE_WORKER_TOKEN` bearer token | Create, inspect, update, and clean up worker operations |
-| Browser to worker audio and reader stream | Short-lived `TTS_PLAYBACK_TOKEN_SECRET` HMAC token, signed over a different message for each so neither passes as the other | Audio: read one playback session scoped to one user and document. Reader stream (one-minute token): open one reader tab's command stream for one user; Next.js issues it only while a connected app can see the reader, and the worker ends each stream after five minutes so the session is checked again |
-| Compute worker to Next.js broker | `COMPUTE_CREDENTIAL_BROKER_TOKEN` bearer token | Resolve one enabled TTS provider, and run the bounded SQL steps the worker needs (below) |
-| Desktop shell to Next.js | Per-launch `DESKTOP_LAUNCH_TOKEN` bearer token | Obtain one boundary-1 session for the single desktop owner |
-| External app to Next.js v1 | Scoped OAuth access token with the instance's `/api/v1` audience | User-approved library and audiobook operations only; no private/admin or worker access |
+| # | Boundary | Authentication | Purpose |
+| --- | --- | --- | --- |
+| 1 | Browser to Next.js | Better Auth session cookie for the local owner | Identity, document ownership, admin access |
+| 2 | Next.js to compute worker | `COMPUTE_WORKER_TOKEN` bearer token | Create, inspect, update and clean up worker operations |
+| 3 | Client to worker audio, operation events and reader stream | Short-lived HMAC tickets signed with `TTS_PLAYBACK_TOKEN_SECRET`, over a different message per purpose | Audio: one playback session for one user and document. Operation events: one operation. Reader stream (one minute): one reader tab's command stream, issued only while a connected app can see the reader; the worker ends each stream after five minutes so the session is checked again |
+| 4 | Compute worker to Next.js broker | `COMPUTE_CREDENTIAL_BROKER_TOKEN` bearer token | Resolve one enabled provider, and run the bounded SQL steps the worker needs |
+| 5 | Desktop shell to Next.js | Per-launch `DESKTOP_LAUNCH_TOKEN` bearer token | Obtain one boundary-1 session for the owner; absent outside the desktop app |
+| 6 | Connected apps to Next.js v1 | Scoped OAuth access token for this instance's `/api/v1` | Approved library, audio and reader operations only |
 
-The compute-worker bearer token and credential-broker bearer token are
-deliberately separate. The direction, receiving service, and permitted actions
-are different. Neither token is ever returned to the browser.
+The worker token and the broker token are deliberately separate: direction,
+receiving service and permitted actions differ. Neither is ever returned to a
+browser. Bootstrap generates both per start when unset.
 
-### Desktop shell to Next.js
+### 1. Browser to Next.js: the local owner
 
-Only the desktop app sets `DESKTOP_LAUNCH_TOKEN`: the shell generates 32 random
-bytes per launch and keeps them in memory and in the app process environment.
-When it is unset, the Better Auth plugin that serves
-`POST /api/auth/desktop/session` is not registered and the path returns 404.
+There is no sign-in form. A browser on this computer gets the owner's session
+by opening the app: `GET /api/auth/local/session` checks that `Host` names this
+app on a loopback address (DNS-rebinding defence) and that Fetch Metadata, when
+sent, shows a same-origin or typed top-level navigation (CSRF defence), then
+creates an ordinary Better Auth session. The server listens on `127.0.0.1`
+only. Details, and the accepted trade-off that any local process reaching the
+port can act as the owner, are in `LOCAL_OWNER.md`.
 
-The exchange compares the bearer token in constant time, refuses any request
-carrying `Origin` or `Sec-Fetch-Site` (the shell calls it from its main process;
-a browser page always sends one of them), and answers every failure with a bare
-401. Rejections are logged with a reason code, never the token. The first
-successful exchange creates the owner in one transaction (no credential
-account, managed admin grant, `desktopOwner` record, `initialAdminBootstrapped`
-marker, sign-ups closed, guest sessions off). Every exchange then creates a
-Better Auth session for that recorded owner only, through Better Auth's own
-session and cookie code; it never creates a second user or adopts an existing
-account. After the exchange the desktop app runs on boundaries 1–4 unchanged.
+Before creating a worker operation, Next.js still:
 
-The token is never forwarded to the embedded worker, NATS or SeaweedFS, and
-never appears in a browser response, URL, log or the database.
+- resolves the session;
+- authorizes access to the requested document and storage user;
+- validates playback settings and provider selection;
+- applies feature and compute-limit policy;
+- constructs canonical operation and playback identities.
 
-### Browser to Next.js
+The broker does not replace this. It is reachable only after a job has already
+been accepted through an app-authorized path.
 
-Next.js remains the authenticated control plane. Before creating a worker
-operation, it must continue to:
+Better Auth accepts `BASE_URL`'s origin plus each origin in
+`AUTH_TRUSTED_ORIGINS` (for example `localhost` beside `127.0.0.1`).
+`trustedOriginsFromEnv` in `src/lib/shared/urls.ts` owns that list; Better Auth
+and the Maintenance address check both read it. Links the app hands out
+(audiobook links, connected-app addresses, `webUrl`) use `BASE_URL`.
 
-- resolve the Better Auth session;
-- authorize access to the requested document and storage user;
-- validate playback settings and provider selection;
-- apply signup, admin, feature, and quota policy;
-- construct canonical operation and playback identities.
+### 2. Next.js to compute worker
 
-The broker does not replace user authorization. It is reachable only after a
-job has already been accepted through an app-authorized path.
+`COMPUTE_WORKER_TOKEN` protects every worker control route except health checks
+and the browser-reachable routes (playback audio, operation events, the reader
+command stream), which take their own signed tickets. The app sends it only in
+the `Authorization` header. It must never appear in browser responses, playback
+URLs, operation bodies, NATS payloads or logs.
 
-Sign-in accepts `BASE_URL`'s origin plus each origin in `AUTH_TRUSTED_ORIGINS`
-(for example localhost beside a LAN address). `trustedOriginsFromEnv` in
-`src/lib/shared/urls.ts` is the one owner of that list; Better Auth and the
-Maintenance address check both read it. An admin on a trusted origin that is
-not `BASE_URL` loses nothing in the app itself: only links the app hands out
-(share links, audiobook links, MCP and connected-app addresses) use `BASE_URL`.
+### 3. Client to worker: signed tickets
 
-### Next.js to compute worker
+Direct client-to-worker audio and SSE are intentional. Next.js signs a
+short-lived HMAC ticket naming the canonical playback session, user,
+storage user, document or operation, and expiry. The worker verifies signature,
+expiry and scope before serving. A ticket is not a worker-control credential and
+cannot create, resolve, cancel or clean up operations. With the embedded worker,
+`TTS_PLAYBACK_TOKEN_SECRET` is derived from `AUTH_SECRET` when unset; an explicit
+value wins. Rotating it breaks open players and reader streams until they
+reconnect, never cached audio. Ticket rules are in
+`OPERATION_EVENT_STREAMS.md`.
 
-`COMPUTE_WORKER_TOKEN` continues protecting every worker control route except
-health checks and the two intentionally browser-reachable routes: playback
-audio and the reader command stream, which take their own signed tokens.
-The app sends this token only in the `Authorization` header.
+### 4. Compute worker to the broker
 
-The token must never appear in:
+The broker token proves the caller is the trusted worker. It grants no admin UI,
+session or general API access. Per-operation signed grants are intentionally
+not used: the worker must hold the provider credential during synthesis anyway,
+and grants would add expiry and replay state without removing that need.
 
-- browser responses;
-- playback URLs;
-- operation bodies;
-- NATS payloads;
-- application or worker logs.
+### 5. Desktop shell to Next.js
 
-### Browser to worker audio
+`POST /api/auth/desktop/session` with the per-launch token, registered only when
+`DESKTOP_LAUNCH_TOKEN` is set (otherwise 404). Constant-time comparison; any
+request carrying `Origin` or `Sec-Fetch-Site` is refused; every failure is a
+bare 401 logged with a reason code, never the token. It yields the same owner
+session as boundary 1. See `LOCAL_OWNER.md`.
 
-Direct browser-to-worker playback remains intentional. Next.js creates a
-short-lived HMAC token containing the canonical playback session, user,
-storage-user, document, and expiry scope. The worker verifies the signature,
-expiry, URL session identifier, and stored session scope before returning
-audio.
+### 6. Connected apps (OAuth)
 
-The public audio token is not a worker-control credential and cannot create,
-resolve, cancel, or clean up operations.
-
-### Compute worker to credential broker
-
-The worker uses a dedicated broker token when it needs an enabled provider for
-actual synthesis. The broker token proves that the caller is a trusted worker;
-it does not grant admin UI access, user-session access, or general-purpose API
-access.
-
-The contract permits a trusted worker to resolve an enabled
-provider by reference. Per-operation signed grants are intentionally deferred:
-the worker is already trusted to execute the queued provider request, and a
-grant system would add expiry and replay state without removing the worker's
-need to hold the provider credential during synthesis.
+Below, under Delegated API Access.
 
 ---
 
@@ -141,11 +122,11 @@ need to hold the provider credential during synthesis.
 ```text
 Browser
   |
-  | Better Auth session + playback request
+  | owner session + playback request
   v
 Next.js application
   |-- authorize user and document
-  |-- persist/resolve provider configuration in app database
+  |-- resolve provider configuration in SQLite
   |-- queue providerRef only
   v
 NATS operation/job
@@ -159,7 +140,7 @@ Compute worker begins generation
 Next.js credential broker
   |-- authenticate worker
   |-- resolve enabled provider through the canonical app resolver
-  |-- decrypt existing v4-compatible ciphertext with AUTH_SECRET
+  |-- decrypt the stored ciphertext with AUTH_SECRET
   |-- return execution configuration with Cache-Control: no-store
   v
 Compute worker memory
@@ -168,13 +149,9 @@ Compute worker memory
   `-- release references when the job ends
 ```
 
-The app returns the credential only when the worker needs it. The job queue
-contains the stable provider reference and settings identity, preserving
-operation reuse without turning NATS into a secret store.
-
 ---
 
-## Credential-Broker Contract
+## Broker Contract
 
 ### Routes
 
@@ -183,70 +160,45 @@ broker token (`authenticateCredentialBrokerRequest`):
 
 | Route | Purpose |
 | --- | --- |
-| `POST tts-credentials` | Resolve one enabled provider for execution (this section) |
-| `POST email-execution` | Fetch one email delivery's execution data |
+| `POST tts-credentials` | Resolve one enabled provider for execution |
 | `GET limits/policy`, `POST limits/consume`, `POST limits/complete` | Compute limits (`COMPUTE_LIMITS.md`) |
 | `POST storage` | Begin and report per-document audio usage measurement |
-| `POST maintenance` | One named SQL step of a maintenance task (`executeMaintenanceStep`): user claims and finalization, storage cleanup queue, orphaned-blob leases |
+| `POST maintenance` | One named SQL step of a maintenance task (`executeMaintenanceStep` in `src/lib/server/tasks/maintenance-control.ts`): storage cleanup queue, orphaned-blob leases, storage usage repair |
 
-Each route accepts a fixed action vocabulary and never arbitrary SQL,
-identifiers or filters. The worker still never connects to the database.
+Each route accepts a fixed action vocabulary, never arbitrary SQL, identifiers
+or filters, and reads its body through `readBrokerJson`
+(`src/lib/server/api/body.ts`, 64 KiB). Bootstrap points the worker at the app
+on loopback (`http://127.0.0.1:<PORT>/api/internal/compute/tts-credentials`).
 
-The provider route is:
-
-```text
-POST /api/internal/compute/tts-credentials
-```
-
-It is an internal service endpoint even when the hosting platform makes the
-Next.js origin publicly routable. Its bearer authentication is mandatory in
-all environments, including local development and tests.
-
-### Request
+### Provider request and response
 
 ```json
-{
-  "providerRef": "kokoro"
-}
+{ "providerRef": "kokoro" }
 ```
-
-Rules:
 
 - reject a missing or malformed bearer token before reading provider data;
 - require one normalized provider reference;
-- read the body through `readBrokerJson` (`src/lib/server/api/body.ts`), the one
-  64 KiB limit every broker route applies before parsing;
-- do not accept SQL identifiers, arbitrary filters, encrypted values, or API
-  keys from the worker;
-- do not use user-controlled provider defaults that were not already captured
-  in the authorized operation settings.
-
-### Successful response
+- never accept SQL identifiers, filters, encrypted values or API keys from the
+  worker;
+- never use provider defaults that were not already captured in the authorized
+  operation settings.
 
 ```json
 {
   "providerRef": "kokoro",
   "providerType": "custom-openai",
   "apiKey": "...",
-  "baseUrl": "http://kokoro-tts:8880/v1",
+  "baseUrl": "http://127.0.0.1:8880/v1",
   "defaultModel": "kokoro",
   "defaultInstructions": null
 }
 ```
 
-The response contains only the execution configuration already required by the
-worker. It must set:
+The response carries only the execution configuration and sets
+`Cache-Control: no-store, private` and `Pragma: no-cache`. No response value may
+appear in an error message or log.
 
-```text
-Cache-Control: no-store, private
-Pragma: no-cache
-```
-
-No response value may be placed in an error message or structured log.
-
-### Error responses
-
-| Condition | Status | Stable error code |
+| Condition | Status | Code |
 | --- | ---: | --- |
 | Missing or invalid broker token | `401` | `BROKER_UNAUTHORIZED` |
 | Malformed provider reference | `400` | `PROVIDER_REF_INVALID` |
@@ -254,190 +206,80 @@ No response value may be placed in an error message or structured log.
 | Provider ciphertext cannot be decrypted | `500` | `PROVIDER_DECRYPT_FAILED` |
 | Database or application dependency unavailable | `503` | `BROKER_UNAVAILABLE` |
 
-Worker logs may record the stable code, provider-reference hash, operation ID,
-and retry decision. They must not record response bodies, authorization
-headers, base URLs containing credentials, or API keys.
+Worker logs may record the code, a provider-reference hash, the operation ID and
+the retry decision; never response bodies, authorization headers, base URLs
+with credentials or keys.
 
-### Transport
+### Runtime rules
 
-- Remote app/worker deployments must use HTTPS for
-  `COMPUTE_CREDENTIAL_BROKER_URL`.
-- Full Compose may use `http://openreader:3003` on its private Compose network.
-- The broker must not be addressed through the browser-facing compute-worker
-  URL.
-- TLS certificate validation must not be disabled.
-- Custom AES/RSA envelope code is not added. The worker necessarily receives
-  plaintext in memory, so application-layer re-encryption would not protect a
-  compromised worker and would introduce another long-lived decryption key.
+- **Resolve once per generation job**, when it reaches synthesis; reuse the
+  object for that job's segments and release it when the handler ends. No
+  process-global provider cache, so edits and disabling apply to the next job.
+- **Fail closed.** On broker failure the worker never falls back to its
+  environment, opens SQLite, picks another provider, reuses an earlier job's
+  credentials or persists one. Transient network and `503` errors follow the
+  bounded job retry policy; authentication, malformed request, missing
+  provider and decryption errors are terminal until configuration changes.
+- **Identity.** Credentials are not part of audio cache identity, operation keys
+  or serialized settings.
+- **No secret observability.** Redaction covers app and worker logs, worker HTTP
+  errors, NATS jobs and operation state, SSE events, playback sidecars and plans,
+  OpenAPI examples, and browser responses other than the signed audio URL.
 
----
-
-## Configuration Contract
-
-### Next.js application
-
-The app retains:
-
-```env
-AUTH_SECRET=...
-COMPUTE_WORKER_TOKEN=...
-COMPUTE_CREDENTIAL_BROKER_TOKEN=...
-TTS_PLAYBACK_TOKEN_SECRET=...
-POSTGRES_URL=... # or app-owned SQLite
-```
-
-`AUTH_SECRET` continues decrypting provider records created by v4. It is never
-sent by the broker and is no longer provided to the worker.
-
-### Standalone compute worker
-
-The worker receives:
-
-```env
-COMPUTE_WORKER_TOKEN=...
-COMPUTE_CREDENTIAL_BROKER_URL=https://openreader.example.com/api/internal/compute/tts-credentials
-COMPUTE_CREDENTIAL_BROKER_TOKEN=...
-TTS_PLAYBACK_TOKEN_SECRET=...
-NATS_URL=...
-S3_*=...
-```
-
-The worker must not receive:
-
-```env
-AUTH_SECRET
-POSTGRES_URL
-SQLITE_DB_PATH
-```
-
-### Embedded worker
-
-Bootstrap supplies the embedded worker child process with the local broker URL
-and broker token. With the embedded worker, `TTS_PLAYBACK_TOKEN_SECRET` is
-derived from `AUTH_SECRET` when unset (an explicit value wins); an external
-worker cannot derive it and needs the explicit shared value. The endpoint may not be reachable during initial process
-startup, but no credential is requested until an authenticated playback job is
-executed after the Next.js server is ready.
-
-There is no in-process shortcut. Embedded and standalone workers use the same
-broker client and contract so only one production credential path exists.
-
----
-
-## Runtime Rules
-
-### Resolve once per generation job
-
-The worker resolves credentials once when a generation job reaches actual
-synthesis. It reuses that in-memory object for the segments generated by that
-job and releases it when the handler finishes.
-
-Do not add a process-global provider cache. Resolving once per job keeps
-network overhead small while ensuring provider edits and disabling take effect
-on the next job.
-
-### Fail closed
-
-If broker resolution fails, the worker must not:
-
-- fall back to its environment;
-- open SQLite;
-- query Postgres;
-- choose an arbitrary built-in provider;
-- reuse credentials from a prior completed job;
-- persist a credential so a retry can continue without the broker.
-
-Transient network and `503` errors may follow the existing bounded job retry
-policy. Authentication, malformed request, missing provider, and decryption
-errors are terminal until configuration changes.
-
-### Preserve identity and caching
-
-Provider credentials are not part of audio cache identity. Existing stable
-identity remains based on the provider reference, effective provider/model
-settings, document/version, text, and playback settings. The broker response
-must not be added to operation keys or serialized settings.
-
-### No secret observability
-
-Redaction tests must cover:
-
-- app request logs;
-- worker HTTP error handling;
-- NATS queued jobs and operation state;
-- SSE operation events;
-- playback sidecars and plans;
-- generated OpenAPI examples;
-- browser responses other than the signed audio URL already intended for the
-  browser.
-
----
+There is no in-process shortcut: the embedded worker uses the same broker client
+and contract as any worker would.
 
 ## Secret Rotation
 
-Each secret has a distinct operational effect:
-
 | Secret | Rotation effect |
 | --- | --- |
-| `AUTH_SECRET` | Existing Better Auth sessions and stored provider ciphertext are affected under the existing v4 contract |
-| `COMPUTE_WORKER_TOKEN` | App-to-worker control calls fail until app and worker agree |
-| `COMPUTE_CREDENTIAL_BROKER_TOKEN` | Worker credential resolution fails until app and worker agree |
-| `TTS_PLAYBACK_TOKEN_SECRET` | Existing signed playback URLs become invalid until new sessions issue new URLs; open reader streams reconnect with new tokens; cached audio is unaffected |
+| `AUTH_SECRET` | Sessions end (the next visit starts a new owner session) and stored provider keys can no longer be decrypted; keep it stable |
+| `COMPUTE_WORKER_TOKEN` | Generated per start when unset; app and worker agree after restart |
+| `COMPUTE_CREDENTIAL_BROKER_TOKEN` | Generated per start when unset; same |
+| `TTS_PLAYBACK_TOKEN_SECRET` | Open playback URLs and reader streams reconnect with new tickets; cached audio is unaffected |
+| `DESKTOP_LAUNCH_TOKEN` | New on every desktop launch |
 
-Rotation is coordinated configuration replacement followed by app and
-worker restart. Dual-token acceptance is not added preemptively. If zero-downtime
-rotation becomes a real deployment requirement, it should be designed as an
-explicit multi-key contract rather than an undocumented comma-separated
-fallback.
+Rotation is configuration replacement followed by a restart. Dual-key
+acceptance is not added preemptively.
 
 ---
-
----
-
-## Account Email
-
-- **Admin → Email** configuration is stored in the database without a schema
-  column. The Resend key is encrypted with the existing `AUTH_SECRET` helper
-  and never returned by an admin or public runtime response.
-- Better Auth is resolved per request from cached enabled/disabled
-  configurations. With email enabled, password sign-in fails closed for
-  unverified accounts; verification and reset tokens expire after one hour,
-  and a password reset revokes existing sessions.
-- Verification, recovery and test mail use the durable `email_delivery`
-  operation. NATS stores an encrypted envelope and nonsensitive identifiers;
-  the worker fetches execution data through
-  `/api/internal/compute/email-execution` with the existing broker token.
-- Email has its own JetStream consumer with concurrency one. The worker uses
-  the Resend SDK, fixed escaped HTML and plain-text templates, and the delivery
-  UUID as the idempotency key. Success is reported as `accepted`, not
-  delivered. `.localhost` recipients (the desktop owner) are always refused.
 
 ## Delegated API Access (OAuth)
 
-- OAuth is boundary six, implemented entirely in Next.js with Better Auth and
-  `@better-auth/oauth-provider` 1.7.15. Authorization code with S256 PKCE and
-  device authorization issue scoped JWT access tokens with one audience:
-  `BASE_URL/api/v1` or `BASE_URL/api/mcp`. Device approval is Public API only.
-  Browser authorization can cover both in one approval, but a token exchange
-  or refresh must target one. A later approval replaces the approved scopes
-  and audiences together. Refresh tokens rotate; OAuth tokens never become
-  browser sessions or reach private/admin, broker or worker routes.
-- JWT signature, type, issuer, audience and expiry are verified locally. Current
-  consent ID, approved audience and scopes, account eligibility and client state are checked
-  on every API request. Disconnect deletes consent, refresh/access rows and
-  approved unexchanged device codes for that user/client. Token issuance binds
-  refresh credentials to the same consent ID; reconnect cannot revive old grants.
-  Device approval persists consent before the code becomes redeemable. Exchange
-  binds that consent ID before code consumption, preventing a racing disconnect
-  from recreating consent during token issuance.
-- Offline grants outlive the approving browser session. Browser sign-out or
-  expiry is not app revocation. Users revoke the grant through Connected apps;
-  account suspension/deletion and client disabling also cut off bearer access.
-- Consent uses a signed authorization query and shows the destination, requested
-  scopes, shared quota and Unverified app warning. Guests cannot approve apps.
-  Open client registration is controlled by the existing runtime settings system.
-- Migration 0027 creates the OAuth/device/JWKS tables in both dialects. It does
-  not replace users, sessions or existing encrypted provider configuration.
-  Signing keys use the existing auth secret's encryption; no new environment
-  secret or worker database access is introduced. Production migration remains
-  an owner-coordinated deployment step.
+Boundary 6 is implemented entirely in Next.js with Better Auth and
+`@better-auth/oauth-provider` (`src/lib/server/auth/oauth.ts`). It exists for
+the browser extension now and a phone app later. The contract is in
+`PUBLIC_API.md`.
+
+- **Flows.** Authorization code with S256 PKCE, and device authorization
+  (`/oauth/device`). Both issue scoped JWT access tokens with one audience,
+  `BASE_URL/api/v1`, valid 15 minutes. Refresh tokens rotate with no reuse
+  window and last 30 days.
+- **Registration.** Dynamic client registration is always open and
+  unauthenticated (the extension and paired devices register themselves), with
+  PKCE required and field length limits (`assertRegistrationLimits`). Every
+  client is unverified; there is no client-ID metadata document or logo.
+- **Scopes.** `documents:read`, `documents:write`, `audio:generate`,
+  `reader:read`, `reader:control`, plus `offline_access`
+  (`src/lib/shared/api-scopes.ts`).
+- **Checks on every request.** JWT signature, type, issuer, audience and expiry
+  are verified locally; then current consent ID, approved audience and scopes,
+  account state and client state. Tokens bind to the consent's ID, so
+  Disconnect is immediate and reconnecting cannot revive old grants. Device
+  approval persists consent before the code becomes redeemable, and exchange
+  binds that consent before consuming the code, so a racing disconnect cannot
+  recreate consent. `oauthGrantPolicy` refuses any token for another resource,
+  including a stale `/api/mcp` row an old database may still hold.
+- **Never a session.** `getSession()` does not accept these JWTs, so private,
+  admin, broker and worker routes stay closed to tokens.
+- **Consent** (`/oauth/consent`) shows the app's name, its real redirect
+  destination (scheme included) or the device code, the requested scopes and an
+  **Unverified app** warning. If the browser has no session, the authorization
+  goes through the local session endpoint first and resumes (`LOCAL_OWNER.md`).
+- **Revocation.** Offline grants outlive the approving session. The owner
+  revokes an app in Settings → Connected apps; disconnecting deletes consent,
+  refresh and access rows and approved unexchanged device codes for that
+  client.
+- **Storage.** OAuth, device-code and JWKS tables come from migration
+  `0027_public_api`; signing keys are encrypted with `AUTH_SECRET`. No new
+  environment secret, and the worker never sees any of it.

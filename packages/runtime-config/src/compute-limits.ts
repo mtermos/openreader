@@ -177,7 +177,9 @@ export const DEFAULT_COMPUTE_LIMIT_POLICIES: ComputeLimitPolicyDocument = {
       enabled: false,
       admission: admission([[4, 600], [20, 86400]], 1, 8, 10 * 60),
       usage: [],
-      execution: execution('foreground', 50, { cpu_heavy: 1, libreoffice: 1 }),
+      // LibreOffice mostly waits on its own start-up and can take a minute on a
+      // busy computer, so it never holds the slot that opening a PDF needs.
+      execution: execution('foreground', 50, { libreoffice: 1 }),
     },
     account_export: {
       enabled: false,

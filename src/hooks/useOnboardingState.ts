@@ -5,11 +5,7 @@ import { queryKeys } from '@/lib/client/query-keys';
 import { useAuthSession } from '@/hooks/useAuthSession';
 
 export type OnboardingState = {
-  privacyAcceptedAtMs: number | null;
   lastSeenAppVersion: string | null;
-  /** Days an idle guest is kept; null for accounts and while guests aren't being deleted. */
-  guestRetentionDays: number | null;
-  guestRetentionSeenDays: number | null;
   /** App version an admin last ran the onboarding setup check on. */
   setupCheckSeenVersion: string | null;
 };
@@ -28,9 +24,7 @@ export function useOnboardingState() {
   const query = useQuery({ queryKey: key, queryFn: ({ signal }) => fetchOnboarding(signal), enabled: !isPending });
   const mutation = useMutation({
     mutationFn: async (patch: {
-      privacyAccepted?: boolean;
       lastSeenAppVersion?: string;
-      guestRetentionSeenDays?: number;
       setupCheckSeenVersion?: string;
     }) => {
       const res = await fetch('/api/user/state/onboarding', {
@@ -45,12 +39,7 @@ export function useOnboardingState() {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<OnboardingState>(key);
       queryClient.setQueryData<OnboardingState>(key, (current) => ({
-        privacyAcceptedAtMs: patch.privacyAccepted === undefined
-          ? current?.privacyAcceptedAtMs ?? null
-          : patch.privacyAccepted ? Date.now() : null,
         lastSeenAppVersion: patch.lastSeenAppVersion ?? current?.lastSeenAppVersion ?? null,
-        guestRetentionDays: current?.guestRetentionDays ?? null,
-        guestRetentionSeenDays: patch.guestRetentionSeenDays ?? current?.guestRetentionSeenDays ?? null,
         setupCheckSeenVersion: patch.setupCheckSeenVersion ?? current?.setupCheckSeenVersion ?? null,
       }));
       return { previous };

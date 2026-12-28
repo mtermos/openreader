@@ -49,8 +49,6 @@ export interface PdfDocumentState {
   isPlaybackReady: boolean;
   pdfDocument: PDFDocumentProxy | undefined;
   parsedDocument: ParsedPdfDocument | null;
-  documentSettings: DocumentSettings;
-  updateDocumentSettings: (settings: DocumentSettings) => Promise<void>;
   parsedOverlayEnabled: boolean;
   setParsedOverlayEnabled: (enabled: boolean) => void;
 
@@ -69,7 +67,6 @@ export function usePdfDocument(
   document: PDFDocument,
   serverDocumentSettings: DocumentSettings | null,
   parsedDocument: ParsedPdfDocument,
-  persistDocumentSettings: (settings: DocumentSettings) => Promise<unknown>,
 ): PdfDocumentState {
   const {
     setDocumentPlaybackAnchor,
@@ -86,14 +83,10 @@ export function usePdfDocument(
   const [currDocText, setCurrDocText] = useState<string>();
   const [isPlaybackReady, setIsPlaybackReady] = useState(false);
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy>();
-  const [documentSettings, setDocumentSettings] = useState<DocumentSettings>(() => (
-    mergeDocumentSettings(DEFAULT_DOCUMENT_SETTINGS, serverDocumentSettings)
-  ));
-  const [settingsSource, setSettingsSource] = useState(serverDocumentSettings);
-  if (serverDocumentSettings && serverDocumentSettings !== settingsSource) {
-    setSettingsSource(serverDocumentSettings);
-    setDocumentSettings(mergeDocumentSettings(DEFAULT_DOCUMENT_SETTINGS, serverDocumentSettings));
-  }
+  const documentSettings = useMemo(
+    () => mergeDocumentSettings(DEFAULT_DOCUMENT_SETTINGS, serverDocumentSettings),
+    [serverDocumentSettings],
+  );
   const [parsedOverlayEnabled, setParsedOverlayEnabled] = useState(false);
   const currDocPage = currDocPageNumber;
 
@@ -205,16 +198,6 @@ export function usePdfDocument(
     setCurrDocPages(parsedDocument.pages.length);
   }, [currDocPages, parsedDocument, readerShowsLayout, setCurrDocPages]);
 
-  const updateDocumentSettings = useCallback(async (settings: DocumentSettings): Promise<void> => {
-    if (!currDocId) return;
-    setDocumentSettings(settings);
-    try {
-      await persistDocumentSettings(settings);
-    } catch (error) {
-      console.warn('Failed to persist document settings:', error);
-    }
-  }, [currDocId, persistDocumentSettings]);
-
   return useMemo(
     () => ({
       onDocumentLoadSuccess,
@@ -226,8 +209,6 @@ export function usePdfDocument(
       currDocText,
       isPlaybackReady,
       parsedDocument,
-      documentSettings,
-      updateDocumentSettings,
       parsedOverlayEnabled,
       setParsedOverlayEnabled,
       highlightPattern,
@@ -246,8 +227,6 @@ export function usePdfDocument(
       currDocText,
       isPlaybackReady,
       parsedDocument,
-      documentSettings,
-      updateDocumentSettings,
       parsedOverlayEnabled,
       setParsedOverlayEnabled,
       pdfDocument,

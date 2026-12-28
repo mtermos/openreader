@@ -58,7 +58,7 @@ describe('generated acknowledgements', () => {
     const names = new Set(data.components.map((component) => component.name));
     expect(names.has('next')).toBe(true);
     expect(names.has('fastify')).toBe(true);
-    expect(names.has('pg')).toBe(true);
+    expect(names.has('better-sqlite3')).toBe(true);
     // ffmpeg ships as the pinned LGPL binary (a manifest entry), never ffmpeg-static.
     expect(names.has('ffmpeg-static')).toBe(false);
     expect(data.components.find((component) => component.name === 'FFmpeg')?.license).toBe('LGPL-3.0-or-later');

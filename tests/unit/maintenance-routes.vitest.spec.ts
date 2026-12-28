@@ -39,18 +39,18 @@ describe('maintenance authentication and progress', () => {
   test('database completion requires the separate worker-to-app broker token', async () => {
     const request = (authorization: string) => new NextRequest('http://localhost/api/internal/compute/maintenance', {
       method: 'POST', headers: { authorization, 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'finalize-user', userId: 'target' }),
+      body: JSON.stringify({ action: 'reap-release', documentId: 'target', owner: 'lease' }),
     });
     expect((await POST(request('Bearer wrong-token'))).status).toBe(401);
     expect(mocks.step).not.toHaveBeenCalled();
     mocks.step.mockResolvedValue({ ok: true });
     expect((await POST(request('Bearer test-maintenance-broker'))).status).toBe(200);
-    expect(mocks.step).toHaveBeenCalledWith({ action: 'finalize-user', userId: 'target' });
+    expect(mocks.step).toHaveBeenCalledWith({ action: 'reap-release', documentId: 'target', owner: 'lease' });
   });
   test('database steps reject an oversized body before running', async () => {
     const response = await POST(new NextRequest('http://localhost/api/internal/compute/maintenance', {
       method: 'POST', headers: { authorization: 'Bearer test-maintenance-broker', 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'finalize-user', userId: 'target', padding: 'x'.repeat(BROKER_JSON_MAX_BYTES) }),
+      body: JSON.stringify({ action: 'reap-release', documentId: 'target', owner: 'lease', padding: 'x'.repeat(BROKER_JSON_MAX_BYTES) }),
     }));
     expect(response.status).toBe(400);
     expect(mocks.step).not.toHaveBeenCalled();

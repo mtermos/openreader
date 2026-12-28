@@ -9,6 +9,7 @@ import { DocumentPreview } from '@/components/doclist/DocumentPreview';
 import { DocumentActionsMenu } from '../DocumentActionsMenu';
 import { ReadingProgressBar } from '../ReadingProgressBar';
 import { formatListeningRemaining } from '@/lib/shared/listening-time';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import type { DocumentActions } from '../document-actions';
 import { SelectCheck } from '../SelectCheck';
 import { useDocumentSelection } from '../dnd/DocumentSelectionContext';
@@ -150,7 +151,7 @@ export function DocumentTile({
     }
   };
 
-  const listeningLeft = formatListeningRemaining(doc.listeningRemainingMs);
+  const listeningLeft = formatListeningRemaining(doc.listeningRemainingMs, useInterfaceLanguage().language);
 
   return (
     <div

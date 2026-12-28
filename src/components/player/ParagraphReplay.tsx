@@ -190,7 +190,7 @@ export function ParagraphReplay({
           <StudyRow
             key={target}
             label={speaking ? `Hearing ${label}` : `Paragraph, then ${label}`}
-            hint={text ? undefined : `Save a ${label} translation of this paragraph first`}
+            hint={text ? undefined : `Save the ${label} translation of this paragraph first`}
             disabled={!ready || !text}
             pressed={active === target}
             onClick={() => start(target)}

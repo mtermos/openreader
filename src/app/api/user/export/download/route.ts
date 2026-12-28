@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Account export artifact is not ready' }, { status: 404 });
     }
 
-    return await sendStorageArtifact({
+    return await sendStorageArtifact(req, {
       objectKey: resolved.artifact.objectKey,
       contentType: resolved.artifact.contentType,
       dispositionFilename: resolved.artifact.dispositionFilename,

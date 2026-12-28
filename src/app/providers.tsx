@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AuthSessionProvider, type AuthSessionData } from '@/contexts/AuthSessionContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
-import { AuthRateLimitProvider, type OidcAuthPublicConfig } from '@/contexts/AuthRateLimitContext';
+import { AuthRateLimitProvider } from '@/contexts/AuthRateLimitContext';
 import { RuntimeConfigProvider } from '@/contexts/RuntimeConfigContext';
 import { AuthLoader } from '@/components/auth/AuthLoader';
 import { DesktopTitleBarColors } from '@/components/layout/DesktopTitleBarColors';
@@ -13,12 +13,10 @@ import { DesktopTitleBarColors } from '@/components/layout/DesktopTitleBarColors
 interface ProvidersProps {
   children: ReactNode;
   authBaseUrl: string | null;
-  githubAuthEnabled: boolean;
-  oidcAuth: OidcAuthPublicConfig | null;
   initialSession: AuthSessionData | null;
 }
 
-export function Providers({ children, authBaseUrl, githubAuthEnabled, oidcAuth, initialSession }: ProvidersProps) {
+export function Providers({ children, authBaseUrl, initialSession }: ProvidersProps) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
@@ -32,11 +30,7 @@ export function Providers({ children, authBaseUrl, githubAuthEnabled, oidcAuth, 
     <QueryClientProvider client={queryClient}>
       <RuntimeConfigProvider>
         <AuthSessionProvider authBaseUrl={authBaseUrl} initialSession={initialSession}>
-          <AuthRateLimitProvider
-            authBaseUrl={authBaseUrl}
-            githubAuthEnabled={githubAuthEnabled}
-            oidcAuth={oidcAuth}
-          >
+          <AuthRateLimitProvider authBaseUrl={authBaseUrl}>
             <ThemeProvider>
               <DesktopTitleBarColors />
               <AuthLoader>

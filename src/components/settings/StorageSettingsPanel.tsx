@@ -57,19 +57,16 @@ function UsageRow({
   );
 }
 
-function StorageBar({ segments, total, cap }: {
+function StorageBar({ segments, total }: {
   segments: { category: StorageCategory; label: string; bytes: number }[];
   total: number;
-  cap: number | null;
 }) {
-  const scale = Math.max(total, cap ?? 0, 1);
-  // Over the limit the bar scales to usage, so this marks where the limit falls.
-  const limitPosition = cap !== null && total > cap ? (cap / total) * 100 : null;
+  const scale = Math.max(total, 1);
   const summary = segments.map((segment) => `${segment.label} ${formatBytes(segment.bytes)}`).join(', ');
   return (
     <div
       role="img"
-      aria-label={`Storage used: ${formatBytes(total)}${cap === null ? '' : ` of ${formatBytes(cap)}`}${summary ? `. ${summary}` : ''}`}
+      aria-label={`Storage used: ${formatBytes(total)}${summary ? `. ${summary}` : ''}`}
       className="relative"
     >
       <div className="flex h-4 gap-0.5 overflow-hidden rounded-md bg-offbase">
@@ -85,12 +82,6 @@ function StorageBar({ segments, total, cap }: {
           );
         })}
       </div>
-      {limitPosition === null ? null : (
-        <div
-          className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-surface-solid"
-          style={{ left: `${limitPosition}%` }}
-        />
-      )}
     </div>
   );
 }
@@ -166,7 +157,6 @@ export function StorageSettingsPanel() {
   });
 
   const usage = usageQuery.data;
-  const capBytes = usage?.capBytes ?? null;
   const busyTarget = reclaimMutation.isPending ? reclaimMutation.variables : null;
   const pendingCopy = pendingTarget ? CONFIRM_COPY[pendingTarget] : null;
 
@@ -180,20 +170,11 @@ export function StorageSettingsPanel() {
                 <h3 className="text-xs font-medium text-soft">Total storage</h3>
                 <p className="mt-1 flex items-baseline gap-1.5">
                   <span className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">{usage ? formatBytes(usage.totalBytes) : '—'}</span>
-                  {capBytes === null ? null : <span className="text-sm tabular-nums text-soft">of {formatBytes(capBytes)}</span>}
                 </p>
               </div>
-              {usage ? (
-                <p className={`text-sm tabular-nums ${capBytes !== null && usage.totalBytes >= capBytes ? 'font-medium text-danger' : 'text-soft'}`}>
-                  {capBytes === null ? 'No limit' : usage.totalBytes > capBytes
-                    ? `${formatBytes(usage.totalBytes - capBytes)} over limit`
-                    : usage.totalBytes === capBytes ? 'Limit reached' : `${formatBytes(capBytes - usage.totalBytes)} available`}
-                </p>
-              ) : null}
             </div>
             <StorageBar
               total={usage?.totalBytes ?? 0}
-              cap={capBytes}
               segments={usage ? [
                 { category: 'documents', label: 'Documents', bytes: usage.documentBytes },
                 { category: 'audio', label: 'Audio', bytes: usage.audioBytes - usage.orphanedAudioBytes },

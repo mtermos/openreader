@@ -1,6 +1,6 @@
 // Starts and stops the bundled OpenReader runtime: the bootstrap supervisor,
 // which runs SeaweedFS, NATS, the embedded worker and the standalone Next.js app
-// exactly as the Docker image does. Every listener binds 127.0.0.1. The app keeps
+// exactly as `pnpm start` does. Every listener binds 127.0.0.1. The app keeps
 // its port across launches (see appPort); the internal services take a port
 // chosen free at launch. All data lives under the given data directory.
 // Plain Node.js, no Electron, so scripts/smoke.mjs runs the same code in CI.
@@ -180,7 +180,7 @@ export async function startRuntime({ root, dataDir, logDir, onExit }) {
   );
   const baseUrl = `http://127.0.0.1:${port}`;
   // A fresh owner sign-in secret per launch. It exists only in this process and
-  // the app's environment (knowledge-docs/DESKTOP_SINGLE_OWNER.md).
+  // the app's environment (knowledge-docs/LOCAL_OWNER.md).
   const launchToken = randomBytes(32).toString('base64url');
 
   const env = {};
@@ -200,7 +200,6 @@ export async function startRuntime({ root, dataDir, logDir, onExit }) {
     BASE_URL: baseUrl,
     HOSTNAME: '127.0.0.1',
     PORT: String(port),
-    USE_EMBEDDED_WEED_MINI: 'true',
     WEED_MINI_PORT: String(s3Port),
     EMBEDDED_NATS_PORT: String(natsPort),
     EMBEDDED_NATS_MONITOR_PORT: String(natsMonitorPort),
@@ -267,7 +266,7 @@ export async function startRuntime({ root, dataDir, logDir, onExit }) {
 }
 
 /**
- * Exchanges the launch token for an owner session (knowledge-docs/DESKTOP_SINGLE_OWNER.md)
+ * Exchanges the launch token for an owner session (knowledge-docs/LOCAL_OWNER.md)
  * and returns the Set-Cookie headers.
  */
 export async function exchangeLaunchToken(runtime) {

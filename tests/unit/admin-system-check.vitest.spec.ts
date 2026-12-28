@@ -16,10 +16,7 @@ vi.mock('@/lib/server/storage/s3', () => ({
 }));
 
 import { runSystemCheck as realRunSystemCheck } from '../../src/lib/server/admin/system-check';
-import {
-  evaluateBrowserChecks,
-  isBlockedMixedContent,
-} from '../../src/lib/shared/system-check';
+import { evaluateBrowserChecks } from '../../src/lib/shared/system-check';
 
 const okDeps = {
   env: { BASE_URL: 'http://localhost:3003', TTS_PLAYBACK_TOKEN_SECRET: 'secret' },
@@ -35,12 +32,11 @@ const byId = (report: Awaited<ReturnType<typeof realRunSystemCheck>>, id: string
 };
 
 describe('server system check', () => {
-  const previousEnv = { url: process.env.COMPUTE_WORKER_URL, token: process.env.COMPUTE_WORKER_TOKEN, publicUrl: process.env.COMPUTE_WORKER_PUBLIC_URL };
+  const previousEnv = { url: process.env.COMPUTE_WORKER_URL, token: process.env.COMPUTE_WORKER_TOKEN };
 
   beforeEach(() => {
     process.env.COMPUTE_WORKER_URL = 'http://127.0.0.1:8081';
     process.env.COMPUTE_WORKER_TOKEN = 'worker-token';
-    delete process.env.COMPUTE_WORKER_PUBLIC_URL;
     mocks.isS3Configured.mockReturnValue(true);
     okDeps.probeWorker.mockReset().mockResolvedValue(undefined);
     okDeps.probeStorage.mockReset().mockResolvedValue(undefined);
@@ -48,7 +44,7 @@ describe('server system check', () => {
   });
 
   afterEach(() => {
-    for (const [key, value] of [['COMPUTE_WORKER_URL', previousEnv.url], ['COMPUTE_WORKER_TOKEN', previousEnv.token], ['COMPUTE_WORKER_PUBLIC_URL', previousEnv.publicUrl]] as const) {
+    for (const [key, value] of [['COMPUTE_WORKER_URL', previousEnv.url], ['COMPUTE_WORKER_TOKEN', previousEnv.token]] as const) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
@@ -79,12 +75,6 @@ describe('server system check', () => {
     expect(byId(report, 'storage')).toMatchObject({ status: 'error', detail: expect.stringContaining('NoSuchBucket') });
     expect(byId(report, 'playback-secret')).toMatchObject({ status: 'error', fix: expect.stringContaining('openssl rand') });
     expect(byId(report, 'providers')).toMatchObject({ status: 'warn', fix: expect.stringContaining('Providers') });
-  });
-
-  test('asks an admin to replace a v4 S3_ENDPOINT, which still works', async () => {
-    const report = await realRunSystemCheck({ ...okDeps, env: { ...okDeps.env, S3_ENDPOINT: 'http://192.168.0.20:8333' } });
-
-    expect(byId(report, 's3-endpoint')).toMatchObject({ status: 'warn', fix: expect.stringContaining('S3_INTERNAL_ENDPOINT') });
   });
 
   test('reports missing worker and storage configuration without probing', async () => {
@@ -147,29 +137,9 @@ describe('browser system check', () => {
     expect(item.fix).toBeUndefined();
   });
 
-  test('flags an unreachable worker with the port and public URL fix', () => {
+  test('flags a worker this browser cannot reach', () => {
     const item = evaluateBrowserChecks({ ...base, workerProbe: 'unreachable' }).find((entry) => entry.id === 'worker-public-url');
-    expect(item).toMatchObject({ status: 'error', fix: expect.stringContaining('COMPUTE_WORKER_PUBLIC_URL') });
-  });
-
-  test('flags https pages loading http audio as blocked before probing', () => {
-    const items = evaluateBrowserChecks({
-      pageOrigin: 'https://reader.example.com',
-      baseUrl: 'https://reader.example.com',
-      trustedOrigins: ['https://reader.example.com'],
-      workerPublicUrl: 'http://reader.example.com:8081',
-      workerProbe: 'reachable',
-    });
-    expect(items.find((entry) => entry.id === 'worker-public-url')).toMatchObject({
-      status: 'error',
-      detail: expect.stringContaining('mixed content'),
-    });
-  });
-
-  test('treats loopback http as allowed from an https page', () => {
-    expect(isBlockedMixedContent(new URL('https://reader.example.com'), new URL('http://localhost:8081'))).toBe(false);
-    expect(isBlockedMixedContent(new URL('https://reader.example.com'), new URL('http://10.0.0.5:8081'))).toBe(true);
-    expect(isBlockedMixedContent(new URL('http://reader.example.com'), new URL('http://10.0.0.5:8081'))).toBe(false);
+    expect(item).toMatchObject({ status: 'error', fix: expect.stringContaining('on the computer that runs it') });
   });
 
   test('omits browser checks that have nothing to compare', () => {

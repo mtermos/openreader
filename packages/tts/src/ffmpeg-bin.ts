@@ -1,8 +1,8 @@
 import fs from 'fs';
 
 /**
- * The one ffmpeg executable every worker caller spawns. Docker images and desktop
- * packages set FFMPEG_BIN to the pinned LGPL build from packaging/ffmpeg; in
+ * The one ffmpeg executable every worker caller spawns. Desktop packages set
+ * FFMPEG_BIN to the pinned LGPL build from packaging/ffmpeg; in
  * development the bootstrap fills it from the ffmpeg-static dev dependency.
  * Without it, `ffmpeg` is looked up on PATH.
  */

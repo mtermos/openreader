@@ -1,25 +1,18 @@
 import { and, count, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
-import { STORAGE_LIMIT_MESSAGES, type StorageLimitCode } from '@openreader/runtime-config/compute-limit-broker';
 import { db } from '@openreader/database';
 import { runInDbTransaction } from '@openreader/database/run-in-transaction';
 import { documents, documentAudioUsage } from '@openreader/database/schema';
-import * as sqlite from '@openreader/database/schema-auth-sqlite';
-import * as postgres from '@openreader/database/schema-auth-postgres';
-import { getRuntimeConfig, type RuntimeConfig } from '@/lib/server/admin/settings';
-import type { ComputeLimitSubject } from '@/lib/server/compute-limits/policy';
-import { ApiRequestError } from '@/lib/server/api/responses';
+import { user } from '@openreader/database/schema-auth-sqlite';
 import { WORKER_STORAGE_TIMEOUT_MS } from '@/lib/server/compute-worker/protocol';
 
-const { user } = process.env.POSTGRES_URL ? postgres : sqlite;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const database = () => db as any;
 export type StorageUsage = {
   documentBytes: number; audioBytes: number; totalBytes: number; documentCount: number;
   orphanedAudioBytes: number; orphanedDocumentCount: number;
 };
-export type StorageLimit = { code: StorageLimitCode; message: string };
 
-/** The sole per-user SQL aggregation used by settings, the user directory and caps. */
+/** The sole per-user SQL aggregation behind the storage settings. */
 export async function getStorageUsage(userIds: string[], connection = database()): Promise<Map<string, StorageUsage>> {
   const result = new Map<string, StorageUsage>(userIds.map((id) => [id, {
     documentBytes: 0, audioBytes: 0, totalBytes: 0, documentCount: 0, orphanedAudioBytes: 0, orphanedDocumentCount: 0,
@@ -39,65 +32,6 @@ export async function getStorageUsage(userIds: string[], connection = database()
     orphanedAudioBytes: Number(row.orphanedAudioBytes), orphanedDocumentCount: Number(row.orphanedDocumentCount) });
   for (const usage of result.values()) usage.totalBytes = usage.documentBytes + usage.audioBytes;
   return result;
-}
-
-/** One sum for the shared pool: this runs on usage checks, so it must not load every guest. */
-async function getGuestStorageBytes(connection: ReturnType<typeof database>): Promise<number> {
-  const guests = connection.select({ id: user.id }).from(user).where(eq(user.isAnonymous, true));
-  const [[sources], [audio]] = await Promise.all([
-    connection.select({ bytes: sql`coalesce(sum(${documents.size}), 0)` }).from(documents).where(inArray(documents.userId, guests)),
-    connection.select({ bytes: sql`coalesce(sum(${documentAudioUsage.audioBytes}), 0)` }).from(documentAudioUsage).where(inArray(documentAudioUsage.userId, guests)),
-  ]);
-  return Number(sources.bytes) + Number(audio.bytes);
-}
-
-export function storageCapBytes(config: RuntimeConfig, isAnonymous: boolean): number | null {
-  if (isAnonymous) return config.limitGuestStorage ? config.guestStorageMb * 1_048_576 : null;
-  return config.limitAccountStorage ? config.accountStorageMb * 1_048_576 : null;
-}
-
-const blockedBy = (code: StorageLimitCode): StorageLimit => ({ code, message: STORAGE_LIMIT_MESSAGES[code] });
-
-/** With no added bytes, a total exactly at the cap blocks new work. */
-export async function storageLimit(subject: ComputeLimitSubject, additionalBytes = 0, config?: RuntimeConfig, connection = database()): Promise<StorageLimit | null> {
-  config ??= await getRuntimeConfig();
-  const exceeds = (used: number, cap: number) => additionalBytes ? used + additionalBytes > cap : used >= cap;
-  const cap = storageCapBytes(config, subject.isAnonymous);
-  if (cap !== null) {
-    const usage = (await getStorageUsage([subject.userId], connection)).get(subject.userId)!;
-    if (exceeds(usage.totalBytes, cap)) return blockedBy(subject.isAnonymous ? 'GUEST_STORAGE_LIMIT_REACHED' : 'ACCOUNT_STORAGE_LIMIT_REACHED');
-  }
-  if (subject.isAnonymous && config.limitGuestStoragePool
-    && exceeds(await getGuestStorageBytes(connection), config.guestStoragePoolMb * 1_048_576)) return blockedBy('GUEST_STORAGE_POOL_FULL');
-  return null;
-}
-
-const storageLimitError = ({ code, message }: StorageLimit) => new ApiRequestError(429, code, message, 60_000);
-
-export async function assertStorageAvailable(subject: ComputeLimitSubject, bytes: number, config?: RuntimeConfig): Promise<void> {
-  const limit = await storageLimit(subject, bytes, config);
-  if (limit) throw storageLimitError(limit);
-}
-
-/** Recheck at registration so concurrent prepared uploads cannot bypass a cap. */
-export async function withStorageRegistration<T>(input: { userId: string; documentId: string; size: number }, write: (connection: ReturnType<typeof database>) => Promise<T>): Promise<T> {
-  const config = await getRuntimeConfig();
-  if (!config.limitAccountStorage && !config.limitGuestStorage && !config.limitGuestStoragePool) return write(database());
-  return runInDbTransaction(async (conn) => {
-    const [owner] = await conn.update(user).set({ updatedAt: sql`${user.updatedAt}` }).where(eq(user.id, input.userId)).returning({ isAnonymous: user.isAnonymous });
-    if (!owner) throw new ApiRequestError(404, 'ACCOUNT_NOT_FOUND', 'Account not found.');
-    const subject = { userId: input.userId, isAnonymous: Boolean(owner.isAnonymous) };
-    if (subject.isAnonymous && config.limitGuestStoragePool && process.env.POSTGRES_URL) {
-      // SQLite's BEGIN IMMEDIATE already serializes the shared pool. This
-      // transaction-scoped PostgreSQL key is distinct from the admin lock.
-      await conn.execute(sql`select pg_advisory_xact_lock(4915231002)`);
-    }
-    const [existing] = await conn.select({ size: documents.size }).from(documents).where(and(eq(documents.userId, input.userId), eq(documents.id, input.documentId))).limit(1);
-    const growth = Math.max(0, input.size - Number(existing?.size ?? 0));
-    const blocked = growth ? await storageLimit(subject, growth, config, conn) : null;
-    if (blocked) throw storageLimitError(blocked);
-    return write(conn);
-  });
 }
 
 /** Documents with measured audio, including ones whose source document is gone. */

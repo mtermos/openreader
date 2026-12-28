@@ -64,7 +64,7 @@ export async function resolveApiPrincipal(
   }
   const principal: ApiPrincipal = {
     userId: context.userId,
-    isAnonymous: Boolean(context.user?.isAnonymous),
+    isAnonymous: false,
     scopes: API_SCOPES,
   };
   if (!principal.scopes.includes(requiredScope)) {

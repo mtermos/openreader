@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { downloadModelArtifact } from '../../src/inference/model-download';
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+
+import { downloadModelArtifact, ensurePinnedModelFiles } from '../../src/inference/model-download';
 
 const cleanupDirs: string[] = [];
 
@@ -42,5 +45,29 @@ describe('model artifact downloads', () => {
       { downloadedBytes: 2, totalBytes: 5 },
       { downloadedBytes: 5, totalBytes: 5 },
     ]);
+  });
+});
+
+describe('pinned model files', () => {
+  test('downloads a missing file once, then trusts it, and refuses one that does not match', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'openreader-pinned-'));
+    cleanupDirs.push(dir);
+    const bytes = Uint8Array.from([7, 8, 9]);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const fetchImpl = vi.fn(async () => new Response(bytes, { status: 200 }));
+    const verified = new Set<string>();
+    const files = [{ path: 'onnx/a.bin', size: 3, sha256, component: 'Weights' }];
+    const options = { label: 'Test', baseUrl: 'https://models.example/rev', modelDir: dir, files, verified, fetchImpl };
+
+    await ensurePinnedModelFiles(options);
+    await ensurePinnedModelFiles(options);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledWith('https://models.example/rev/onnx/a.bin', expect.anything());
+    expect([...await readFile(join(dir, 'onnx', 'a.bin'))]).toEqual([7, 8, 9]);
+
+    await expect(ensurePinnedModelFiles({ ...options, verified: new Set(), files: [{ ...files[0]!, path: 'b.bin', sha256: '0'.repeat(64) }] }))
+      .rejects.toThrow('Test file failed verification: b.bin');
+    expect(existsSync(join(dir, 'b.bin'))).toBe(false);
+    expect(existsSync(join(dir, 'b.bin.tmp'))).toBe(false);
   });
 });

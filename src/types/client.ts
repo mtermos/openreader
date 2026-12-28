@@ -23,15 +23,6 @@ export interface TTSRequestError extends Error {
   detail?: string;
 }
 
-export type ClaimableCounts = {
-  documents: number;
-  preferences: number;
-  progress: number;
-  documentSettings: number;
-  folders: number;
-  onboarding: number;
-};
-
 export interface VoicesResponse {
   voices: string[];
   status: VoiceListResource['status'];

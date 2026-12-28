@@ -1,9 +1,8 @@
 import { test } from 'node:test';
-import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { createImport, extractPage } from '../src/capture-model.js';
-import { browserAuthorization, browserAuthorizationResult, CALLBACK_PATH, connectionScopes, desktopApprovalDetails, desktopInstanceOrigin, desktopOpenUrl, hostPermission, instanceOrigin, instanceUrl, publicState, readerControls, tokenRecord } from '../src/api.js';
+import { browserAuthorization, browserAuthorizationResult, CALLBACK_PATH, connectionScopes, desktopApprovalDetails, desktopInstanceOrigin, desktopOpenUrl, DEFAULT_ORIGIN, discover, hostPermission, instanceOrigin, instanceUrl, publicState, readerControls, tokenRecord } from '../src/api.js';
 
 test('legacy OpenReader instances never get playback scopes on initial connect', () => {
   const saving = ['documents:read', 'documents:write', 'offline_access'];
@@ -66,6 +65,39 @@ test('instance authorization and navigation stay bound to the chosen origin', ()
   assert.equal(hostPermission('http://localhost:3003'), 'http://localhost/*');
 });
 
+test('connects to the address a local app reports, but follows no other mismatch', async t => {
+  const describe = origin => ({ resource: origin + '/api/v1', authorization_servers: [origin + '/api/auth'],
+    issuer: origin + '/api/auth', token_endpoint: origin + '/token', authorization_endpoint: origin + '/authorize' });
+  const reports = {};
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const { origin } = new URL(url);
+    asked.push(origin);
+    return Response.json(describe(reports[origin]));
+  });
+
+  assert.equal(DEFAULT_ORIGIN, 'http://127.0.0.1:3003');
+  reports[DEFAULT_ORIGIN] = reports['http://localhost:3003'] = DEFAULT_ORIGIN;
+  assert.equal((await discover(DEFAULT_ORIGIN)).origin, DEFAULT_ORIGIN);
+  assert.equal((await discover('http://localhost:3003')).origin, DEFAULT_ORIGIN);
+
+  reports[DEFAULT_ORIGIN] = reports['http://localhost:3003'] = 'http://localhost:3003';
+  const found = await discover(DEFAULT_ORIGIN);
+  assert.equal(found.origin, 'http://localhost:3003');
+  assert.equal(found.authorize, 'http://localhost:3003/authorize');
+
+  asked.length = 0;
+  for (const other of ['http://localhost:4000', 'https://localhost:3003', 'https://reader.example']) {
+    reports[DEFAULT_ORIGIN] = other;
+    await assert.rejects(discover(DEFAULT_ORIGIN), /does not match/);
+  }
+  assert.deepEqual([...new Set(asked)], [DEFAULT_ORIGIN]);
+  // The other name must describe itself too, not point back.
+  reports[DEFAULT_ORIGIN] = 'http://localhost:3003';
+  reports['http://localhost:3003'] = DEFAULT_ORIGIN;
+  await assert.rejects(discover(DEFAULT_ORIGIN), /does not match/);
+});
+
 test('Desktop connection only accepts a local instance and its exact approval page', () => {
   const origin = 'http://127.0.0.1:51234';
   assert.equal(desktopInstanceOrigin(origin + '/api/mcp'), origin);
@@ -107,12 +139,6 @@ test('the popup never receives token material and disables remote controls for n
   assert.equal(readerControls({ source: 'saved', open: 'reader', playback: 'playing' }, true), false);
   assert.equal(readerControls({ source: 'live', open: 'reader', playback: 'preparing' }, true), false);
   assert.equal(readerControls({ source: 'live', open: 'reader', playback: 'paused' }, true), true);
-});
-
-test('the official OAuth metadata lists the exact extension return route', async () => {
-  const metadata = JSON.parse(await readFile(new URL('../../../public/oauth/browser-extension.json', import.meta.url), 'utf8'));
-  assert.deepEqual(metadata.redirect_uris, [new URL(metadata.client_id).origin + CALLBACK_PATH]);
-  assert.equal(CALLBACK_PATH, '/oauth/browser-extension-return');
 });
 
 test('browser sign-in uses PKCE and accepts only the exact callback and matching state', async () => {

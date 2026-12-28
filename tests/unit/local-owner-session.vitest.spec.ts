@@ -1,0 +1,235 @@
+import { closeAppDatabase } from './helpers/close-app-database';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import Database from 'better-sqlite3';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { runMigrations } from '@openreader/database/migrate';
+
+const LAUNCH_TOKEN = 'desktop-launch-token-for-vitest-0123456789abcdef';
+const OWNER_EMAIL = 'owner@openreader.localhost';
+const directory = mkdtempSync(join(tmpdir(), 'openreader-desktop-owner-'));
+const databasePath = join(directory, 'desktop.db');
+const originalEnv = {
+  path: process.env.SQLITE_DB_PATH,
+  token: process.env.DESKTOP_LAUNCH_TOKEN,
+  rateLimit: process.env.DISABLE_AUTH_RATE_LIMIT,
+  baseUrl: process.env.BASE_URL,
+};
+
+type AuthModule = typeof import('@/lib/server/auth/auth');
+let authModule: AuthModule;
+
+function exchangeRequest(headers: Record<string, string> = {}): Request {
+  return new Request('http://localhost:3003/api/auth/desktop/session', { method: 'POST', headers });
+}
+
+async function exchange(headers: Record<string, string> = { authorization: `Bearer ${LAUNCH_TOKEN}` }): Promise<Response> {
+  return (await authModule.getAuth()).handler(exchangeRequest(headers));
+}
+
+function sessionCookie(response: Response): string {
+  const header = response.headers.get('set-cookie') ?? '';
+  const match = /better-auth\.session_token=[^;]+/.exec(header);
+  if (!match) throw new Error('exchange did not set a session cookie');
+  return match[0];
+}
+
+function query<T>(sql: string, ...params: unknown[]): T[] {
+  const database = new Database(databasePath, { readonly: true });
+  try { return database.prepare(sql).all(...params) as T[]; } finally { database.close(); }
+}
+
+function realUsers() {
+  return query<{ id: string; email: string; is_admin: number; admin_source: string; access_status: string }>(
+    "select id, email, is_admin, admin_source, access_status from user where id != 'unclaimed' order by created_at",
+  );
+}
+
+async function loadAuth(token: string | undefined): Promise<void> {
+  if (token === undefined) delete process.env.DESKTOP_LAUNCH_TOKEN;
+  else process.env.DESKTOP_LAUNCH_TOKEN = token;
+  await closeAppDatabase();
+  vi.resetModules();
+  authModule = await import('@/lib/server/auth/auth');
+}
+
+beforeAll(async () => {
+  process.env.SQLITE_DB_PATH = databasePath;
+  process.env.DISABLE_AUTH_RATE_LIMIT = 'true';
+  // Vite exposes its own BASE_URL ('/') to test workers.
+  process.env.BASE_URL = 'http://localhost:3003';
+  await runMigrations({ cwd: directory, env: { ...process.env, SQLITE_DB_PATH: databasePath } });
+});
+
+afterAll(async () => {
+  await closeAppDatabase();
+  for (const [name, value] of [
+    ['SQLITE_DB_PATH', originalEnv.path],
+    ['DESKTOP_LAUNCH_TOKEN', originalEnv.token],
+    ['DISABLE_AUTH_RATE_LIMIT', originalEnv.rateLimit],
+    ['BASE_URL', originalEnv.baseUrl],
+  ] as const) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  rmSync(directory, { recursive: true, force: true });
+});
+
+describe('owner session', () => {
+  test('the desktop exchange does not exist without a launch token', async () => {
+    await loadAuth(undefined);
+    const response = await exchange();
+    expect(response.status).toBe(404);
+    expect(realUsers()).toHaveLength(0);
+    const { getResolvedRuntimeConfig } = await import('@/lib/server/runtime-config');
+    expect((await getResolvedRuntimeConfig()).desktopApp).toBe(false);
+  });
+
+  test('rejects missing, wrong and browser-originated tokens without detail', async () => {
+    await loadAuth(LAUNCH_TOKEN);
+    const attempts: Array<Record<string, string>> = [
+      {},
+      { authorization: 'Bearer wrong-token' },
+      { authorization: `Bearer ${LAUNCH_TOKEN}x` },
+      { authorization: LAUNCH_TOKEN },
+      { authorization: `Bearer ${LAUNCH_TOKEN}`, origin: 'http://localhost:3003' },
+      { authorization: `Bearer ${LAUNCH_TOKEN}`, 'sec-fetch-site': 'same-origin' },
+    ];
+    for (const headers of attempts) {
+      const response = await exchange(headers);
+      expect(response.status, JSON.stringify(Object.keys(headers))).toBe(401);
+      expect(response.headers.get('set-cookie')).toBeNull();
+      const body = await response.text();
+      expect(body).not.toContain(LAUNCH_TOKEN);
+      expect(body).not.toMatch(/token|origin|mismatch/i);
+    }
+    expect(realUsers()).toHaveLength(0);
+  });
+
+  test('first exchange creates one admin owner without a credential and records it', async () => {
+    await loadAuth(LAUNCH_TOKEN);
+    const response = await exchange();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(await response.json()).toEqual({ ok: true });
+    sessionCookie(response);
+
+    const users = realUsers();
+    expect(users).toEqual([expect.objectContaining({
+      email: OWNER_EMAIL, is_admin: 1, admin_source: 'managed', access_status: 'active',
+    })]);
+    const ownerId = users[0].id;
+    expect(query('select id from account where user_id = ?', ownerId)).toEqual([]);
+
+    const settings = Object.fromEntries(query<{ key: string; value_json: string }>(
+      'select key, value_json from admin_settings',
+    ).map((row) => [row.key, JSON.parse(row.value_json)]));
+    expect(settings.desktopOwner).toEqual({ version: 1, userId: ownerId });
+
+    const { getResolvedRuntimeConfig } = await import('@/lib/server/runtime-config');
+    expect((await getResolvedRuntimeConfig()).desktopApp).toBe(true);
+  });
+
+  test('repeated exchanges create sessions for the same owner and no new users', async () => {
+    await loadAuth(LAUNCH_TOKEN);
+    const [ownerBefore] = realUsers();
+    const first = sessionCookie(await exchange());
+    const second = sessionCookie(await exchange());
+    expect(first).not.toBe(second);
+    expect(realUsers()).toEqual([ownerBefore]);
+    expect(query('select user_id from session where user_id != ?', ownerBefore.id)).toEqual([]);
+  });
+
+  test('the exchanged cookie authenticates ordinary and admin routes as the owner', async () => {
+    await loadAuth(LAUNCH_TOKEN);
+    const cookie = sessionCookie(await exchange());
+    const [owner] = realUsers();
+    const headers = new Headers({ cookie });
+    const context = await authModule.getAuthContext({ headers } as never);
+    expect(context.userId).toBe(owner.id);
+    const { requireAdminContext } = await import('@/lib/server/auth/admin');
+    const admin = await requireAdminContext({ headers } as never);
+    expect(admin).not.toBeInstanceOf(Response);
+
+    // There is no sign-up endpoint, so no second account can appear.
+    const signUp = await (await authModule.getAuth()).handler(new Request('http://localhost:3003/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'intruder@example.test', password: 'intruder-password-1', name: 'Intruder' }),
+    }));
+    expect(signUp.ok).toBe(false);
+    expect(realUsers()).toHaveLength(1);
+  });
+
+  test('adopts the existing person, an admin first, never a guest', async () => {
+    await loadAuth(LAUNCH_TOKEN);
+    const database = new Database(databasePath);
+    try {
+      database.exec("delete from user where id != 'unclaimed'; delete from admin_settings where key = 'desktopOwner'");
+      const insert = database.prepare(`insert into user (id, name, email, email_verified, is_anonymous, is_admin, admin_source, access_status, created_at, updated_at)
+        values (?, ?, ?, 0, ?, ?, ?, 'active', ?, ?)`);
+      insert.run('guest', 'Guest', 'guest@example.test', 1, 0, 'none', 1, 1);
+      insert.run('reader', 'Reader', 'reader@example.test', 0, 0, 'none', 2, 2);
+      insert.run('admin', 'Admin', 'admin@example.test', 0, 1, 'bootstrap', 3, 3);
+    } finally { database.close(); }
+
+    const response = await exchange();
+    expect(response.status).toBe(200);
+    expect(realUsers()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'admin', is_admin: 1, admin_source: 'managed' }),
+      expect.objectContaining({ id: 'reader', is_admin: 0 }),
+    ]));
+    expect(query('select user_id from session')).toEqual([{ user_id: 'admin' }]);
+  });
+
+  test('recreates a deleted owner as a new account', async () => {
+    await loadAuth(LAUNCH_TOKEN);
+    const database = new Database(databasePath);
+    try { database.exec("delete from user where id != 'unclaimed'"); } finally { database.close(); }
+    const response = await exchange();
+    expect(response.status).toBe(200);
+    expect(realUsers()).toEqual([expect.objectContaining({ email: OWNER_EMAIL, is_admin: 1 })]);
+  });
+});
+
+describe('local browser session', () => {
+  function open(headers: Record<string, string>, search = ''): Promise<Response> {
+    return authModule.getAuth().then((auth) => auth.handler(new Request(`http://localhost:3003/api/auth/local/session${search}`, { headers })));
+  }
+
+  test('a navigation on this computer becomes the owner and returns to its page', async () => {
+    await loadAuth(undefined);
+    const response = await open({ host: 'localhost:3003', 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' }, '?returnTo=%2Fhtml%2Fbook');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/html/book');
+    sessionCookie(response);
+  });
+
+  test('refuses other host names, other sites and non-navigation requests', async () => {
+    await loadAuth(undefined);
+    for (const headers of [
+      { host: 'rebound.example:3003', 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' },
+      { host: 'localhost:3003', 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' },
+      { host: 'localhost:3003', 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'no-cors' },
+      { host: 'localhost:4000', 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' },
+    ]) {
+      const response = await open(headers);
+      expect(response.status, JSON.stringify(headers)).toBe(403);
+      expect(response.headers.get('set-cookie')).toBeNull();
+    }
+  });
+
+  test('never redirects off this app', async () => {
+    await loadAuth(undefined);
+    const response = await open({ host: '127.0.0.1:3003' }, '?returnTo=https%3A%2F%2Fevil.example%2F');
+    expect(response.headers.get('location')).toBe('/app');
+  });
+
+  test('an OAuth authorization sent to sign in resumes at authorize without its signature', async () => {
+    const { localSessionTarget } = await import('@/lib/shared/sign-in-return');
+    const target = localSessionTarget(new URLSearchParams('client_id=c&redirect_uri=r&response_type=code&sig=s&exp=1&ba_iat=2&ba_param=x'));
+    expect(target).toBe('/api/auth/oauth2/authorize?client_id=c&redirect_uri=r&response_type=code');
+  });
+});
+
