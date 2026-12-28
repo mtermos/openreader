@@ -329,8 +329,7 @@ export const userStorageUsageResponseSchema = z.object({
 
 export const maintenanceOperationCreateSchema = z.object({
   runId: z.string().uuid(),
-  task: z.enum(['delete-users', 'reap-orphaned-blobs', 'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage']),
-  userIds: z.array(z.string().min(1).max(256)).max(100).optional(),
+  task: z.enum(['reap-orphaned-blobs', 'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage']),
   activeSince: z.number().int().nonnegative().optional(),
 }).strict();
 

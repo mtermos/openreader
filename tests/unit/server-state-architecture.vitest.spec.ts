@@ -564,7 +564,6 @@ describe('server-state architecture', () => {
     expect(source('src/app/api/tts/segments/clear/route.ts')).toContain('clearTtsPlaybackScope');
     expect(source('src/app/api/tts/segments/clear/route.ts')).not.toContain('deleteTtsSegmentPrefix');
     expect(source('packages/compute-worker/src/jobs/maintenance.ts')).toContain('cleanupUserStorage');
-    expect(source('src/lib/server/user/data-cleanup.ts')).not.toContain('deleteTtsSegmentPrefix');
     expect(workerRoutes).toContain("/v1/tts-playback/plans/jobs");
     expect(workerRoutes).toContain("/v1/tts-playback/sessions/resolve");
     expect(workerRoutes).not.toContain("/v1/tts-playback/:sessionId/audio");

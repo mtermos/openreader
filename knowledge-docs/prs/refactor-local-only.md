@@ -8,13 +8,6 @@ when the PR merges.
 
 ## Found during the refactor, still open
 
-- **Dead account-deletion code from phase 1.** The worker's `delete-users`
-  maintenance task (`packages/compute-worker/src/jobs/maintenance.ts`,
-  `operations/contracts.ts`, `api/schemas.ts`) and its broker steps
-  (`claim-users`, `finalize-user` in `src/lib/server/tasks/maintenance-control.ts`,
-  with `src/lib/server/admin/users.ts` and `src/lib/server/user/data-cleanup.ts`)
-  are no longer queued by anything in `src/`. Remove them together with their
-  tests and the generated worker client types.
 - **Extension default origin.** `DEFAULT_ORIGIN` in
   `packages/browser-extension/src/api.js` still names the former hosted
   instance. It should probably default to `http://127.0.0.1:3003`, which may

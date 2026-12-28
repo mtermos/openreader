@@ -2,7 +2,6 @@ import { and, asc, eq, exists, gt, gte, isNull, or } from 'drizzle-orm';
 import { db } from '@openreader/database';
 import { documents, documentAudioUsage } from '@openreader/database/schema';
 import { user, session } from '@openreader/database/schema-auth-sqlite';
-import { claimUserDeletionBatch, finalizeUserDeletion } from '@/lib/server/admin/users';
 import { deleteDocumentPreviewRows } from '@/lib/server/documents/previews';
 import { releaseDocumentBlobLease, renewDocumentBlobLease, tryAcquireDocumentBlobLease } from '@/lib/server/documents/blob-lease';
 import {
@@ -49,11 +48,6 @@ export async function executeMaintenanceStep(raw: unknown): Promise<unknown> {
         .orderBy(asc(documentAudioUsage.documentId)).limit(200);
       return { documentIds: rows.map((row: { id: string }) => row.id) };
     }
-    case 'claim-users':
-      return { userIds: await claimUserDeletionBatch({ after }) };
-    case 'finalize-user':
-      await finalizeUserDeletion(string(body.userId));
-      return { ok: true };
     case 'cleanup-next': {
       const due = await listDueStorageCleanups(after);
       const rows: StorageCleanupRow[] = [];

@@ -38,6 +38,15 @@ function setup(objects: StoredObjectSummary[] = []) {
   return { storage, cleanup, step, progress, deleted, run };
 }
 
+const cleanupRow = (userId: string, rowDocumentId: string | null) =>
+  ({ id: `${userId}-row`, userId, documentId: rowDocumentId, notBeforeMs: 0, attempts: 0 });
+
+/** Database steps for one due page of queued cleanups, then an empty one. */
+const cleanupQueue = (rows: ReturnType<typeof cleanupRow>[]) => async (body: Record<string, unknown>) => (
+  body.action === 'cleanup-next'
+    ? body.after === null ? { rows, after: 'last', done: false } : { rows: [], after: null, done: true }
+    : { ok: true });
+
 describe('durable maintenance execution', () => {
   test('backfills discovered audio and repairs ledger-only documents through the worker', async () => {
     measurements.scopes.length = 0;
@@ -66,53 +75,69 @@ describe('durable maintenance execution', () => {
     expect(measurements.scopes).toEqual([documentId]);
   });
 
-  test('deletes storage before SQL completion and publishes progress for a whole selected batch', async () => {
+  test('queued cleanup deletes storage before settling its row and publishes progress', async () => {
     const { run, step, cleanup, progress } = setup();
-    const result = await run({ task: 'delete-users', runId: 'run', userIds: ['u1', 'u2'] }, 0, { onProgress: progress });
-    expect(result).toMatchObject({ completed: 2, failed: 0 });
-    expect(cleanup.cleanupUserStorage).toHaveBeenNthCalledWith(1, { storageUserId: 'u1', namespace: null, documentIds: [] });
-    expect(step).toHaveBeenNthCalledWith(1, { action: 'finalize-user', userId: 'u1' });
-    expect(vi.mocked(cleanup.cleanupUserStorage).mock.invocationCallOrder[0]).toBeLessThan(step.mock.invocationCallOrder[0]);
-    expect(progress).toHaveBeenLastCalledWith({ phase: 'Deleting accounts', completed: 2, failed: 0 });
+    // An earlier version queued a whole account's storage as a row without a document.
+    const rows = [cleanupRow('reader', documentId), cleanupRow('gone', null)];
+    step.mockImplementation(cleanupQueue(rows));
+    const result = await run({ task: 'retry-storage-cleanups', runId: 'run' }, 0, { onProgress: progress });
+    expect(result).toEqual({ summary: 'Cleared 2 storage scope(s); 0 failed', completed: 2, failed: 0 });
+    expect(cleanup.clearPlaybackScope).toHaveBeenCalledExactlyOnceWith({ storageUserId: 'reader', documentId });
+    expect(cleanup.cleanupUserStorage).toHaveBeenCalledExactlyOnceWith({ storageUserId: 'gone', namespace: null, documentIds: [] });
+    expect(step.mock.calls.map(([body]) => body)).toEqual([
+      { action: 'cleanup-next', after: null },
+      { action: 'cleanup-settle', row: rows[0] }, { action: 'cleanup-settle', row: rows[1] },
+      { action: 'cleanup-next', after: 'last' },
+    ]);
+    expect(vi.mocked(cleanup.clearPlaybackScope).mock.invocationCallOrder[0]).toBeLessThan(step.mock.invocationCallOrder[1]);
+    expect(progress).toHaveBeenLastCalledWith({ phase: 'Clearing queued storage', completed: 2, failed: 0 });
   });
 
-  test('retries transient failures, retains persistent failures and keeps deleting the rest', async () => {
-    const { run, step, cleanup, progress } = setup();
+  test('retries transient failures, backs off persistent failures and keeps clearing the rest', async () => {
+    const { run, step, cleanup } = setup();
+    const rows = ['broken', 'transient', 'healthy'].map((userId) => cleanupRow(userId, documentId));
+    step.mockImplementation(cleanupQueue(rows));
     const tries = new Map<string, number>();
-    vi.mocked(cleanup.cleanupUserStorage).mockImplementation(async ({ storageUserId }) => {
+    vi.mocked(cleanup.clearPlaybackScope).mockImplementation(async ({ storageUserId }) => {
       const attempt = (tries.get(storageUserId) ?? 0) + 1;
       tries.set(storageUserId, attempt);
       if (storageUserId === 'broken' || (storageUserId === 'transient' && attempt === 1)) throw new Error('storage unavailable');
-      return { deletedObjects: 0, deletedDocumentArtifacts: 0 };
+      return {} as Awaited<ReturnType<typeof cleanup.clearPlaybackScope>>;
     });
-    const result = await run({ task: 'delete-users', runId: 'run', userIds: ['broken', 'transient', 'healthy'] }, 0, { onProgress: progress });
-    expect(result).toMatchObject({ completed: 2, failed: 1 });
-    expect(step).not.toHaveBeenCalledWith({ action: 'finalize-user', userId: 'broken' });
-    expect(step).toHaveBeenCalledWith({ action: 'finalize-user', userId: 'healthy' });
+    expect(await run({ task: 'retry-storage-cleanups', runId: 'run' }, 0)).toMatchObject({ completed: 2, failed: 1 });
+    expect(step).toHaveBeenCalledWith({ action: 'cleanup-settle', row: rows[0], failed: true });
+    expect(step).not.toHaveBeenCalledWith({ action: 'cleanup-settle', row: rows[0] });
+    expect(step).toHaveBeenCalledWith({ action: 'cleanup-settle', row: rows[2] });
     expect(tries.get('broken')).toBe(3);
   });
 
-  test('failed SQL completion is retryable after storage has already been removed', async () => {
+  test('a failed settle is retried after storage has already been removed', async () => {
     const { run, step, cleanup } = setup();
-    step.mockRejectedValueOnce(new Error('database unavailable'));
-    const result = await run({ task: 'delete-users', runId: 'run', userIds: ['u1'] }, 0);
-    expect(result).toMatchObject({ completed: 1, failed: 0 });
-    expect(cleanup.cleanupUserStorage).toHaveBeenCalledTimes(2);
-    expect(step).toHaveBeenCalledTimes(2);
+    const queue = cleanupQueue([cleanupRow('reader', documentId)]);
+    let settles = 0;
+    step.mockImplementation(async (body) => {
+      if (body.action === 'cleanup-settle' && ++settles === 1) throw new Error('database unavailable');
+      return queue(body);
+    });
+    expect(await run({ task: 'retry-storage-cleanups', runId: 'run' }, 0)).toMatchObject({ completed: 1, failed: 0 });
+    expect(cleanup.clearPlaybackScope).toHaveBeenCalledTimes(2);
+    expect(settles).toBe(2);
   });
 
-  test('a replacement delivery can complete deletion after the first loses ownership', async () => {
+  test('a replacement delivery can finish the cleanup after the first loses ownership', async () => {
     const { run, step, cleanup } = setup();
+    const row = cleanupRow('reader', documentId);
+    step.mockImplementation(cleanupQueue([row]));
     const controller = new AbortController();
-    vi.mocked(cleanup.cleanupUserStorage).mockImplementationOnce(async () => {
+    vi.mocked(cleanup.clearPlaybackScope).mockImplementationOnce(async () => {
       controller.abort(new Error('Delivery superseded'));
-      return { deletedObjects: 1, deletedDocumentArtifacts: 0 };
+      return {} as Awaited<ReturnType<typeof cleanup.clearPlaybackScope>>;
     });
-    const request = { task: 'delete-users' as const, runId: 'run', userIds: ['u1'] };
+    const request = { task: 'retry-storage-cleanups' as const, runId: 'run' };
     await expect(run(request, 0, { signal: controller.signal })).rejects.toThrow('Delivery superseded');
-    expect(step).not.toHaveBeenCalled();
+    expect(step.mock.calls.map(([body]) => body.action)).toEqual(['cleanup-next']);
     await expect(run(request, 0)).resolves.toMatchObject({ completed: 1, failed: 0 });
-    expect(step).toHaveBeenCalledExactlyOnceWith({ action: 'finalize-user', userId: 'u1' });
+    expect(step).toHaveBeenCalledWith({ action: 'cleanup-settle', row });
   });
 
   test('reaper preserves young and owned blobs and deletes source objects last', async () => {
@@ -150,42 +175,11 @@ describe('durable maintenance execution', () => {
     expect(deleted).toEqual(['test/document_uploads_temp_v1/upload', 'test/account_exports_v1/users/u/export/archive.zip']);
   });
 
-  test('pending-deletion recovery finishes marked accounts before draining queued storage', async () => {
-    const { run, step, cleanup } = setup();
-    const row = { id: 'row', userId: 'gone', documentId: documentId, notBeforeMs: 0, attempts: 0 };
-    step.mockImplementation(async (body) => {
-      if (body.action === 'claim-users') return { userIds: body.after === null ? ['marked'] : [] };
-      if (body.action === 'cleanup-next') return body.after === null ? { rows: [row], after: 'row', done: false } : { rows: [], after: null, done: true };
-      return { ok: true };
-    });
-    const result = await run({ task: 'retry-storage-cleanups', runId: 'run' }, 0);
-    expect(result).toMatchObject({ completed: 2, failed: 0 });
-    expect(step).toHaveBeenCalledWith({ action: 'claim-users', after: null });
-    expect(step.mock.calls.map(([body]) => body.action)).toEqual([
-      'claim-users', 'finalize-user', 'claim-users', 'cleanup-next', 'cleanup-settle', 'cleanup-next',
-    ]);
-    expect(cleanup.cleanupUserStorage).toHaveBeenCalledWith({ storageUserId: 'marked', namespace: null, documentIds: [] });
-    expect(cleanup.clearPlaybackScope).toHaveBeenCalledWith({ storageUserId: 'gone', documentId });
-  });
-
-  test('pending-deletion recovery still drains queued storage when the account claim fails', async () => {
-    const { run, step, cleanup } = setup();
-    const row = { id: 'row', userId: 'gone', documentId: documentId, notBeforeMs: 0, attempts: 0 };
-    step.mockImplementation(async (body) => {
-      if (body.action === 'claim-users') throw new Error('database unavailable');
-      if (body.action === 'cleanup-next') return body.after === null ? { rows: [row], after: 'row', done: false } : { rows: [], after: null, done: true };
-      return { ok: true };
-    });
-    const result = await run({ task: 'retry-storage-cleanups', runId: 'run' }, 0);
-    expect(result).toMatchObject({ completed: 1, failed: 1 });
-    expect(cleanup.clearPlaybackScope).toHaveBeenCalledWith({ storageUserId: 'gone', documentId });
-    expect(step).toHaveBeenCalledWith({ action: 'cleanup-settle', row });
-  });
-
   test('accepts only the maintenance tasks the worker runs', () => {
     const runId = '00000000-0000-4000-8000-000000000000';
     expect(maintenanceOperationCreateSchema.safeParse({ task: 'expire-anonymous-users', runId }).success).toBe(false);
-    expect(maintenanceOperationCreateSchema.safeParse({ task: 'delete-users', runId, idleBefore: 1 }).success).toBe(false);
+    expect(maintenanceOperationCreateSchema.safeParse({ task: 'delete-users', runId }).success).toBe(false);
+    expect(maintenanceOperationCreateSchema.safeParse({ task: 'retry-storage-cleanups', runId, userIds: ['u1'] }).success).toBe(false);
     expect(maintenanceOperationCreateSchema.safeParse({ task: 'retry-storage-cleanups', runId }).success).toBe(true);
   });
 

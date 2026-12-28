@@ -6,7 +6,7 @@ describe('orphan recovery', () => {
   test('keeps queued maintenance behind a long sweep but recovers an abandoned running job', async () => {
     const fake = new FakeControlPlane();
     for (const status of ['queued', 'running'] as const) fake.seedState({
-      opId: `maintenance-${status}`, opKey: `maintenance|v1|delete-users|${status}`,
+      opId: `maintenance-${status}`, opKey: `maintenance|v1|reap-orphaned-blobs|${status}`,
       kind: 'maintenance', jobId: `job-${status}`, status, queuedAt: 1, updatedAt: 1,
     });
     const recovered = await recoverOrphanedOperations({

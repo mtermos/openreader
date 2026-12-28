@@ -39,7 +39,7 @@ export const TASK_REGISTRY: TaskRegistry = {
   },
   'retry-storage-cleanups': {
     name: 'Finish pending deletions',
-    description: 'Finish account deletions interrupted by a restart or failed cleanup, then delete audio and exports left by deleted documents and accounts, including the delayed second pass.',
+    description: 'Delete audio and exports left by deleted documents when a restart or a failed cleanup interrupted the deletion.',
     defaultIntervalMs: 15 * 60 * 1000,
     maxRunMs: 45_000,
     run: (context) => enqueueMaintenanceTask('retry-storage-cleanups', context),

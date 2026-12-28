@@ -341,15 +341,13 @@ export interface DocumentTranslationJobResult {
 }
 
 export const MAINTENANCE_TASKS = [
-  'delete-users', 'reap-orphaned-blobs',
-  'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage',
+  'reap-orphaned-blobs', 'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage',
 ] as const;
 export type MaintenanceTask = typeof MAINTENANCE_TASKS[number];
 
 export interface MaintenanceJobRequest {
   runId: string;
   task: MaintenanceTask;
-  userIds?: string[];
   activeSince?: number;
 }
 

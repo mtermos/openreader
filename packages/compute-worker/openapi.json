@@ -775,7 +775,6 @@
                   "task": {
                     "type": "string",
                     "enum": [
-                      "delete-users",
                       "reap-orphaned-blobs",
                       "cleanup-temp-uploads",
                       "retry-storage-cleanups",
@@ -1410,7 +1409,6 @@
                       "task": {
                         "type": "string",
                         "enum": [
-                          "delete-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -2074,7 +2072,6 @@
                       "task": {
                         "type": "string",
                         "enum": [
-                          "delete-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -2827,7 +2824,6 @@
                       "task": {
                         "type": "string",
                         "enum": [
-                          "delete-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -3563,7 +3559,6 @@
                       "task": {
                         "type": "string",
                         "enum": [
-                          "delete-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -4283,7 +4278,6 @@
                       "task": {
                         "type": "string",
                         "enum": [
-                          "delete-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -4998,7 +4992,6 @@
                       "task": {
                         "type": "string",
                         "enum": [
-                          "delete-users",
                           "reap-orphaned-blobs",
                           "cleanup-temp-uploads",
                           "retry-storage-cleanups",
@@ -6290,7 +6283,6 @@
                                 "task": {
                                   "type": "string",
                                   "enum": [
-                                    "delete-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -8613,7 +8605,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -9337,7 +9328,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -10053,7 +10043,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -10884,7 +10873,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -11676,7 +11664,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -12483,7 +12470,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -13671,7 +13657,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -14453,7 +14438,6 @@
                                 "task": {
                                   "type": "string",
                                   "enum": [
-                                    "delete-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -15170,7 +15154,6 @@
                                 "task": {
                                   "type": "string",
                                   "enum": [
-                                    "delete-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -15912,7 +15895,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -16844,7 +16826,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -17544,7 +17525,6 @@
                                 "task": {
                                   "type": "string",
                                   "enum": [
-                                    "delete-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -18282,21 +18262,11 @@
                   "task": {
                     "type": "string",
                     "enum": [
-                      "delete-users",
                       "reap-orphaned-blobs",
                       "cleanup-temp-uploads",
                       "retry-storage-cleanups",
                       "repair-storage-usage"
                     ]
-                  },
-                  "userIds": {
-                    "maxItems": 100,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 256
-                    }
                   },
                   "activeSince": {
                     "type": "integer",
@@ -18338,7 +18308,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -19090,7 +19059,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",
@@ -19923,7 +19891,6 @@
                                 "task": {
                                   "type": "string",
                                   "enum": [
-                                    "delete-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -20657,7 +20624,6 @@
                                 "task": {
                                   "type": "string",
                                   "enum": [
-                                    "delete-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -21489,7 +21455,6 @@
                                 "task": {
                                   "type": "string",
                                   "enum": [
-                                    "delete-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -22296,7 +22261,6 @@
                                 "task": {
                                   "type": "string",
                                   "enum": [
-                                    "delete-users",
                                     "reap-orphaned-blobs",
                                     "cleanup-temp-uploads",
                                     "retry-storage-cleanups",
@@ -22976,7 +22940,6 @@
                             "task": {
                               "type": "string",
                               "enum": [
-                                "delete-users",
                                 "reap-orphaned-blobs",
                                 "cleanup-temp-uploads",
                                 "retry-storage-cleanups",

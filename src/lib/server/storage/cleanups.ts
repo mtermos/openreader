@@ -21,22 +21,19 @@ const RETRY_MAX_MS = 24 * 60 * 60 * 1000;
 export type StorageCleanupRow = {
   id: string;
   userId: string;
+  /** Null in rows an earlier version queued for a whole deleted account. */
   documentId: string | null;
   notBeforeMs: number;
   attempts: number;
 };
 
-export function storageCleanupId(userId: string, documentId: string | null): string {
-  return documentId === null ? `user:${userId}` : `doc:${userId}:${documentId}`;
-}
-
-/** Queue (or re-arm) cleanup of one user's document storage, or of the whole user when `documentId` is null. */
-export async function enqueueStorageCleanup<D extends string | null>(
-  input: { userId: string; documentId: D; notBeforeMs?: number },
-): Promise<StorageCleanupRow & { documentId: D }> {
+/** Queue (or re-arm) cleanup of one user's document storage. */
+export async function enqueueStorageCleanup(
+  input: { userId: string; documentId: string; notBeforeMs?: number },
+): Promise<StorageCleanupRow & { documentId: string }> {
   const now = Date.now();
   const row = {
-    id: storageCleanupId(input.userId, input.documentId),
+    id: `doc:${input.userId}:${input.documentId}`,
     userId: input.userId,
     documentId: input.documentId,
     notBeforeMs: input.notBeforeMs ?? now,

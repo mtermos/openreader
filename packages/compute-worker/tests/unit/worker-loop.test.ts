@@ -108,9 +108,9 @@ describe('worker loop controller', () => {
     const queued = createMessage<MaintenanceJobRequest>({
       jobId: 'old-maintenance', opId: 'old-maintenance', opKey: 'maintenance-key', kind: 'maintenance',
       queuedAt: Date.now() - 2 * 60 * 60 * 1000,
-      payload: { runId: 'run', task: 'delete-users', userIds: ['user'] },
+      payload: { runId: 'run', task: 'reap-orphaned-blobs' },
     });
-    const runMaintenance = vi.fn(async () => ({ summary: 'Deleted 1 account', completed: 1, failed: 0 }));
+    const runMaintenance = vi.fn(async () => ({ summary: 'Reaped 1 unowned document(s)', completed: 1, failed: 0 }));
     const { orchestrator, calls } = createOrchestrator();
     const controller = createWorkerLoopController({
       orchestrator, handlers: { runMaintenance } as unknown as JobHandlers,

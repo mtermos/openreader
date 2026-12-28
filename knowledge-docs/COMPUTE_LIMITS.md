@@ -679,6 +679,5 @@ buckets, repairs active gauges from live admissions, and reports counts without
 identifiers.
 
 Account export includes sanitized user-scoped admission and usage history and no
-site bucket identities. Deleting a user row cascades its admissions and events
-and removes its bucket rows (`src/lib/server/user/data-cleanup.ts`); site
-buckets are retention-owned.
+site bucket identities. There is no account deletion; user and site buckets are
+retention-owned.

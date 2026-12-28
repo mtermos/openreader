@@ -374,7 +374,7 @@ export interface paths {
                                     /** @enum {string} */
                                     kind: "maintenance";
                                     /** @enum {string} */
-                                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                     runId: string;
                                 } | {
                                     /** @enum {string} */
@@ -1547,7 +1547,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -1750,7 +1750,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -1950,7 +1950,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -2176,7 +2176,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -2393,7 +2393,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -2622,7 +2622,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -3092,7 +3092,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -3310,7 +3310,7 @@ export interface paths {
                                     /** @enum {string} */
                                     kind: "maintenance";
                                     /** @enum {string} */
-                                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                     runId: string;
                                 } | {
                                     /** @enum {string} */
@@ -3508,7 +3508,7 @@ export interface paths {
                                     /** @enum {string} */
                                     kind: "maintenance";
                                     /** @enum {string} */
-                                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                     runId: string;
                                 } | {
                                     /** @enum {string} */
@@ -3746,7 +3746,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -4092,7 +4092,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -4290,7 +4290,7 @@ export interface paths {
                                     /** @enum {string} */
                                     kind: "maintenance";
                                     /** @enum {string} */
-                                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                     runId: string;
                                 } | {
                                     /** @enum {string} */
@@ -4530,8 +4530,7 @@ export interface paths {
                         /** Format: uuid */
                         runId: string;
                         /** @enum {string} */
-                        task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
-                        userIds?: string[];
+                        task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                         activeSince?: number;
                     };
                 };
@@ -4549,7 +4548,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -4757,7 +4756,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -4988,7 +4987,7 @@ export interface paths {
                                     /** @enum {string} */
                                     kind: "maintenance";
                                     /** @enum {string} */
-                                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                     runId: string;
                                 } | {
                                     /** @enum {string} */
@@ -5193,7 +5192,7 @@ export interface paths {
                                     /** @enum {string} */
                                     kind: "maintenance";
                                     /** @enum {string} */
-                                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                     runId: string;
                                 } | {
                                     /** @enum {string} */
@@ -5422,7 +5421,7 @@ export interface paths {
                                     /** @enum {string} */
                                     kind: "maintenance";
                                     /** @enum {string} */
-                                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                     runId: string;
                                 } | {
                                     /** @enum {string} */
@@ -5644,7 +5643,7 @@ export interface paths {
                                     /** @enum {string} */
                                     kind: "maintenance";
                                     /** @enum {string} */
-                                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                     runId: string;
                                 } | {
                                     /** @enum {string} */
@@ -5833,7 +5832,7 @@ export interface paths {
                                 /** @enum {string} */
                                 kind: "maintenance";
                                 /** @enum {string} */
-                                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                                 runId: string;
                             } | {
                                 /** @enum {string} */
@@ -6899,7 +6898,7 @@ export interface components {
                 /** @enum {string} */
                 kind: "maintenance";
                 /** @enum {string} */
-                task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                 runId: string;
             } | {
                 /** @enum {string} */
@@ -7042,7 +7041,7 @@ export interface components {
                     /** @enum {string} */
                     kind: "maintenance";
                     /** @enum {string} */
-                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                     runId: string;
                 } | {
                     /** @enum {string} */
@@ -7191,7 +7190,7 @@ export interface components {
                     /** @enum {string} */
                     kind: "maintenance";
                     /** @enum {string} */
-                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                     runId: string;
                 } | {
                     /** @enum {string} */
@@ -7363,7 +7362,7 @@ export interface components {
                     /** @enum {string} */
                     kind: "maintenance";
                     /** @enum {string} */
-                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                     runId: string;
                 } | {
                     /** @enum {string} */
@@ -7530,7 +7529,7 @@ export interface components {
                     /** @enum {string} */
                     kind: "maintenance";
                     /** @enum {string} */
-                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                     runId: string;
                 } | {
                     /** @enum {string} */
@@ -7693,7 +7692,7 @@ export interface components {
                     /** @enum {string} */
                     kind: "maintenance";
                     /** @enum {string} */
-                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                     runId: string;
                 } | {
                     /** @enum {string} */
@@ -7855,7 +7854,7 @@ export interface components {
                     /** @enum {string} */
                     kind: "maintenance";
                     /** @enum {string} */
-                    task: "delete-users" | "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
+                    task: "reap-orphaned-blobs" | "cleanup-temp-uploads" | "retry-storage-cleanups" | "repair-storage-usage";
                     runId: string;
                 } | {
                     /** @enum {string} */
