@@ -307,8 +307,9 @@ export function ProviderSettingsPanel({
         ...(providerModelPolicy.supportsNativeModelSpeed ? { voiceSpeed: localSpeed } : {}),
       });
       // The displayed fallback voice becomes an explicit preference on Save.
-      // Keep the draft aligned with that committed selection as well.
-      if (shownVoice) setLocalVoice(shownVoice);
+      // Keep the draft aligned with that committed selection as well, unless
+      // another voice was picked during the save.
+      if (shownVoice) setLocalVoice((current) => current === localVoice ? shownVoice : current);
     } catch (error) {
       console.error('Failed to save TTS settings:', error);
       toast.error('Could not save TTS settings. Please try again.');
@@ -332,6 +333,9 @@ export function ProviderSettingsPanel({
     autosaves, dirty, saving, voicesPending, saveRef, localProviderRef, finalModel, localVoice, localSpeed,
     localSpeechText, localCustomization, localMaxSegmentLength, localPdfSkipKinds,
   ]);
+  // Leaving before the delay ends still saves the choice.
+  const unsavedChoiceRef = useLatestRef(autosaves && dirty ? save : null);
+  useEffect(() => () => { void unsavedChoiceRef.current?.(); }, [unsavedChoiceRef]);
 
   if (configLoading || !hydrated) {
     return (

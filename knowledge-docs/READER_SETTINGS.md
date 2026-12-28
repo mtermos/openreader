@@ -50,7 +50,8 @@ settings.
   `TTSContext`). Another model waits for that model's voice list first.
 - **Language** (`BookLanguagePicker`) is Automatic, English, العربية or Français,
   in the Voice panel and in Document settings.
-- **Model & Voice settings** save each choice by themselves after 500 ms. Typed
+- **Model & Voice settings** save each choice by themselves after 500 ms, or at
+  once when the page is left. A choice made during a save is saved after it. Typed
   fields (custom model name, instructions, OpenRouter options) keep the
   Discard/Save bar, and choices made while one is unsaved wait with it. The
   translation model saves on choice, or when its field loses focus.
