@@ -25,7 +25,7 @@ test(`the installed extension saves into the real reader with playback ${playbac
     const manifestPath = resolve(extensionPath, 'manifest.json');
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
     // DOM automation cannot answer Chrome's native permission dialog.
-    manifest.host_permissions = [new URL(instance).protocol + '//' + new URL(instance).hostname + '/*'];
+    manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*'];
     await writeFile(manifestPath, JSON.stringify(manifest));
     const context = await chromium.launchPersistentContext(resolve(temp, 'profile'), {
       channel: 'chromium', headless: true,
@@ -35,7 +35,8 @@ test(`the installed extension saves into the real reader with playback ${playbac
       const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
       const popup = await context.newPage();
       await popup.goto(new URL('index.html', worker.url()).href);
-      await popup.getByRole('textbox', { name: 'Instance URL' }).fill(instance);
+      // The app under test reports itself as localhost; the default address must still reach it.
+      await expect(popup.getByRole('textbox', { name: 'Instance URL' })).toHaveValue('http://127.0.0.1:3003');
       const opened = context.waitForEvent('page');
       await asNewOwner(context, () => popup.getByRole('button', { name: 'Connect', exact: true }).click());
       const approval = await opened;

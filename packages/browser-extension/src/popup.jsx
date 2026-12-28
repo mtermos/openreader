@@ -388,7 +388,7 @@ function Popup() {
 
     {session && !connecting && (!session.connected || screen === 'settings') && <section className="card stack">
       <h1>{session.connected ? 'Connected instance' : 'Connect to OpenReader'}</h1>
-      <p className="muted">Use OpenReader on the web or enter your own server address.</p>
+      <p className="muted">Connect to the OpenReader running on this computer.</p>
       {desktopEntry ? <form className="stack" onSubmit={event => { event.preventDefault(); start(desktopAddress, false, true); }}>
         <p className="muted">In OpenReader Desktop, go to Settings → Connected apps. Copy the Desktop address under Browser extension and paste it here.</p>
         <label>Desktop address<input autoComplete="url" type="url" required placeholder="http://127.0.0.1:…"

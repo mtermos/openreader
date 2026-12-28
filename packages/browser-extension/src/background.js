@@ -19,9 +19,8 @@ const read = async () => (await browser.storage.local.get(KEY))[KEY] ?? { origin
 const write = state => browser.storage.local.set({ [KEY]: state });
 
 async function startConnection(value, enableReader, desktop) {
-  const origin = desktop ? desktopInstanceOrigin(value) : instanceOrigin(value);
   const old = await read();
-  const endpoints = await discover(origin);
+  const { origin, ...endpoints } = await discover(desktop ? desktopInstanceOrigin(value) : instanceOrigin(value));
   const scopes = enableReader === 'article'
     ? [...new Set([...connectionScopes(false, false), ...(old.origin === origin ? old.token?.scopes ?? [] : []), 'audio:generate'])]
     : connectionScopes(endpoints.scopeSelection, enableReader);

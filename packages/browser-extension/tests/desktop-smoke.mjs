@@ -86,7 +86,7 @@ try {
   await cp(build, extension, { recursive: true });
   const manifestFile = resolve(extension, 'manifest.json');
   const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
-  manifest.host_permissions = ['http://127.0.0.1/*'];
+  manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*'];
   await writeFile(manifestFile, JSON.stringify(manifest));
 
   context = await chromium.launchPersistentContext(resolve(temp, 'profile'), {

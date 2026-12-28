@@ -15,7 +15,7 @@ await cp(build, extension, { recursive: true });
 const manifestPath = resolve(extension, 'manifest.json');
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
 // A browser-native host permission prompt is outside DOM automation. Grant only the loopback test host.
-manifest.host_permissions = ['http://127.0.0.1/*'];
+manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*'];
 await writeFile(manifestPath, JSON.stringify(manifest));
 let grant = '', authorization, registrations = 0, captured, playback = 'paused', uploaded = 0;
 const registeredClients = new Set();

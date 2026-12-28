@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { createImport, extractPage } from '../src/capture-model.js';
-import { browserAuthorization, browserAuthorizationResult, CALLBACK_PATH, connectionScopes, desktopApprovalDetails, desktopInstanceOrigin, desktopOpenUrl, hostPermission, instanceOrigin, instanceUrl, publicState, readerControls, tokenRecord } from '../src/api.js';
+import { browserAuthorization, browserAuthorizationResult, CALLBACK_PATH, connectionScopes, desktopApprovalDetails, desktopInstanceOrigin, desktopOpenUrl, DEFAULT_ORIGIN, discover, hostPermission, instanceOrigin, instanceUrl, publicState, readerControls, tokenRecord } from '../src/api.js';
 
 test('legacy OpenReader instances never get playback scopes on initial connect', () => {
   const saving = ['documents:read', 'documents:write', 'offline_access'];
@@ -63,6 +63,39 @@ test('instance authorization and navigation stay bound to the chosen origin', ()
   assert.throws(() => instanceUrl('//elsewhere.example/file', 'https://reader.example'));
   assert.throws(() => instanceUrl('javascript:alert(1)', 'https://reader.example'));
   assert.equal(hostPermission('http://localhost:3003'), 'http://localhost/*');
+});
+
+test('connects to the address a local app reports, but follows no other mismatch', async t => {
+  const describe = origin => ({ resource: origin + '/api/v1', authorization_servers: [origin + '/api/auth'],
+    issuer: origin + '/api/auth', token_endpoint: origin + '/token', authorization_endpoint: origin + '/authorize' });
+  const reports = {};
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const { origin } = new URL(url);
+    asked.push(origin);
+    return Response.json(describe(reports[origin]));
+  });
+
+  assert.equal(DEFAULT_ORIGIN, 'http://127.0.0.1:3003');
+  reports[DEFAULT_ORIGIN] = reports['http://localhost:3003'] = DEFAULT_ORIGIN;
+  assert.equal((await discover(DEFAULT_ORIGIN)).origin, DEFAULT_ORIGIN);
+  assert.equal((await discover('http://localhost:3003')).origin, DEFAULT_ORIGIN);
+
+  reports[DEFAULT_ORIGIN] = reports['http://localhost:3003'] = 'http://localhost:3003';
+  const found = await discover(DEFAULT_ORIGIN);
+  assert.equal(found.origin, 'http://localhost:3003');
+  assert.equal(found.authorize, 'http://localhost:3003/authorize');
+
+  asked.length = 0;
+  for (const other of ['http://localhost:4000', 'https://localhost:3003', 'https://reader.example']) {
+    reports[DEFAULT_ORIGIN] = other;
+    await assert.rejects(discover(DEFAULT_ORIGIN), /does not match/);
+  }
+  assert.deepEqual([...new Set(asked)], [DEFAULT_ORIGIN]);
+  // The other name must describe itself too, not point back.
+  reports[DEFAULT_ORIGIN] = 'http://localhost:3003';
+  reports['http://localhost:3003'] = DEFAULT_ORIGIN;
+  await assert.rejects(discover(DEFAULT_ORIGIN), /does not match/);
 });
 
 test('Desktop connection only accepts a local instance and its exact approval page', () => {

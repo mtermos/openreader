@@ -103,11 +103,12 @@ Builds are attached to [GitHub releases](https://github.com/richardr1126/openrea
 To build one yourself, run `pnpm --filter @openreader/browser-extension build`,
 then use **Load unpacked** on `dist/chrome`.
 
-To pair it, open the extension, enter `http://127.0.0.1:3003` (or choose **Use
-OpenReader Desktop** and enter the desktop app's address), then approve it in
-OpenReader. The extension registers itself as an OAuth client, so it shows as
-an unverified app. It never sees your session or a password. You can
-disconnect it in **Settings → Connected apps**.
+To pair it, open the extension and choose **Connect**; it already points at
+`http://127.0.0.1:3003`. For the desktop app, choose **Use OpenReader Desktop**
+and enter the app's address instead. Then approve it in OpenReader. The
+extension registers itself as an OAuth client, so it shows as an unverified
+app. It never sees your session or a password. You can disconnect it in
+**Settings → Connected apps**.
 
 ## Connecting apps (public API)
 

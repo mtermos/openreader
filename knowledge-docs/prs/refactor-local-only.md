@@ -8,10 +8,6 @@ when the PR merges.
 
 ## Found during the refactor, still open
 
-- **Extension default origin.** `DEFAULT_ORIGIN` in
-  `packages/browser-extension/src/api.js` still names the former hosted
-  instance. It should probably default to `http://127.0.0.1:3003`, which may
-  also change the manifest's host permissions.
 - **Which repository publishes releases.** `GITHUB_REPOSITORY` in
   `src/lib/shared/repository.ts` (changelog, extension offers), the desktop
   Help menu link (`desktop/src/menu.mjs`), the desktop updater feed

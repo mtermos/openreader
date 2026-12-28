@@ -57,7 +57,13 @@ player’s playback-rate slider alone.
 The extension connects to an OpenReader on the same computer with the Public API
 OAuth (`AUTHENTICATION.md`). It always registers itself through dynamic client
 registration, so the consent page shows it as an unverified app even when the
-package is signed; there is no hosted client-ID metadata document.
+package is signed; there is no hosted client-ID metadata document. The address
+field starts at `http://127.0.0.1:3003` (`DEFAULT_ORIGIN` in
+`packages/browser-extension/src/api.js`). OAuth is bound to the exact `BASE_URL`,
+so when the app reports the same port under the other local name (`localhost` or
+`127.0.0.1`), the extension connects to the address the app reports. It asks for
+host access to both names, because only a click can request it. No other address
+mismatch is followed.
 
 - **Browser (`pnpm dev` / `pnpm start`).** Authorization code with S256 PKCE and
   the instance's exact same-origin return URL
@@ -105,7 +111,5 @@ owns the build commands, signing instructions and release recovery procedure.
   the popup document; the minimum width and opaque background are required.
 - CI tests the unpacked Chrome extension against a disposable real
   OpenReader stack and smoke-tests the actual release ZIP against a fixture.
-- The extension's `DEFAULT_ORIGIN` (`packages/browser-extension/src/api.js`)
-  still names the former hosted instance; a user enters the local address.
-  Playwright WebKit is useful for web flows, but does not install the native
+- Playwright WebKit is useful for web flows, but does not install the native
   Safari companion.
