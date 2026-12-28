@@ -128,7 +128,8 @@ flags, independent seek polling, duplicate cursor writers, or scattered teardown
 Commands:
 
 - `pnpm test` runs all Vitest projects on a migrated temporary SQLite database,
-  never `docstore/`.
+  never `docstore/`. Each app test file gets its own copy
+  (`tests/unit/setup-env.ts`).
 - `pnpm test:e2e` runs Playwright.
 - `pnpm exec tsc --noEmit` checks the application.
 - `pnpm --dir packages/compute-worker exec tsc --noEmit` checks the worker.

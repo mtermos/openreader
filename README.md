@@ -129,7 +129,7 @@ served at `/api/v1/openapi.json`.
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | App and all services with hot reload |
-| `pnpm test` | All Vitest projects, on a temporary SQLite database |
+| `pnpm test` | All Vitest projects, on temporary SQLite databases |
 | `pnpm test:e2e` | Playwright (it starts and stops its own stack on port 3003) |
 | `pnpm exec tsc --noEmit` | Type-check the app |
 | `pnpm --dir packages/compute-worker exec tsc --noEmit` | Type-check the worker |

@@ -16,15 +16,6 @@ if (!process.env.FFMPEG_BIN?.trim()) {
   if (developmentFfmpeg) process.env.FFMPEG_BIN = developmentFfmpeg;
 }
 
-// These files write the shared admin_providers table, whose emptiness decides
-// whether the seed's env fallback runs. In parallel workers one file's rows
-// leak into another's assertions, so they run one at a time after the rest.
-const providerTableFiles = [
-  'tests/unit/runtime-seed-json.vitest.spec.ts',
-  'tests/unit/admin-providers-validation.vitest.spec.ts',
-  'tests/unit/tts-credential-broker-route.vitest.spec.ts',
-];
-
 const srcDir = fileURLToPath(new URL('./src/', import.meta.url));
 const alias = [
   { find: /^@\//, replacement: `${srcDir}` },
@@ -48,23 +39,8 @@ export default defineConfig({
           name: 'openreader',
           environment: 'node',
           include: ['tests/unit/**/*.vitest.spec.ts'],
-          exclude: providerTableFiles,
           globalSetup: ['tests/unit/global-setup.ts'],
           setupFiles: ['tests/unit/setup-env.ts'],
-        },
-      },
-      {
-        resolve: {
-          alias,
-        },
-        test: {
-          name: 'openreader-provider-table',
-          environment: 'node',
-          include: providerTableFiles,
-          globalSetup: ['tests/unit/global-setup.ts'],
-          setupFiles: ['tests/unit/setup-env.ts'],
-          fileParallelism: false,
-          sequence: { groupOrder: 1 },
         },
       },
       {
