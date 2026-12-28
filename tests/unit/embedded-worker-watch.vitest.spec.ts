@@ -94,7 +94,8 @@ describe('embedded development worker', () => {
     } finally {
       await terminateChild(child, 'SIGTERM', 6000, true);
       await exited;
-      await rm(root, { recursive: true, force: true });
+      // As below: Windows can briefly retain the exited worker's directory.
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
     for (const { pid } of starts) {
       expect(() => process.kill(pid, 0)).toThrow();
