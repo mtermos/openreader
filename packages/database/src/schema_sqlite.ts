@@ -110,6 +110,25 @@ export const userPreferences = sqliteTable('user_preferences', {
   updatedAt: integer('updated_at').default(SQLITE_NOW_MS),
 });
 
+// What the owner studied, added up per local calendar day and book language.
+// Streaks, rest days, totals and milestones are derived from these rows and
+// never stored (`src/lib/shared/study-progress.ts`).
+export const studyDays = sqliteTable('study_days', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  /** The owner's calendar day when it happened, `YYYY-MM-DD`. */
+  day: text('day').notNull(),
+  /** `en`, `fr`, `ar`, or `other`. */
+  language: text('language').notNull(),
+  listenedSeconds: integer('listened_seconds').notNull().default(0),
+  answers: integer('answers').notNull().default(0),
+  correctAnswers: integer('correct_answers').notNull().default(0),
+  /** A streak day imported from before minutes were kept. It counts without a duration. */
+  carriedOver: integer('carried_over', { mode: 'boolean' }).notNull().default(false),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.day, table.language] }),
+  check('study_days_nonnegative', sql`${table.listenedSeconds} >= 0 and ${table.answers} >= 0 and ${table.correctAnswers} >= 0`),
+]);
+
 // Zero-byte rows retain the revision fence after audio deletion.
 export const documentAudioUsage = sqliteTable('document_audio_usage', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),

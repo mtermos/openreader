@@ -190,6 +190,7 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     return maps;
   }, [annotationIndex, segmentsByBlock]);
   const annotationMapsRef = useLatestRef(getAnnotationMaps);
+  const { highlights: savedHighlights, declarations: savedDeclarations, selectionSink, reportUnavailable, onSentenceRest } = useReaderHighlights();
   const tapStateRef = useLatestRef({ segmentsByBlock, parsedDocument, resolvedLanguage, skipToOrdinal });
   useEffect(() => {
     const container = containerRef.current;
@@ -205,10 +206,10 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
       seek: (ordinal) => {
         tapStateRef.current.skipToOrdinal(ordinal);
       },
+      onRest: onSentenceRest,
     });
-  }, [tapStateRef]);
+  }, [onSentenceRest, tapStateRef]);
 
-  const { highlights: savedHighlights, declarations: savedDeclarations, selectionSink, reportUnavailable } = useReaderHighlights();
 
   // Resolve selected characters within their parsed source blocks. PDF.js
   // selection-font boxes can extend beyond a block, so a span's midpoint is

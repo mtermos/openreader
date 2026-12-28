@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
   quizItems,
-  quizSectionId,
-  recordSectionAnswer,
   textBetweenOrdinals,
 } from '@/lib/shared/passage-quiz';
 import type { WordBankEntry } from '@/lib/shared/word-bank';
@@ -42,14 +40,5 @@ describe('passage quiz', () => {
       { ordinal: 1, text: 'Pain.' },
       { ordinal: 2, text: 'After.' },
     ], 1, 1)).toBe('Pain.');
-  });
-
-  test('a section keeps its score, and a miss resets the streak', () => {
-    const id = quizSectionId('chapter', 'a'.repeat(64), '1-4');
-    expect(id).toBe(`chapter:${'a'.repeat(64)}:1-4`);
-    const once = recordSectionAnswer([], id!, true);
-    expect(once[0]).toMatchObject({ correct: 1, asked: 1, streak: 1 });
-    expect(recordSectionAnswer(once, id!, false)[0]).toMatchObject({ correct: 1, asked: 2, streak: 0 });
-    expect(recordSectionAnswer(once, 'nope', true)).toEqual(once);
   });
 });

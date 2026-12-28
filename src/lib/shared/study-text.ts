@@ -61,3 +61,37 @@ export function studyPairs(source: string): StudyPair[] | null {
   }
   return null;
 }
+
+/** A word or short phrase on a line of its own, waiting for a translation. */
+function bareWord(line: string): string | null {
+  const word = line.replace(/^(?:[-*]|\d+\.)\s+/u, '').trim();
+  if (!word || word.length > 80 || word.includes('\t') || word.startsWith('#')) return null;
+  if (word.split(/\s+/u).length > 6 || /[.!?…؟]$/u.test(word)) return null;
+  return word;
+}
+
+/**
+ * A word list to import. A line may be a word with its translation, as
+ * `studyPairs` reads it, or a word or short phrase alone; the importer fills
+ * in the missing translations (an empty `translation` here). A file of
+ * short lines with no separators is a list of words, not a parallel text,
+ * unless its lines come in blank-line-separated pairs. Anything else is read
+ * as `studyPairs` reads it.
+ */
+export function wordListImport(source: string): StudyPair[] | null {
+  const normalized = source.replace(/\r\n?/g, '\n').trim();
+  const lines = normalized.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines[0] === HEADER) lines.shift();
+  const pairedGroups = /\n\s*\n/u.test(normalized)
+    && normalized.split(/\n{2,}/u).every((group) => group.split('\n').filter((line) => line.trim()).length === 2);
+  if (lines.length > 0 && !pairedGroups) {
+    const read = lines.map((line) => {
+      const pair = listLine(line);
+      if (pair) return pair;
+      const word = bareWord(line);
+      return word ? { word, translation: '', sentence: '' } : null;
+    });
+    if (read.every((pair): pair is StudyPair => pair !== null)) return read;
+  }
+  return studyPairs(source);
+}

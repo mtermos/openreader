@@ -128,7 +128,7 @@ async function loadTempUpload(input: {
  * If the existing/copy-once object is corrupt, make one bounded replacement
  * from the known-good source and verify again; never record an unverified copy.
  */
-async function ensureVerifiedDocumentBlob(input: {
+export async function ensureVerifiedDocumentBlob(input: {
   documentId: string;
   namespace: string | null;
   expectedSize: number;

@@ -9,6 +9,7 @@ import {
   ttsPlaybackPlanSubjectFromOperationKey,
   ttsPlaybackSubjectFromOperationKey,
   modelDownloadSubjectFromOperationKey,
+  documentTranslationSubjectFromOperationKey,
 } from '../operations/keys';
 
 export type ComputeOperationSubject =
@@ -20,7 +21,8 @@ export type ComputeOperationSubject =
   | { kind: 'document_preview'; documentId: string; namespace: string | null; previewKind: 'card' }
   | { kind: 'document_conversion'; conversionId: string; namespace: string | null }
   | { kind: 'account_export'; storageUserId: string; namespace: string | null; artifactId: string }
-  | { kind: 'model_download'; model: DownloadableModel };
+  | { kind: 'model_download'; model: DownloadableModel }
+  | { kind: 'document_translation'; storageUserId: string; documentId: string; language: 'en' | 'fr' | 'ar' };
 
 export interface ComputeOperation<Result = unknown> {
   opId: string;
@@ -81,7 +83,10 @@ export function toComputeOperation<Result>(
               })
               : state.kind === 'model_download'
                 ? (modelDownloadSubjectFromOperationKey(state.opKey) ?? { kind: 'model_download', model: 'kokoro-82m' })
-                : (ttsPlaybackSubjectFromOperationKey(state.opKey) ?? { kind: 'tts_playback', documentId: '', sessionId: '' });
+                : state.kind === 'document_translation'
+                  ? (documentTranslationSubjectFromOperationKey(state.opKey)
+                    ?? { kind: 'document_translation', storageUserId: '', documentId: '', language: 'en' })
+                  : (ttsPlaybackSubjectFromOperationKey(state.opKey) ?? { kind: 'tts_playback', documentId: '', sessionId: '' });
   return {
     opId: state.opId,
     subject,

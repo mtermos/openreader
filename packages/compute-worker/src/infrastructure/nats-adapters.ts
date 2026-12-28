@@ -13,6 +13,7 @@ import type {
 import type {
   AccountExportJobRequest,
   ModelDownloadJobRequest,
+  DocumentTranslationJobRequest,
   DocumentPreviewJobRequest,
   DocumentConversionJobRequest,
   PdfLayoutJobRequest,
@@ -450,6 +451,7 @@ export interface JetStreamOperationQueueDeps<TPayload> {
   documentConversionSubject?: string;
   accountExportSubject?: string;
   modelDownloadSubject?: string;
+  documentTranslationSubject?: string;
   maintenanceSubject?: string;
   onEnqueued?: (job: QueuedOperation<TPayload>) => Promise<void> | void;
 }
@@ -463,6 +465,7 @@ type JetStreamQueuedPayload =
   | DocumentConversionJobRequest
   | AccountExportJobRequest
   | ModelDownloadJobRequest
+  | DocumentTranslationJobRequest
   | MaintenanceJobRequest;
 
 export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPayload> {
@@ -476,6 +479,7 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
   private readonly documentConversionSubject: string;
   private readonly accountExportSubject: string;
   private readonly modelDownloadSubject: string;
+  private readonly documentTranslationSubject: string;
   private readonly maintenanceSubject: string;
   private readonly maintenanceCodec = createJsonCodec<QueuedOperation<MaintenanceJobRequest>>();
   private readonly onEnqueued?: (job: QueuedOperation<JetStreamQueuedPayload>) => Promise<void> | void;
@@ -487,6 +491,7 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
   private readonly documentConversionCodec = createJsonCodec<QueuedOperation<DocumentConversionJobRequest>>();
   private readonly accountExportCodec = createJsonCodec<QueuedOperation<AccountExportJobRequest>>();
   private readonly modelDownloadCodec = createJsonCodec<QueuedOperation<ModelDownloadJobRequest>>();
+  private readonly documentTranslationCodec = createJsonCodec<QueuedOperation<DocumentTranslationJobRequest>>();
 
   constructor(deps: JetStreamOperationQueueDeps<JetStreamQueuedPayload>) {
     this.getJs = deps.getJs;
@@ -499,6 +504,7 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
     this.documentConversionSubject = deps.documentConversionSubject ?? 'jobs.document_conversion';
     this.accountExportSubject = deps.accountExportSubject ?? 'jobs.account_export';
     this.modelDownloadSubject = deps.modelDownloadSubject ?? 'jobs.model_download';
+    this.documentTranslationSubject = deps.documentTranslationSubject ?? 'jobs.document_translation';
     this.maintenanceSubject = deps.maintenanceSubject ?? 'jobs.maintenance';
     this.onEnqueued = deps.onEnqueued;
   }
@@ -555,6 +561,12 @@ export class JetStreamOperationQueue implements OperationQueue<JetStreamQueuedPa
       await js.publish(
         this.modelDownloadSubject,
         this.modelDownloadCodec.encode(job as QueuedOperation<ModelDownloadJobRequest>),
+        options,
+      );
+    } else if (job.kind === 'document_translation') {
+      await js.publish(
+        this.documentTranslationSubject,
+        this.documentTranslationCodec.encode(job as QueuedOperation<DocumentTranslationJobRequest>),
         options,
       );
     } else if (job.kind === 'maintenance') {

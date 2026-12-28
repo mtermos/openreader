@@ -93,6 +93,7 @@ function DocRow({
   const isInFolder = Boolean(doc.folderId);
   const href = `/${doc.type}/${encodeURIComponent(doc.id)}`;
   const didDragRef = useRef(false);
+  const listeningLeft = formatListeningRemaining(doc.listeningRemainingMs, useInterfaceLanguage().language);
 
   const [{ isDragging }, dragRef] = useDrag<DocumentDragItem, void, { isDragging: boolean }>(() => ({
     type: DND_DOCUMENT,
@@ -178,8 +179,8 @@ function DocRow({
         >
           <KindIcon doc={doc} />
           <span className="truncate">{doc.name}</span>
-          {formatListeningRemaining(doc.listeningRemainingMs) ? (
-            <span className="shrink-0 text-[11px] text-soft tabular-nums">{formatListeningRemaining(doc.listeningRemainingMs)}</span>
+          {listeningLeft ? (
+            <span className="shrink-0 text-[11px] text-soft tabular-nums">{listeningLeft}</span>
           ) : null}
         </Link>
         {doc.author && (
@@ -190,7 +191,7 @@ function DocRow({
       </span>
       <span className="px-2 text-[11px] text-soft uppercase tracking-wide">{doc.type}</span>
       <span className="px-2 text-[11px] text-soft text-right tabular-nums">
-        {formatDocumentSize(doc.size)}
+        <bdi>{formatDocumentSize(doc.size)}</bdi>
       </span>
       <span className="px-2 text-[11px] text-soft tabular-nums">
         {formatDate(doc.lastModified)}

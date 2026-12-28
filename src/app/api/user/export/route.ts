@@ -10,6 +10,7 @@ import {
   computeLimitAdmissions,
   computeLimitEvents,
   documentSettings,
+  studyDays,
   userDocumentBookmarks,
   userDocumentProgress,
   userPreferences,
@@ -147,6 +148,7 @@ export async function POST(req: NextRequest) {
       folders,
       onboarding,
       bookmarks,
+      studied,
     ] = await Promise.all([
       db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1),
       db
@@ -185,6 +187,7 @@ export async function POST(req: NextRequest) {
         .from(userDocumentBookmarks)
         .where(eq(userDocumentBookmarks.userId, userId))
         .orderBy(desc(userDocumentBookmarks.createdAt)),
+      db.select().from(studyDays).where(eq(studyDays.userId, userId)).orderBy(studyDays.day, studyDays.language),
     ]);
 
     // Auth exports intentionally select metadata only. Credential and session
@@ -251,6 +254,7 @@ export async function POST(req: NextRequest) {
       onboarding: onboarding[0] ?? null,
       readingHistory: progress,
       bookmarks,
+      studyDays: studied,
       computeLimitAdmissions: limitAdmissions,
       computeLimitEvents: limitEvents,
       documentSettings: perDocumentSettings,

@@ -6,7 +6,7 @@ import { AudioWaveIcon, ChevronUpDownIcon, InfoIcon } from '@/components/icons/I
 import { ttsModelDisplayName } from '@/lib/client/settings/tts-settings';
 import { getTtsLanguageCompatibilityWarnings } from '@openreader/tts/language';
 import { resolveTtsProviderModelPolicy } from '@openreader/tts/provider-policy';
-import { formatVoiceDockLabel } from '@/lib/client/tts/voice-draft';
+import { formatVoiceDockLabel, heardVoice } from '@/lib/client/tts/voice-draft';
 import { useClonedVoiceNames } from '@/hooks/useClonedVoiceNames';
 import { Tooltip, cn, focusRing } from '@/components/ui';
 
@@ -15,11 +15,11 @@ export const VoicesControl = ({ disabled = false, onOpen }: {
   disabled?: boolean;
   onOpen: () => void;
 }) => {
-  const { ttsModel, providerRef, providerType, voice, voiceSpeed, documentLanguage, detectedDocumentLanguage } = useTTS();
+  const { ttsModel, providerRef, providerType, voice, voiceSpeed, documentLanguage, detectedDocumentLanguage, resolvedLanguage } = useTTS();
   const policy = resolveTtsProviderModelPolicy({ providerRef, providerType, model: ttsModel });
   const clonedNames = useClonedVoiceNames(voice || '');
   const label = formatVoiceDockLabel({
-    voice: voice || '',
+    voice: heardVoice(voice || '', { model: ttsModel, providerType: policy.providerType, language: resolvedLanguage }),
     clonedNames,
     nativeSpeed: voiceSpeed,
     supportsNativeModelSpeed: policy.supportsNativeModelSpeed,

@@ -6,6 +6,8 @@
  * so one odd character does not fail the sentence.
  */
 
+import type { SupertonicLanguage } from '@openreader/tts/language';
+
 const EMOJI = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u2600-\u26FF\u2700-\u27BF\u{1F1E6}-\u{1F1FF}]+/gu;
 
 const SYMBOLS: ReadonlyArray<readonly [string, string]> = [
@@ -45,7 +47,7 @@ const ENDING_PUNCTUATION = /[.!?;:,'"')\]}…。」』】〉》›»]$/u;
 export const SUPERTONIC_MAX_CHUNK_LENGTH = 300;
 
 /** The string the duration model sees, including the language tags. */
-export function preprocessSupertonicText(text: string, language: 'ar' | 'fr'): string {
+export function preprocessSupertonicText(text: string, language: SupertonicLanguage): string {
   let cleaned = text.normalize('NFKD');
   cleaned = cleaned.replace(EMOJI, '');
   for (const [from, to] of SYMBOLS) cleaned = cleaned.replaceAll(from, to);
@@ -102,7 +104,7 @@ function splitAtSpaces(text: string, maxLength: number): string[] {
 
 export function encodeSupertonicText(
   text: string,
-  language: 'ar' | 'fr',
+  language: SupertonicLanguage,
   indexer: readonly number[],
 ): { ids: BigInt64Array; mask: Float32Array } {
   const prepared = Array.from(preprocessSupertonicText(text, language));

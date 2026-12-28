@@ -1,6 +1,7 @@
 import type { ModelComponentProgress, ModelDownloadProgress } from '../inference/model-download';
 import type { ParsedPdfDocument } from '../api/types';
 import type { WorkerOperationAction } from '@openreader/runtime-config/compute-limits';
+import type { OfflineTranslator, TranslationLanguage } from '../inference/translation/text';
 
 export type {
   TTSAudioBuffer,
@@ -304,6 +305,41 @@ export interface ModelDownloadJobResult {
   model: DownloadableModel;
 }
 
+/**
+ * A translated copy of one document, made paragraph by paragraph from the
+ * plan the reader plays. The app registers the copy through its broker before
+ * the operation succeeds, so success means the copy is in the library.
+ */
+export interface DocumentTranslationJobRequest {
+  /** The owner the app registers the copy for. */
+  userId: string;
+  storageUserId: string;
+  sourceDocumentId: string;
+  translator: OfflineTranslator;
+  sourceLanguage: TranslationLanguage;
+  targetLanguage: TranslationLanguage;
+  /** The source's playback plan; its paragraphs are what gets translated. */
+  planObjectKey: string;
+  /** The source's title, which names a chapter its outline leaves untitled. */
+  title: string;
+}
+
+export interface DocumentTranslationProgress {
+  phase: 'downloading_model' | 'translating' | 'saving';
+  completedParagraphs: number;
+  totalParagraphs: number;
+  downloadedBytes?: number;
+  totalBytes?: number;
+}
+
+export interface DocumentTranslationJobResult {
+  /** The registered copy. */
+  documentId: string;
+  paragraphs: number;
+  format: 'md' | 'txt';
+  timing?: WorkerJobTiming;
+}
+
 export const MAINTENANCE_TASKS = [
   'delete-users', 'reap-orphaned-blobs',
   'cleanup-temp-uploads', 'retry-storage-cleanups', 'repair-storage-usage',
@@ -415,6 +451,7 @@ export type WorkerOperationProgress =
   | DocumentConversionProgress
   | AccountExportProgress
   | ModelDownloadProgress
+  | DocumentTranslationProgress
   | MaintenanceProgress;
 
 export type WorkerOperationKind =
@@ -426,13 +463,15 @@ export type WorkerOperationKind =
   | 'document_conversion'
   | 'account_export'
   | 'model_download'
+  | 'document_translation'
   | 'maintenance';
 
 /**
- * Kinds outside compute limits: model downloads are started by an admin, and
- * maintenance by the app's scheduler.
+ * Kinds outside compute limits: model downloads are started by an admin,
+ * maintenance by the app's scheduler, and translated copies use only the
+ * worker's own offline models, one at a time.
  */
-type UnlimitedOperationKind = 'model_download' | 'maintenance';
+type UnlimitedOperationKind = 'model_download' | 'document_translation' | 'maintenance';
 
 /**
  * The two exhaustive sides keep worker operation kinds and the shared compute
@@ -486,6 +525,9 @@ export const WORKER_OPERATION_KIND_POLICY: Record<WorkerOperationKind, {
   account_export: { reusesSucceeded: true, enforcesQueueDeadline: true, slowJobLogThresholdMs: 120_000 },
   // The files on disk are the cache; each request checks them again.
   model_download: { reusesSucceeded: false, enforcesQueueDeadline: true, slowJobLogThresholdMs: 600_000 },
+  // The registered copy is the result; a request after success checks the
+  // library again. A copy waits behind another one, never expiring in the queue.
+  document_translation: { reusesSucceeded: false, enforcesQueueDeadline: false, slowJobLogThresholdMs: 3_600_000 },
   // Waiting behind a storage sweep does not invalidate durable cleanup intent.
   maintenance: { reusesSucceeded: true, enforcesQueueDeadline: false, slowJobLogThresholdMs: 600_000 },
 };
@@ -538,6 +580,12 @@ export interface ModelDownloadOperationRequest {
   payload: ModelDownloadJobRequest;
 }
 
+export interface DocumentTranslationOperationRequest {
+  kind: 'document_translation';
+  opKey: string;
+  payload: DocumentTranslationJobRequest;
+}
+
 export interface MaintenanceOperationRequest {
   kind: 'maintenance';
   opKey: string;
@@ -553,6 +601,7 @@ export type WorkerOperationRequest =
   | DocumentConversionOperationRequest
   | AccountExportOperationRequest
   | ModelDownloadOperationRequest
+  | DocumentTranslationOperationRequest
   | MaintenanceOperationRequest;
 
 export interface WorkerOperationState<Result = unknown> {

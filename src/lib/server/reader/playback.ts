@@ -1,10 +1,11 @@
 import type { NextRequest } from 'next/server';
-import { parseLocalKokoroVoiceBlend } from '@openreader/tts/kokoro';
+import { isKokoroModel, parseLocalKokoroVoiceBlend } from '@openreader/tts/kokoro';
 import { resolveTtsLanguage } from '@openreader/tts/language';
 import { resolveEffectiveOpenRouterOptions } from '@openreader/tts/openrouter';
 import { normalizeSpeechText } from '@openreader/tts/speech-text';
 import { effectiveVoiceCustomization } from '@openreader/tts/voice-customization';
 import { resolveVoices } from '@openreader/tts/voice-resolution';
+import { supertonicSpeaker } from '@openreader/tts/provider-catalog';
 import { resolveProviderDefaults, resolveTtsModelForProvider, resolveTtsProviderModelPolicy } from '@openreader/tts/provider-policy';
 import type { ReaderPayload, ReaderPlaybackPreparation } from '@/types/reader-bootstrap';
 import { mergeDocumentSettings, resolveBookVoice } from '@/lib/shared/document-settings';
@@ -120,14 +121,19 @@ export async function resolveSpeechSettings(
   // Resolve the same unsaved default as the voice picker before naming the
   // audio cache. Plans may be shared by different voices; the plan's settings
   // hash therefore cannot identify the initial cached-audio view.
-  if (selection.voice?.startsWith('clone:')) {
+  // This install speaks a Supertonic voice itself, whichever provider serves
+  // Kokoro, so no provider list names it. It speaks alone and never blends.
+  const supertonicVoice = isKokoroModel(model) && supertonicSpeaker(selection.voice) !== null;
+  if (supertonicVoice) {
+    // Nothing to check.
+  } else if (selection.voice?.startsWith('clone:')) {
     const clones = await listClonedVoices(userId);
     if (!clones.some(({ id, providerRef, model: cloneModel }) => id === selection.voice && providerRef === provider.providerRef && cloneModel === model)) {
       return { error: 'That voice is not available for this provider and model. Use one from the list of voices.', invalid: true };
     }
   } else if (selection.voice && policy.voiceSource === 'static' && provider.providerType === 'kokoro-local') {
     try {
-      parseLocalKokoroVoiceBlend(selection.voice, voice => policy.defaultVoices.includes(voice));
+      parseLocalKokoroVoiceBlend(selection.voice, voice => policy.defaultVoices.includes(voice) && !supertonicSpeaker(voice));
     } catch {
       return { error: 'Choose listed Kokoro voices with correctly formatted blend weights that add up to more than zero.', invalid: true };
     }
@@ -143,7 +149,7 @@ export async function resolveSpeechSettings(
   // A static catalogue needs no credentials. An unconfigured installation
   // must still support reading with an estimated timeline; only generation
   // requires a configured provider.
-  const checkNamedVoice = Boolean(selection.checkVoice && selection.voice
+  const checkNamedVoice = Boolean(selection.checkVoice && selection.voice && !supertonicVoice
     && !selection.voice.startsWith('clone:') && policy.voiceSource !== 'static');
   if ((!voice || checkNamedVoice) && policy.voiceSource !== 'static' && normalization.sharedProviders.length > 0) {
     const credentials = await resolveTtsCredentials({

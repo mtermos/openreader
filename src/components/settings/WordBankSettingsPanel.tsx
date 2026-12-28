@@ -1,9 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useConfig } from '@/contexts/ConfigContext';
-import { DownloadIcon, PlayIcon, SearchIcon, TrashIcon, UploadIcon } from '@/components/icons/Icons';
+import { DownloadIcon, FlameIcon, PlayIcon, SearchIcon, TrashIcon, UploadIcon } from '@/components/icons/Icons';
 import {
   Badge,
   Button,
@@ -30,6 +30,7 @@ import {
   importWordList,
   nextWordKnowledge,
   normalizeWordBank,
+  savedWordMatch,
   wordBankText,
   wordPlacePath,
   WORD_BANK_LIMIT,
@@ -37,11 +38,13 @@ import {
   type WordBankLanguage,
   type WordKnowledge,
 } from '@/lib/shared/word-bank';
-import { LISTENING_GOAL_MINUTES, listeningGoalProgress, setListeningGoalMinutes } from '@/lib/shared/listening-goal';
-import { studyPairs } from '@/lib/shared/study-text';
+import { wordListImport } from '@/lib/shared/study-text';
+import { fetchTranslation, translatorDownloadNote } from '@/lib/client/api/translate';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { useToday } from '@/hooks/useToday';
+import { progressCount, progressText } from '@/lib/shared/progress-text';
+import { dueWordEntries } from '@/lib/shared/word-review';
 import { normalizeStudyLanguages, pairEntries } from '@/lib/shared/study-languages';
-import { WordReview } from './WordReview';
 
 const KNOWLEDGE_LABEL: Record<WordKnowledge, string> = { new: 'New', learning: 'Learning', mastered: 'Mastered' };
 const KNOWLEDGE_FILTERS: Array<{ value: WordKnowledge | 'all'; label: string }> = [
@@ -52,6 +55,8 @@ const KNOWLEDGE_FILTERS: Array<{ value: WordKnowledge | 'all'; label: string }> 
 ];
 /** A word list is small. Anything larger is a book, not a list. */
 const IMPORT_MAX_BYTES = 512 * 1024;
+/** Words of an imported list translated at once. */
+const IMPORT_TRANSLATIONS_AT_ONCE = 2;
 
 function languageLabel(value: WordBankLanguage): string {
   return READER_LANGUAGES.find((language) => language.value === value)?.label ?? value;
@@ -71,20 +76,44 @@ function downloadText(name: string, text: string) {
  * between devices and are included in the account data export.
  */
 export function WordBankSettingsPanel() {
-  const { listeningGoal, studyLanguages, wordBank, updateConfigKey } = useConfig();
-  const { text } = useInterfaceLanguage();
+  const { studyLanguages, wordBank, updateConfigKey } = useConfig();
+  const { language, text } = useInterfaceLanguage();
   const pairWords = pairEntries(wordBank, studyLanguages);
+  const dueCount = dueWordEntries(pairWords, useToday()).length;
   const [query, setQuery] = useState('');
   const [knowledgeFilter, setKnowledgeFilter] = useState<WordKnowledge | 'all'>('all');
   const shownWords = filterWordBank(pairWords, query, knowledgeFilter);
   const [word, setWord] = useState('');
   const [translation, setTranslation] = useState('');
+  // A suggested translation fills the field until the reader types their own.
+  const [translationEdited, setTranslationEdited] = useState(false);
+  const [suggesting, setSuggesting] = useState('');
+  const [importing, setImporting] = useState(false);
   const [sentence, setSentence] = useState('');
   const [targetLanguage, setTargetLanguage] = useState<WordBankLanguage>(studyLanguages.targets[0] ?? 'en');
   const [message, setMessage] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
   const newWordTarget = studyLanguages.targets.includes(targetLanguage) ? targetLanguage : studyLanguages.targets[0] ?? 'en';
-  const goalProgress = listeningGoalProgress(listeningGoal);
+  const typedWord = word.trim();
+
+  // Once the word has been typed, suggest its translation.
+  useEffect(() => {
+    if (!typedWord || translationEdited || studyLanguages.source === newWordTarget) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setSuggesting('Translating…');
+      void fetchTranslation({ text: typedWord, source: studyLanguages.source, target: newWordTarget }, controller.signal)
+        .then((answer) => {
+          if (controller.signal.aborted) return;
+          setSuggesting(answer.kind === 'downloading' ? translatorDownloadNote(answer) : '');
+          if (answer.kind === 'translated') setTranslation(answer.translation.slice(0, 120));
+        }).catch(() => undefined);
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [newWordTarget, studyLanguages.source, translationEdited, typedWord]);
 
   const save = (entries: WordBankEntry[], done = '') => {
     void updateConfigKey('wordBank', normalizeWordBank(entries))
@@ -119,6 +148,8 @@ export function WordBankSettingsPanel() {
     }
     setWord('');
     setTranslation('');
+    setTranslationEdited(false);
+    setSuggesting('');
     setSentence('');
     save(next, `Saved “${entry.word.trim()}”.`);
   };
@@ -128,22 +159,60 @@ export function WordBankSettingsPanel() {
       setMessage('That file is too large to be a word list.');
       return;
     }
-    const pairs = studyPairs(await file.text());
+    const pairs = wordListImport(await file.text());
     if (!pairs) {
-      setMessage('No word list found. Use one “word - translation” per line, or the downloaded tab file.');
+      setMessage('No word list found. Use one word per line, or “word - translation”, or the downloaded tab file.');
       return;
     }
-    const result = importWordList(wordBank, pairs, studyLanguages.source, newWordTarget, () => crypto.randomUUID());
+    // Words without a translation are translated, a few at a time. A word
+    // already saved keeps its copy, so it is not translated again.
+    const source = studyLanguages.source;
+    const untranslated = pairs
+      .map((pair, index) => ({ pair, index }))
+      .filter(({ pair }) => !pair.translation && !savedWordMatch(wordBank, source, newWordTarget, pair.word))
+      .slice(0, Math.max(0, WORD_BANK_LIMIT - wordBank.length));
+    const filled = pairs.map((pair) => ({ ...pair }));
+    if (untranslated.length > 0) {
+      setImporting(true);
+      let done = 0;
+      let downloading: string | null = null;
+      setMessage(`Translating 0 of ${untranslated.length}…`);
+      const queue = [...untranslated];
+      await Promise.all(Array.from({ length: IMPORT_TRANSLATIONS_AT_ONCE }, async () => {
+        for (let next = queue.shift(); next && !downloading; next = queue.shift()) {
+          const answer = await fetchTranslation({ text: next.pair.word, source, target: newWordTarget });
+          if (answer.kind === 'downloading') downloading = translatorDownloadNote(answer);
+          if (answer.kind === 'translated') filled[next.index].translation = answer.translation.slice(0, 120);
+          done += 1;
+          if (!downloading) setMessage(`Translating ${done} of ${untranslated.length}…`);
+        }
+      })).finally(() => setImporting(false));
+      if (downloading) {
+        setMessage(`${downloading} Import the list again once it finishes.`);
+        return;
+      }
+    }
+    const result = importWordList(wordBank, filled, source, newWordTarget, () => crypto.randomUUID());
     if (result.added === 0) {
-      setMessage('Every word in that file is already saved.');
+      setMessage(untranslated.length > 0 && pairs.every((pair) => !pair.translation)
+        ? 'No word in that file could be translated or added.'
+        : 'Every word in that file is already saved.');
       return;
     }
-    save(result.entries, `Added ${result.added} ${result.added === 1 ? 'word' : 'words'}${result.skipped > 0 ? `, skipped ${result.skipped} already saved or over the limit` : ''}.`);
+    save(result.entries, `Added ${result.added} ${result.added === 1 ? 'word' : 'words'}${result.skipped > 0 ? `, skipped ${result.skipped} already saved, untranslated, or over the limit` : ''}.`);
   };
 
   return (
     <div className="space-y-5">
-      <WordReview />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-soft bg-surface-solid px-3 py-2.5 text-sm">
+        <p className="text-foreground">
+          {dueCount > 0 ? progressCount(language, 'wordsDue', dueCount) : progressText(language, 'nothingDue')}
+        </p>
+        <Link href="/app/progress" className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline">
+          <FlameIcon className="h-4 w-4" />
+          {progressText(language, dueCount > 0 ? 'startReview' : 'openProgress')}
+        </Link>
+      </div>
 
       <Section
         title="Languages"
@@ -187,32 +256,11 @@ export function WordBankSettingsPanel() {
         </SettingRow>
       </Section>
 
-      <Section title="Daily listening goal" variant="group">
-        <SettingRow
-          label="Minutes a day"
-          description="Counts the time the player actually runs. The library shows today’s progress."
-          meta={goalProgress ? `${goalProgress.heardMinutes} of ${goalProgress.goalMinutes} min today${goalProgress.met ? ' · goal met' : ''}` : undefined}
-          controlClassName=""
-        >
-          <SegmentedControl
-            ariaLabel="Daily listening goal"
-            className="grid-flow-col"
-            value={String(listeningGoal.minutes)}
-            options={LISTENING_GOAL_MINUTES.map((minutes) => ({ value: String(minutes), label: minutes === 0 ? 'Off' : `${minutes}` }))}
-            onChange={(minutes) => {
-              void updateConfigKey('listeningGoal', setListeningGoalMinutes(listeningGoal, Number(minutes))).catch(() => {
-                setMessage('Could not save the listening goal.');
-              });
-            }}
-          />
-        </SettingRow>
-      </Section>
-
       <Section
         title="Add a word"
         variant="group"
         action={(
-          <Button size="xs" variant="ghost" onClick={() => importRef.current?.click()}>
+          <Button size="xs" variant="ghost" disabled={importing} onClick={() => importRef.current?.click()}>
             <UploadIcon className="me-1 h-3.5 w-3.5" />
             Import a list
           </Button>
@@ -231,7 +279,18 @@ export function WordBankSettingsPanel() {
           </label>
           <label className="block text-xs text-soft">
             <span className="mb-1 block">{`Translation (${languageLabel(newWordTarget)})`}</span>
-            <Input value={translation} maxLength={120} onChange={(event) => setTranslation(event.target.value)} required />
+            <Input
+              value={translation}
+              maxLength={120}
+              placeholder={suggesting || undefined}
+              aria-busy={suggesting === 'Translating…' || undefined}
+              onChange={(event) => {
+                setTranslationEdited(true);
+                setSuggesting('');
+                setTranslation(event.target.value);
+              }}
+              required
+            />
           </label>
           <label className="block text-xs text-soft sm:col-span-2">
             <span className="mb-1 block">Sentence (optional)</span>

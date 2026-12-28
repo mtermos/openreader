@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { enterAnonymousLibrary } from './support/onboarding';
+import { savedByChoosing } from './support/preferences';
 import { uploadLibraryFiles } from './support/upload';
 
 test('speech defaults and independent book overrides persist without changing displayed text', async ({ page }) => {
@@ -21,14 +22,10 @@ test('speech defaults and independent book overrides persist without changing di
   await expect(page.getByText(/^Skip numeric references such as/)).toBeHidden();
   await expect(citations).toHaveAttribute('aria-checked', 'false');
   await expect(brackets).toContainText('Off');
-  await citations.click();
+  await savedByChoosing(page, () => citations.click());
   await brackets.click();
-  await page.getByRole('option', { name: 'Both', exact: true }).click();
-  const saved = page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith('/api/user/state/preferences'));
-  await page.getByRole('region', { name: 'Unsaved changes', exact: true }).getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Unsaved changes', exact: true })).toBeHidden();
+  const patch = await savedByChoosing(page, () => page.getByRole('option', { name: 'Both', exact: true }).click());
   // Untouched defaults stay defaults rather than becoming saved choices.
-  const { patch } = (await saved).postDataJSON() as { patch: Record<string, unknown> };
   expect(patch).toHaveProperty('speechText');
   expect(patch).not.toHaveProperty('pdfSkipBlockKinds');
   expect(patch).not.toHaveProperty('voiceCustomization');

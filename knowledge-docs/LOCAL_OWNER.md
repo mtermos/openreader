@@ -212,9 +212,11 @@ voice. Playback downloads Supertonic 3 into `DOCSTORE_DIR/model/supertonic-3`
 and speaks with it when the book is Arabic on any Kokoro model, French on
 `kokoro-local`, or French on a Kokoro server whose selected voice is not already
 French. A French Kokoro voice such as `ff_siwis` still speaks on that server, so
-existing French narration stays there. The selected Kokoro voice only chooses
-the Supertonic speaker: a male id (`am_`, `bm_`, …) uses M1, anything else uses
-F1. The playback timeline and the Kokoro voice setting stay as they are.
+existing French narration stays there. A French or Arabic book can choose one of
+Supertonic's ten speakers (`supertonic_f1` … `supertonic_m5`), which Supertonic
+speaks on any Kokoro provider; each speaker's style file (about 290 KB)
+downloads on first use. A stored Kokoro voice stands for a speaker instead: a
+male id (`am_`, `bm_`, …) uses M1, anything else uses F1. The playback timeline and the Kokoro voice setting stay as they are.
 Supertonic returns one duration for the chunk, so those segments get their word
 timing from Whisper.
 

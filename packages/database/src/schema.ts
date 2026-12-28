@@ -9,6 +9,7 @@ export {
   computeLimitEvents,
   documentAudioUsage,
   userPreferences,
+  studyDays,
   userOnboarding,
   documentSettings,
   audiobookRequests,

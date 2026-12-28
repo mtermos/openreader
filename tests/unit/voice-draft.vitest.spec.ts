@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import {
-  describePendingVoiceChanges,
   displayVoiceName,
   formatVoiceDockLabel,
   groupVoices,
-  pendingVoiceSettings,
+  heardVoice,
   selectedVoicesFor,
   toggleDraftVoice,
+  voicesForBook,
   voiceStringFor,
 } from '@/lib/client/tts/voice-draft';
 import { buildVoicePreviewText, truncateVoicePreviewText } from '@/lib/shared/tts-voice-preview';
@@ -35,19 +35,32 @@ describe('voice draft', () => {
   test('personal voices show their saved name instead of the clone ID', () => {
     const names = new Map([['clone:a52db5a3', 'Grandpa reading']]);
     expect(formatVoiceDockLabel({ voice: 'clone:a52db5a3', nativeSpeed: 1, supportsNativeModelSpeed: false, clonedNames: names })).toBe('Grandpa reading');
-    expect(describePendingVoiceChanges({ voice: 'af_heart', nativeSpeed: 1 }, { voice: 'clone:a52db5a3', nativeSpeed: 1 }, names))
-      .toEqual(['Voice af_heart → Grandpa reading']);
     expect(displayVoiceName('clone:a52db5a3')).toBe('Your voice');
   });
 
-  test('describes and isolates only what changed', () => {
-    const applied = { voice: 'af_heart', nativeSpeed: 1 };
-    expect(pendingVoiceSettings(applied, applied)).toBeNull();
-    expect(pendingVoiceSettings(applied, { voice: 'af_bella', nativeSpeed: 1 })).toEqual({ voice: 'af_bella' });
-    expect(describePendingVoiceChanges(applied, { voice: 'af_bella', nativeSpeed: 1.1 })).toEqual([
-      'Voice af_heart → af_bella',
-      'Speed 1x → 1.1x',
-    ]);
+  test('a French or Arabic book on local Kokoro offers the voices that can speak it', () => {
+    const local = { model: 'kokoro', providerType: 'kokoro-local' };
+    for (const language of ['fr', 'ar']) {
+      expect(voicesForBook(['af_heart', 'supertonic_f1'], { ...local, language }).every((voice) => voice.startsWith('supertonic_'))).toBe(true);
+      // The panel names the voice that is heard, not the English one it stands in for.
+      expect(heardVoice('af_heart', { ...local, language })).toBe('supertonic_f1');
+      expect(heardVoice('supertonic_m2', { ...local, language })).toBe('supertonic_m2');
+    }
+    expect(voicesForBook(['af_heart', 'supertonic_f1'], { ...local, language: 'en' })).toEqual(['af_heart', 'supertonic_f1']);
+    expect(heardVoice('af_heart', { ...local, language: 'en' })).toBe('af_heart');
+  });
+
+  test('a Kokoro server keeps its French voice beside the ones Supertonic speaks', () => {
+    const server = { model: 'kokoro', providerType: 'custom-openai', language: 'fr' };
+    expect(voicesForBook(['af_heart', 'ff_siwis'], server).slice(0, 2)).toEqual(['ff_siwis', 'supertonic_f1']);
+    expect(heardVoice('ff_siwis', server)).toBe('ff_siwis');
+    expect(heardVoice('am_adam', server)).toBe('supertonic_m1');
+    expect(voicesForBook(['af_heart', 'ff_siwis'], { ...server, language: 'ar' })[0]).toBe('supertonic_f1');
+  });
+
+  test('a Supertonic voice never blends with another', () => {
+    expect(toggleDraftVoice(['af_heart'], 'supertonic_f1', MULTI)).toEqual(['supertonic_f1']);
+    expect(toggleDraftVoice(['supertonic_f1'], 'af_heart', MULTI)).toEqual(['af_heart']);
   });
 
   test('single-voice providers replace the selection', () => {

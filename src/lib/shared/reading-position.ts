@@ -77,8 +77,11 @@ export function parseReadingPositionInput(
   return { segmentKey: key, segmentOrdinal: ordinal };
 }
 
-/** A reader link's target: one sentence (`?at=`), a PDF page (`?page=`), or a chapter counted from 1 (`?chapter=`). */
-export type ReaderLink = { segmentKey: string | null; page: number | null; chapter?: number | null };
+/**
+ * A reader link's target: one sentence (`?at=`), a PDF page (`?page=`), or a
+ * chapter or paragraph counted from 1 (`?chapter=`, `?paragraph=`), held here from 0.
+ */
+export type ReaderLink = { segmentKey: string | null; page: number | null; chapter?: number | null; paragraph?: number | null };
 
 type LinkSegment = { segmentKey: string | null; ordinal: number; locator?: { readerType?: string; page?: number } | null };
 
@@ -90,15 +93,22 @@ export function linkedSegment(plan: readonly LinkSegment[], link: ReaderLink): R
   return segment ? { segmentKey: segment.segmentKey, segmentOrdinal: segment.ordinal } : null;
 }
 
-/** Reads a link from a reader URL. An invalid page or chapter is ignored. Chapter numbers start at 1. */
+/** Reads a link from a reader URL. An invalid page, chapter or paragraph is ignored. Chapters and paragraphs start at 1. */
 export function readerLinkFromParams(params: { get(name: string): string | null }): ReaderLink | null {
   const segmentKey = params.get('at') || null;
   const rawPage = params.get('page');
   const page = rawPage && /^[1-9]\d{0,5}$/.test(rawPage) ? Number(rawPage) : null;
   const rawChapter = params.get('chapter');
   const chapter = rawChapter && /^[1-9]\d{0,3}$/.test(rawChapter) ? Number(rawChapter) - 1 : null;
-  if (!segmentKey && page === null && chapter === null) return null;
-  return { segmentKey, page, ...(chapter === null ? {} : { chapter }) };
+  const rawParagraph = params.get('paragraph');
+  const paragraph = rawParagraph && /^[1-9]\d{0,6}$/.test(rawParagraph) ? Number(rawParagraph) - 1 : null;
+  if (!segmentKey && page === null && chapter === null && paragraph === null) return null;
+  return {
+    segmentKey,
+    page,
+    ...(chapter === null ? {} : { chapter }),
+    ...(paragraph === null ? {} : { paragraph }),
+  };
 }
 
 /**

@@ -89,8 +89,9 @@ beforeEach(() => {
 });
 
 describe('POST /api/translate', () => {
-  test('needs a session, and a chosen model', async () => {
+  test('needs a session, and a complete choice of model', async () => {
     expect((await ask(null)).status).toBe(401);
+    await chooseModel(owner, { ...providerModel, model: '' });
     expect(await ask(owner)).toMatchObject({ status: 409, body: { code: 'TRANSLATION_MODEL_UNSET' } });
     expect(modelCalls).toEqual([]);
   });

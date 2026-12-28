@@ -152,6 +152,30 @@
       ]
     },
     {
+      "name": "Opus-MT",
+      "versions": [],
+      "kind": "model",
+      "license": "Apache-2.0",
+      "role": "Built-in offline translation between English, French and Arabic (ONNX conversions by Xenova, downloaded at runtime)",
+      "notice": "OPUS-MT models by Helsinki-NLP (Language Technology Research Group at the University of Helsinki), trained on OPUS and Tatoeba Challenge data: opus-mt-en-fr, opus-mt-fr-en, opus-mt-en-ar and opus-mt-ar-en.",
+      "url": "https://huggingface.co/Helsinki-NLP",
+      "copyright": [],
+      "textIds": [
+        "283ea6cc2997"
+      ]
+    },
+    {
+      "name": "NLLB-200 distilled 600M",
+      "versions": [],
+      "kind": "model",
+      "license": "CC-BY-NC-4.0",
+      "role": "Optional offline translation into Arabic and from Arabic into French (ONNX conversion by Xenova, downloaded at runtime only when chosen)",
+      "notice": "NLLB-200 by the NLLB Team at Meta AI, licensed CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/): non-commercial use only. Converted to ONNX and quantized.",
+      "url": "https://huggingface.co/facebook/nllb-200-distilled-600M",
+      "copyright": [],
+      "textIds": []
+    },
+    {
       "name": "Tatoeba",
       "versions": [],
       "kind": "model",

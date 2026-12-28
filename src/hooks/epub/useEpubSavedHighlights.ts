@@ -4,6 +4,7 @@ import { useEffect, useMemo, type RefObject } from 'react';
 import { useTTS } from '@/contexts/TTSContext';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { paintRangeHighlights } from '@/lib/client/highlight-range-painter';
+import { epubFrameOffset } from '@/lib/client/epub/epub-frame-offset';
 import type { EpubRenderedTextMap } from '@/lib/client/epub/epub-rendered-text-maps';
 import { indexEpubSegmentSpans } from '@/lib/client/epub/epub-segment-hit';
 import { SAVED_HIGHLIGHT, savedHighlightRanges } from '@/lib/client/reader/saved-highlights';
@@ -43,10 +44,7 @@ export function useEpubSavedHighlights({
     const documents = new Set((renderedTextMapsRef.current ?? []).map((map) => map.content.document));
     const unbinders = Array.from(documents, (doc) => bindSelectionReporting(doc,
       (range) => preciseSelectionInMaps(range, mapsForRef.current(doc)), selectionSink,
-      () => {
-        const frame = doc.defaultView?.frameElement?.getBoundingClientRect();
-        return { x: frame?.left ?? 0, y: frame?.top ?? 0 };
-      }));
+      () => epubFrameOffset(doc)));
     return () => unbinders.forEach((unbind) => unbind());
   }, [mapsForRef, renderedTextMapsRef, renderedTextRevision, selectionSink]);
 }

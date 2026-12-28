@@ -40,7 +40,6 @@ import {
   type EpubCommittedLocation,
   type EpubPlacementLifecycle,
 } from '@/lib/client/epub/plan-backed-placement';
-import { normalizeOptionalLanguageTag } from '@openreader/tts/language';
 import type { CanonicalTtsSegment } from '@openreader/tts/segment-plan';
 import type { EPUBDocument } from '@/types/documents';
 import { isStableEpubLocator, type TTSSegmentLocator } from '@/types/client';
@@ -50,7 +49,6 @@ import {
   resolveReadingPositionOrdinal,
   type ReadingPosition,
 } from '@/lib/shared/reading-position';
-import { useEpubTapToSeek } from '@/hooks/epub/useEpubTapToSeek';
 
 type EpubPlacementOptions = {
   preservePlaybackCursor?: boolean;
@@ -70,7 +68,6 @@ export interface EpubDocumentState {
   currDocName: string | undefined;
   currDocPages: number | undefined;
   currDocPage: number | string;
-  metadataLanguage: string | null;
   isPlaybackReady: boolean;
   placementLifecycle: EpubPlacementLifecycle;
   renderedTextRevision: number;
@@ -129,7 +126,6 @@ export function useEpubDocument(
 
   const currDocData = document.data;
   const currDocName = document.name;
-  const [metadataLanguage, setMetadataLanguage] = useState<string | null>(null);
   const [placementLifecycle, setPlacementLifecycle] = useState<EpubPlacementLifecycle>(IDLE_EPUB_PLACEMENT);
   const [renderedTextRevision, setRenderedTextRevision] = useState(0);
   // Advances for every new rendition so a replacement book re-runs startup display.
@@ -183,8 +179,6 @@ export function useEpubDocument(
     epubWordHighlightEnabled,
     renderedTextMapsRef,
   });
-
-  useEpubTapToSeek({ renditionRef, renditionGeneration, renderedTextMapsRef });
 
   useEffect(() => () => {
     // Imperative teardown only. The route-local provider and keyed renderer own
@@ -499,16 +493,6 @@ export function useEpubDocument(
       settlingDisplay.dispose();
     };
 
-    void book.loaded.metadata
-      .then((metadata) => {
-        if (bookRef.current !== book) return;
-        setMetadataLanguage(normalizeOptionalLanguageTag(metadata.language));
-      })
-      .catch((error) => {
-        if (bookRef.current !== book) return;
-        setMetadataLanguage(null);
-        console.warn('Failed to read EPUB language metadata:', error);
-      });
   }, [setIsEPUB, setFollowingNarration]);
 
   const resolveLocatorToCfi = useCallback((locator: TTSSegmentLocator) => (
@@ -609,7 +593,6 @@ export function useEpubDocument(
     currDocName,
     currDocPages,
     currDocPage,
-    metadataLanguage,
     isPlaybackReady,
     placementLifecycle,
     renderedTextRevision,
@@ -632,7 +615,6 @@ export function useEpubDocument(
     currDocName,
     currDocPages,
     currDocPage,
-    metadataLanguage,
     isPlaybackReady,
     placementLifecycle,
     renderedTextRevision,

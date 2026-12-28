@@ -165,7 +165,7 @@ Current Playwright policy:
   one playback journey runs per browser.
 - True playback cases do not run in GitHub CI because CI lacks the external TTS
   service; ordinary browser journeys still run there.
-- As of 2026-12-23 the expected clean result is 2130 passing Vitest tests (4 skipped).
+- As of 2026-12-23 the expected clean result is 2191 passing Vitest tests (4 skipped).
   The Playwright suite is being rebuilt around the local owner session
   (`/api/auth/local/session`); it has no checkpoint count until that lands.
   Treat counts as a checkpoint, not a rule preventing legitimate new coverage.

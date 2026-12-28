@@ -62,3 +62,11 @@ export function getComputeLimitCompletionBrokerConfig(): TtsCredentialBrokerConf
   url.pathname = '/api/internal/compute/limits/complete';
   return { ...config, url };
 }
+
+/** Registers a finished translated copy as a document of its owner. */
+export function getTranslationBrokerConfig(): TtsCredentialBrokerConfig {
+  const config = getTtsCredentialBrokerConfig();
+  const url = new URL(config.url);
+  url.pathname = '/api/internal/compute/translations';
+  return { ...config, url };
+}

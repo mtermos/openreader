@@ -25,7 +25,6 @@ vi.mock('@/contexts/TTSContext', () => ({ useTTS: () => ({
 vi.mock('@/contexts/ReaderAppearanceContext', () => ({ useReaderAppearance: () => ({
   presentation: { showsLayout: true, highlightSegment: true, highlightWords: true },
 }) }));
-vi.mock('@/hooks/epub/useEpubTapToSeek', () => ({ useEpubTapToSeek: vi.fn() }));
 vi.mock('@/lib/client/epub/location-index', () => ({
   resolveEpubLocatorToCfi: mocks.resolve, clearEpubWindowIndex: vi.fn(),
 }));

@@ -58,8 +58,7 @@ test(`${providerType} personal voices require sample permission and persist thro
     await expect(page.getByRole('button', { name: 'My narrator', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const library = await (await page.request.get('/api/tts/cloned-voices')).json();
     expect(library.voices[0].audio).toBeUndefined();
-    const unsaved = page.getByRole('region', { name: 'Unsaved changes', exact: true });
-    await unsaved.getByRole('button', { name: 'Save', exact: true }).click(); await expect(unsaved).toBeHidden();
+    await expect(page.getByText('Voice settings saved', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', { name: 'My narrator', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'More for My narrator', exact: true }).click();
@@ -90,7 +89,7 @@ test(`${providerType} personal voices require sample permission and persist thro
       await expect(page.getByRole('button', { name: 'Create your own voice', exact: true })).toBeVisible();
       await expect(page.getByRole('group', { name: 'Voices', exact: true }).getByRole('button', { pressed: true })).toHaveCount(1);
     } finally { await page.unrouteAll({ behavior: 'wait' }); }
-    await unsaved.getByRole('button', { name: 'Save', exact: true }).click(); await expect(unsaved).toBeHidden();
+    await expect(page.getByText('Voice settings saved', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', { name: 'Renamed narrator', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Create your own voice', exact: true })).toBeVisible();

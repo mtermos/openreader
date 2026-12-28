@@ -124,8 +124,15 @@ test('reader saves a spoken word and the word bank reviews, filters and download
   await expect(saved.getByRole('listitem')).toHaveCount(1);
   await saved.getByRole('searchbox', { name: 'Search saved words', exact: true }).fill('');
 
-  const review = page.getByRole('region', { name: 'Word review', exact: true });
-  await expect(review.getByRole('img', { name: '0 mastered, 1 learning, 1 new', exact: true })).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await saved.getByRole('button', { name: 'Download saved words', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Anki deck', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('word-bank-anki.txt');
+
+  // The review, the goal and the streak are on the progress page.
+  await page.getByRole('link', { name: 'Review', exact: true }).click();
+  const review = page.getByRole('region', { name: 'Daily review', exact: true });
   await expect(review.getByText('2 words are due.', { exact: true })).toBeVisible();
   await review.getByRole('radio', { name: 'Cards', exact: true }).click();
   await review.getByRole('button', { name: 'Review', exact: true }).click();
@@ -133,18 +140,12 @@ test('reader saves a spoken word and the word bank reviews, filters and download
   await review.getByRole('button', { name: 'I knew it', exact: true }).click();
   await review.getByRole('button', { name: 'Show answer', exact: true }).click();
   await review.getByRole('button', { name: 'Not yet', exact: true }).click();
-  await expect(review.getByText('Review finished. Score 1 of 2.', { exact: true })).toBeVisible();
-  await expect(review.getByText('1 day streak', { exact: true })).toBeVisible();
+  await expect(review.getByText('Review finished: 1 of 2.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Streak', exact: true }).getByText('Best: 1 day', { exact: true })).toBeVisible();
 
-  const downloadPromise = page.waitForEvent('download');
-  await saved.getByRole('button', { name: 'Download saved words', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Anki deck', exact: true }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('word-bank-anki.txt');
-
-  // A daily goal shows today's progress beside the library count.
-  await page.getByRole('radiogroup', { name: 'Daily listening goal', exact: true }).getByRole('radio', { name: '20', exact: true }).click();
-  await expect(page.getByText('0 of 20 min today', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Close settings', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '0 of 20 min today' })).toBeVisible();
+  await page.getByRole('button', { name: 'Daily listening goal: 15 min', exact: true }).click();
+  await page.getByRole('option', { name: '20 min', exact: true }).click();
+  await expect(page.getByText('0 of 20 min', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Close progress', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Progress, 0 of 20 min, 1-day streak', exact: true })).toBeVisible();
 });

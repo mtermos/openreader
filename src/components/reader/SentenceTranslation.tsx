@@ -1,187 +1,251 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useTTS } from '@/contexts/TTSContext';
-import { createPortal } from 'react-dom';
-import { Button, Textarea } from '@/components/ui';
-import { highlightText } from '@/lib/client/reader/bookmarks';
-import { offerReaderLanguage, READER_LANGUAGES } from '@/lib/shared/reader-languages';
+import { XIcon } from '@/components/icons/Icons';
+import { Button, IconButton, SegmentedControl, Textarea } from '@/components/ui';
+import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { fetchTranslation, TRANSLATION_TEXT_MAX_CHARS, translatorDownloadNote } from '@/lib/client/api/translate';
+import { placeBeside } from '@/lib/client/place-beside';
+import { EDITION_LANGUAGE_NAMES } from '@/lib/shared/language-editions';
+import { READER_LANGUAGES } from '@/lib/shared/reader-languages';
 import {
   glossSentence,
   normalizeSentenceTranslations,
+  SENTENCE_TRANSLATION_MAX_CHARS,
   sentenceTranslationFor,
 } from '@/lib/shared/sentence-translation';
+import type { StudyLanguages } from '@/lib/shared/study-languages';
+import { translationModelReady } from '@/lib/shared/translation-model';
 import type { WordBankLanguage } from '@/lib/shared/word-bank';
 import type { ReaderSelection } from '@/components/reader/ReaderHighlights';
 
-function bankLanguage(value: string | null): WordBankLanguage | null {
-  return value === 'en' || value === 'fr' || value === 'ar' ? value : null;
+/** How often an open panel asks again while the translator is still downloading. */
+const DOWNLOAD_RETRY_MS = 3_000;
+
+/** Every other offered language, the ones being studied from this language first. */
+export function translationTargets(source: WordBankLanguage, study: StudyLanguages): WordBankLanguage[] {
+  const others = READER_LANGUAGES.map((language) => language.value).filter((language) => language !== source);
+  const studied = source === study.source ? study.targets : [];
+  return [...others.filter((language) => studied.includes(language)), ...others.filter((language) => !studied.includes(language))];
 }
 
-/** The languages a sentence of this book can be translated into, or null when it has none. */
-function useTranslationLanguages(documentId: string): { source: WordBankLanguage; targets: WordBankLanguage[] } | null {
-  const { resolvedLanguage } = useTTS();
-  const { studyLanguages } = useConfig();
-  const source = bankLanguage(offerReaderLanguage(resolvedLanguage));
-  if (source === null || !/^[a-f0-9]{64}$/i.test(documentId)) return null;
-  const targets: WordBankLanguage[] = source === studyLanguages.source
-    ? studyLanguages.targets
-    : READER_LANGUAGES.map((language) => language.value).filter((language) => language !== source);
-  return targets.length > 0 ? { source, targets } : null;
-}
+export type PassageToTranslate = {
+  text: string;
+  segmentKey: string;
+  source: WordBankLanguage;
+  target: WordBankLanguage;
+  selection: ReaderSelection;
+};
 
-/** Beside Highlight, opens or closes the translation form for the selection. */
-export function TranslateSelectionButton({ documentId, onToggle }: { documentId: string; onToggle: () => void }) {
-  if (!useTranslationLanguages(documentId)) return null;
-  return (
-    <Button
-      size="sm"
-      variant="secondary"
-      className="gap-1.5 shadow-md"
-      // Keep the selection: a press here must not collapse it first.
-      onPointerDown={(event) => event.preventDefault()}
-      onClick={onToggle}
-    >
-      Translate
-    </Button>
-  );
-}
+const languageOptions = (languages: readonly WordBankLanguage[]) => languages.map((value) => ({
+  value,
+  label: <span lang={value}>{EDITION_LANGUAGE_NAMES[value]}</span>,
+}));
+
+const textDirection = (language: WordBankLanguage) => (language === 'ar' ? 'rtl' : 'ltr');
 
 /**
- * Saves a selected sentence with a translation into each target language.
- * Saved translations and known words are filled in, a translation model
- * suggests the rest, and all of it can be edited.
+ * Translates one passage between English, French and Arabic. A saved
+ * translation or known words fill it in, the translation model suggests the
+ * rest, and all of it can be edited, copied and saved.
  *
- * The form keeps the passage it was opened for: typing in it clears the page's
- * selection, which must neither close it nor change what is saved.
+ * The panel keeps the passage it was opened for: writing in it clears the
+ * page's selection, which must neither close it nor change what is saved.
  */
-export function SentenceTranslationForm({ documentId, selection, onClose }: {
+export function TranslationPanel({ documentId, passage, onClose }: {
   documentId: string;
-  selection: ReaderSelection;
+  passage: PassageToTranslate;
   onClose: () => void;
-}) {
-  const languages = useTranslationLanguages(documentId);
-  return languages ? <TranslationForm documentId={documentId} selection={selection} onClose={onClose} {...languages} /> : null;
-}
-
-function TranslationForm({ documentId, selection, onClose, source, targets }: {
-  documentId: string;
-  selection: ReaderSelection;
-  onClose: () => void;
-  source: WordBankLanguage;
-  targets: WordBankLanguage[];
 }) {
   const { playbackSegments } = useTTS();
-  const { sentenceTranslations, translationModel, updateConfigKey, wordBank } = useConfig();
-  const [passage] = useState(() => ({
-    text: highlightText(playbackSegments, selection).slice(0, 400),
-    segmentKey: (playbackSegments.find((segment) => segment.ordinal === selection.start)?.key || 'selection').slice(0, 512),
-  }));
-  const { text } = passage;
-  const savedFor = (target: WordBankLanguage) => sentenceTranslationFor(sentenceTranslations, documentId, target, text);
-  const [prefilled] = useState<Record<string, string>>(() => Object.fromEntries(
-    targets.map((target) => [target, savedFor(target)?.translation || glossSentence(text, wordBank, source, target)]),
-  ));
-  const [drafts, setDrafts] = useState(prefilled);
-  const [message, setMessage] = useState('');
+  const { sentenceTranslations, studyLanguages, translationModel, updateConfigKey, wordBank } = useConfig();
+  const { direction, text: label } = useInterfaceLanguage();
+  const text = passage.text.slice(0, TRANSLATION_TEXT_MAX_CHARS);
+  const [source, setSource] = useState(passage.source);
+  const [target, setTarget] = useState(passage.target);
+  // What was written or suggested, and what went wrong, for each language pair.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [failures, setFailures] = useState<Record<string, string>>({});
+  const [note, setNote] = useState('');
+  const [copied, setCopied] = useState(false);
+  const targets = translationTargets(source, studyLanguages);
+  const pair = `${source}>${target}`;
+  const saved = sentenceTranslationFor(sentenceTranslations, documentId, target, text);
+  const draft = drafts[pair] ?? saved?.translation ?? glossSentence(text, wordBank, source, target);
+  const translating = translationModelReady(translationModel) && !saved && drafts[pair] === undefined && failures[pair] === undefined;
+  const unavailable = label('translationUnavailable');
 
-  // Asked once, for the languages that had no saved translation when it opened.
-  const [asked] = useState(() => (translationModel.model.trim() && text ? targets.filter((target) => !savedFor(target)) : []));
   useEffect(() => {
+    if (!translating) return;
     const controller = new AbortController();
-    for (const target of asked) {
-      void fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, source, target }),
-        signal: controller.signal,
-      }).then(async (response) => {
-        const body = await response.json().catch(() => null) as { translation?: unknown; error?: unknown } | null;
-        if (controller.signal.aborted) return;
-        if (!response.ok) {
-          // Such as a limit, or a model this account may not use. Writing it by hand still works.
-          setMessage(typeof body?.error === 'string' ? body.error : 'Translation is unavailable right now.');
-          return;
-        }
-        const translation = body?.translation;
-        if (typeof translation !== 'string' || !translation.trim()) return;
-        // A suggestion never replaces what the reader has already written.
-        setDrafts((current) => current[target] === prefilled[target] ? { ...current, [target]: translation } : current);
-      }).catch(() => undefined);
-    }
-    return () => controller.abort();
-  }, [asked, prefilled, source, text]);
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      const answer = await fetchTranslation({ text, source, target }, controller.signal);
+      if (controller.signal.aborted) return;
+      if (answer.kind === 'downloading') {
+        setNote(translatorDownloadNote(answer));
+        retry = setTimeout(() => void ask().catch(() => undefined), DOWNLOAD_RETRY_MS);
+        return;
+      }
+      setNote('');
+      // Such as a limit. Writing it by hand still works.
+      if (answer.kind === 'failed') setFailures((current) => ({ ...current, [pair]: answer.reason ?? unavailable }));
+      // A suggestion never replaces what the reader has already written.
+      else setDrafts((current) => (pair in current ? current : { ...current, [pair]: answer.translation }));
+    };
+    void ask().catch(() => undefined);
+    return () => {
+      controller.abort();
+      clearTimeout(retry);
+    };
+  }, [pair, source, target, text, translating, unavailable]);
 
-  if (!text) return null;
+  const chooseSource = (next: WordBankLanguage) => {
+    setSource(next);
+    if (next === target) setTarget(translationTargets(next, studyLanguages)[0]);
+    setNote('');
+  };
+  const write = (value: string) => {
+    setDrafts((current) => ({ ...current, [pair]: value }));
+    setCopied(false);
+    setNote('');
+  };
+  const copy = () => {
+    void navigator.clipboard.writeText(draft).then(() => setCopied(true), () => setCopied(false));
+  };
 
+  const savable = /^[a-f0-9]{64}$/i.test(documentId);
+  const tooLong = text.length > SENTENCE_TRANSLATION_MAX_CHARS || draft.length > SENTENCE_TRANSLATION_MAX_CHARS;
   const save = () => {
-    const additions = targets.flatMap((target) => {
-      const translation = (drafts[target] ?? '').trim();
-      if (!translation) return [];
-      const existing = savedFor(target);
-      return [{
-        id: existing?.id ?? crypto.randomUUID(),
-        documentId,
-        segmentKey: passage.segmentKey,
-        source,
-        target,
-        text,
-        translation,
-      }];
-    });
-    if (additions.length === 0) {
-      setMessage('Write a translation.');
+    const translation = draft.trim();
+    if (!translation) {
+      setNote(label('writeTranslation'));
       return;
     }
-    const kept = sentenceTranslations.filter((entry) => !additions.some((item) => item.id === entry.id));
-    void updateConfigKey('sentenceTranslations', normalizeSentenceTranslations([...additions, ...kept]))
-      .then(onClose)
-      .catch(() => setMessage('Could not save this translation.'));
+    const entry = {
+      id: saved?.id ?? crypto.randomUUID(),
+      documentId,
+      segmentKey: passage.segmentKey,
+      source,
+      target,
+      text,
+      translation,
+    };
+    const kept = sentenceTranslations.filter((item) => item.id !== entry.id);
+    void updateConfigKey('sentenceTranslations', normalizeSentenceTranslations([entry, ...kept]))
+      .then(() => {
+        toast.success(label('translationSaved'));
+        onClose();
+      })
+      .catch(() => setNote(label('translationNotSaved')));
   };
 
-  // Its own layer: above the selection buttons when there is room,
-  // otherwise below the selection, and never off the edge of the window.
-  const { rect } = selection;
-  const formHeight = 96 + targets.length * 84;
-  const fitsAbove = rect.top - 48 >= formHeight;
-  const formPlace = {
-    left: Math.min(Math.max((rect.left + rect.right) / 2 - 144, 8), Math.max(8, window.innerWidth - 296)),
-    top: fitsAbove ? rect.top - 48 : Math.min(rect.bottom + 8, Math.max(8, window.innerHeight - formHeight - 8)),
-    transform: fitsAbove ? 'translateY(-100%)' : undefined,
-  };
+  const panelRef = useRef<HTMLFormElement>(null);
+  const { rect } = passage.selection;
+  // Beside the passage, never over it, and again whenever the text makes it taller.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const place = () => placeBeside(panel, rect, { x: (rect.left + rect.right) / 2, prefer: 'below', gap: 10 });
+    place();
+    panel.focus({ preventScroll: true });
+    const observer = new ResizeObserver(place);
+    observer.observe(panel);
+    window.addEventListener('resize', place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [rect]);
+  const close = useEffectEvent(onClose);
+  useEffect(() => {
+    // Wherever the focus is, and before anything else on the page takes the key.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      close();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+  // The book was planned again, so this passage's place in it is no longer known.
+  const planned = passage.selection.plan === playbackSegments;
+
+  const status = failures[pair] ?? (note || (translating ? label('translating') : ''));
   return createPortal(
     <form
-      className="fixed z-40 w-72 rounded-lg border border-line bg-surface-solid p-3 shadow-elev-2"
-      style={formPlace}
-      aria-label="Translate the selection"
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        onClose();
-      }}
+      ref={panelRef}
+      tabIndex={-1}
+      dir={direction}
+      aria-label={label('translate')}
+      className="fixed z-40 flex max-h-[calc(100dvh-1rem)] w-[min(36rem,calc(100vw-1rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface-solid p-4 shadow-elev-2 outline-none! ring-0!"
       onSubmit={(event) => {
         event.preventDefault();
         save();
       }}
     >
-      <p className="line-clamp-3 text-xs italic text-soft">{text}</p>
-      {targets.map((target) => (
-        <label key={target} className="mt-2 block text-xs text-soft">
-          {READER_LANGUAGES.find((language) => language.value === target)?.label}
-          <Textarea
-            className="mt-1 resize-none"
-            rows={2}
-            value={drafts[target] ?? ''}
-            onChange={(event) => setDrafts((current) => ({ ...current, [target]: event.target.value }))}
-          />
-        </label>
-      ))}
-      <div className="mt-2 flex items-center gap-2">
-        <Button type="submit" size="sm" variant="primary">Save translation</Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
+      <div className="flex items-center gap-2">
+        <span className="shrink-0 text-xs text-soft">{label('translateFrom')}</span>
+        <SegmentedControl
+          className="min-w-0 flex-1 grid-cols-3"
+          ariaLabel={label('translateFrom')}
+          value={source}
+          options={languageOptions(READER_LANGUAGES.map((language) => language.value))}
+          onChange={chooseSource}
+        />
+        <IconButton type="button" size="sm" aria-label={label('close')} onClick={onClose}>
+          <XIcon className="h-4 w-4" />
+        </IconButton>
       </div>
-      {message ? <p role="status" className="mt-2 text-xs text-soft">{message}</p> : null}
+      <p dir={textDirection(source)} lang={source} className="max-h-[24vh] shrink-0 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-soft">
+        {text}
+      </p>
+      <div className="flex items-center gap-2">
+        <span className="shrink-0 text-xs text-soft">{label('translateTo')}</span>
+        <SegmentedControl
+          className="min-w-0 flex-1 grid-cols-2"
+          ariaLabel={label('translateTo')}
+          value={target}
+          options={languageOptions(targets)}
+          onChange={(next) => {
+            setTarget(next);
+            setCopied(false);
+            setNote('');
+          }}
+        />
+      </div>
+      <Textarea
+        aria-label={`${label('yourTranslation')}: ${EDITION_LANGUAGE_NAMES[target]}`}
+        dir={textDirection(target)}
+        lang={target}
+        controlSize="lg"
+        rows={4}
+        className="field-sizing-content max-h-[40vh] min-h-28 shrink-0 resize-y text-base leading-relaxed"
+        value={draft}
+        onChange={(event) => write(event.target.value)}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {savable && planned ? (
+          <Button type="submit" size="sm" variant="primary" disabled={tooLong || !draft.trim()}>{label('saveTranslation')}</Button>
+        ) : null}
+        <Button size="sm" onClick={copy} disabled={!draft.trim()}>{label(copied ? 'copied' : 'copy')}</Button>
+        {failures[pair] !== undefined ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setFailures((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== pair)))}
+          >
+            {label('retryTranslation')}
+          </Button>
+        ) : null}
+        <p role="status" className="min-w-0 flex-1 text-xs text-soft">
+          {status || (savable && tooLong ? label('translationTooLong') : '')}
+        </p>
+      </div>
     </form>,
     document.body,
   );

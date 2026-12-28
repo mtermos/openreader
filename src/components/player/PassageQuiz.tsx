@@ -7,10 +7,7 @@ import { dictationMatches } from '@/lib/client/tts/dictation';
 import { highlightText } from '@/lib/client/reader/bookmarks';
 import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
 import {
-  passageSectionKey,
   quizItems,
-  quizSectionId,
-  recordSectionAnswer,
   textBetweenOrdinals,
   type QuizItem,
   type QuizMode,
@@ -20,20 +17,24 @@ import { entriesForBook } from '@/lib/shared/study-languages';
 import { Button, Input, SegmentedControl } from '@/components/ui';
 import { StudyNote, StudyRow, StudyTray } from '@/components/player/StudyMenu';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { useStudyProgress } from '@/contexts/StudyProgressContext';
+import { missedText, progressText, scoreText, type ProgressTextKey } from '@/lib/shared/progress-text';
+import { studyLanguage } from '@/lib/shared/study-progress';
 
 type QuizRun = {
-  id: string;
   label: string;
   items: QuizItem[];
   index: number;
   mode: QuizMode;
   typed: string;
   result: 'correct' | 'miss' | null;
+  correct: number;
+  asked: number;
 };
 
 /**
  * Quiz saved words in the current chapter, a highlight, or the text you
- * selected. The section score and streak stay on the account.
+ * selected. Each answer adds to the day's study.
  */
 export function PassageQuiz({
   documentId,
@@ -43,29 +44,26 @@ export function PassageQuiz({
   chapters: readonly ReaderChapter[];
 }) {
   const { currentSentenceOrdinal, playbackSegments, resolvedLanguage } = useTTS();
-  const { sectionQuizzes, studyLanguages, updateConfigKey, wordBank } = useConfig();
+  const { studyLanguages, wordBank } = useConfig();
+  const { recorder } = useStudyProgress();
   const { highlights } = useDocumentBookmarks(documentId ?? '');
   const [run, setRun] = useState<QuizRun | null>(null);
   const [message, setMessage] = useState('');
-  const { text } = useInterfaceLanguage();
+  const { language, text } = useInterfaceLanguage();
+  const progress = (key: ProgressTextKey) => progressText(language, key);
 
   if (!documentId) return null;
-  const section = run ? sectionQuizzes.find((item) => item.id === run.id) : null;
   const current = run ? run.items[run.index] : null;
 
-  const begin = (label: string, passage: string, id: string | null) => {
-    if (!id) {
-      setMessage('This section cannot be quizzed.');
-      return;
-    }
+  const begin = (label: string, passage: string) => {
     const items = quizItems(passage, entriesForBook(wordBank, studyLanguages, resolvedLanguage), resolvedLanguage);
     if (items.length === 0) {
-      setMessage('No saved words in this section.');
+      setMessage(progress('noSavedWords'));
       setRun(null);
       return;
     }
     setMessage('');
-    setRun({ id, label, items, index: 0, mode: 'pick', typed: '', result: null });
+    setRun({ label, items, index: 0, mode: 'pick', typed: '', result: null, correct: 0, asked: 0 });
   };
 
   const quizChapter = () => {
@@ -73,38 +71,33 @@ export function PassageQuiz({
     const chapter = chapters.find((item) => ordinal >= item.startOrdinal && ordinal <= item.endOrdinal) ?? chapters[0];
     const start = chapter?.startOrdinal ?? playbackSegments[0]?.ordinal ?? 0;
     const end = chapter?.endOrdinal ?? playbackSegments[playbackSegments.length - 1]?.ordinal ?? start;
-    begin(
-      chapter?.title || 'This book',
-      textBetweenOrdinals(playbackSegments, start, end),
-      quizSectionId('chapter', documentId, `${start}-${end}`),
-    );
+    begin(chapter?.title || progress('thisBook'), textBetweenOrdinals(playbackSegments, start, end));
   };
 
   const quizHighlight = () => {
     const ordinal = currentSentenceOrdinal ?? -1;
     const highlight = highlights.find((item) => ordinal >= item.start && ordinal <= item.end) ?? highlights[0];
     if (!highlight) {
-      setMessage('No highlight to quiz.');
+      setMessage(progress('noHighlight'));
       return;
     }
-    begin(highlight.highlight.label || 'Highlight', highlightText(playbackSegments, highlight), quizSectionId('highlight', documentId, highlight.highlight.id));
+    begin(highlight.highlight.label || progress('highlight'), highlightText(playbackSegments, highlight));
   };
 
   const quizPassage = () => {
     const passage = window.getSelection?.()?.toString().replace(/\s+/gu, ' ').trim() ?? '';
     if (!passage) {
-      setMessage('Select some text first.');
+      setMessage(progress('selectFirst'));
       return;
     }
-    begin('Selection', passage, quizSectionId('passage', documentId, passageSectionKey(passage)));
+    begin(progress('selection'), passage);
   };
 
   const answer = (correct: boolean) => {
     if (!run || run.result) return;
-    void updateConfigKey('sectionQuizzes', recordSectionAnswer(sectionQuizzes, run.id, correct)).catch(() => {
-      setMessage('Could not save this score.');
-    });
-    setRun({ ...run, result: correct ? 'correct' : 'miss' });
+    recorder.answered(studyLanguage(resolvedLanguage), correct);
+    void recorder.flush();
+    setRun({ ...run, result: correct ? 'correct' : 'miss', asked: run.asked + 1, correct: run.correct + (correct ? 1 : 0) });
   };
 
   const checkTyped = () => {
@@ -121,7 +114,7 @@ export function PassageQuiz({
     <>
       <StudyRow label={text('quizChapter')} onClick={quizChapter} />
       <StudyRow label={text('quizHighlight')} disabled={highlights.length === 0} onClick={quizHighlight} />
-      <StudyRow label={text('quizSelection')} hint="Select text in the book first" onClick={quizPassage} />
+      <StudyRow label={text('quizSelection')} hint={progress('selectHint')} onClick={quizPassage} />
       {run && current ? (
         <StudyTray
           label={`${text('quiz')} · ${run.label}`}
@@ -129,10 +122,10 @@ export function PassageQuiz({
           onClose={close}
           action={(
             <SegmentedControl
-              ariaLabel="Quiz mode"
+              ariaLabel={progress('quizMode')}
               className="grid-flow-col"
               value={run.mode}
-              options={[{ value: 'pick', label: 'Pick' }, { value: 'blank', label: 'Blank' }, { value: 'type', label: 'Type' }]}
+              options={[{ value: 'pick', label: progress('pickMode') }, { value: 'blank', label: progress('blankMode') }, { value: 'type', label: progress('typeMode') }]}
               onChange={(mode) => { if (!run.result) setRun({ ...run, mode, typed: '', result: null }); }}
             />
           )}
@@ -148,7 +141,7 @@ export function PassageQuiz({
             }}
           >
             <p className="text-base text-foreground">
-              {run.mode === 'blank' ? current.blank : current.word}
+              <bdi>{run.mode === 'blank' ? current.blank : current.word}</bdi>
             </p>
             {run.mode === 'pick' ? (
               <div className="mt-2 flex flex-wrap gap-2">
@@ -161,26 +154,27 @@ export function PassageQuiz({
             ) : (
               <Input
                 className="mt-2 max-w-md"
+                dir="auto"
                 value={run.typed}
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
-                aria-label={run.mode === 'blank' ? 'Missing word' : 'Translation'}
+                aria-label={progress(run.mode === 'blank' ? 'missingWord' : 'translation')}
                 onChange={(event) => setRun({ ...run, typed: event.target.value })}
               />
             )}
             <div className="mt-3 flex min-h-8 flex-wrap items-center gap-3">
               {run.mode === 'pick' && !run.result ? null : (
-                <Button type="submit" variant="primary">
-                  {run.result ? (run.index + 1 < run.items.length ? 'Next' : 'Done') : 'Check'}
+                <Button type="submit" variant="primary" disabled={!run.result && !run.typed.trim()}>
+                  {progress(run.result ? (run.index + 1 < run.items.length ? 'next' : 'done') : 'check')}
                 </Button>
               )}
               <p role="status" className={run.result === 'correct' ? 'text-sm text-accent' : 'text-sm text-foreground'}>
-                {run.result === 'correct' ? 'Correct.' : run.result === 'miss' ? `Not yet. ${run.mode === 'blank' ? current.word : current.translation}` : ''}
+                {run.result === 'correct' ? progress('correct') : run.result === 'miss' ? missedText(language, run.mode === 'blank' ? current.word : current.translation) : ''}
               </p>
               <p className="ms-auto text-xs tabular-nums text-soft">
                 {`${run.index + 1} / ${run.items.length}`}
-                {section ? ` · Score ${section.correct} of ${section.asked} · Streak ${section.streak}` : ''}
+                {run.asked > 0 ? ` · ${scoreText(language, run.correct, run.asked)}` : ''}
               </p>
             </div>
           </form>

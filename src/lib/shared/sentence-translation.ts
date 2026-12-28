@@ -11,6 +11,9 @@ export type SentenceTranslation = {
   translation: string;
 };
 
+/** The longest passage, or translation of one, that is kept. */
+export const SENTENCE_TRANSLATION_MAX_CHARS = 1_000;
+
 const LIMIT = 200;
 const LANGUAGES = new Set<string>(['en', 'fr', 'ar']);
 
@@ -30,8 +33,8 @@ function translationFrom(value: unknown): SentenceTranslation | null {
   const segmentKey = typeof record.segmentKey === 'string' ? record.segmentKey.trim().slice(0, 512) : '';
   const source = language(record.source);
   const target = language(record.target);
-  const text = typeof record.text === 'string' ? record.text.trim().slice(0, 400) : '';
-  const translation = typeof record.translation === 'string' ? record.translation.trim().slice(0, 400) : '';
+  const text = typeof record.text === 'string' ? record.text.trim().slice(0, SENTENCE_TRANSLATION_MAX_CHARS) : '';
+  const translation = typeof record.translation === 'string' ? record.translation.trim().slice(0, SENTENCE_TRANSLATION_MAX_CHARS) : '';
   if (!id || !documentId || !segmentKey || !source || !target || source === target || !text || !translation) return null;
   return { id, documentId, segmentKey, source, target, text, translation };
 }

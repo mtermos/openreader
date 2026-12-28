@@ -1,6 +1,6 @@
 # Language study
 
-English, French, and Arabic are the languages the reader offers. A book's narration language and the interface language are separate. French narration on a French Kokoro voice is unchanged: a Kokoro server still speaks it, and local Kokoro plus every other Kokoro voice speaks French and Arabic with Supertonic 3.
+English, French, and Arabic are the languages the reader offers. A book's narration language and the interface language are separate. French narration on a French Kokoro voice is unchanged: a Kokoro server still speaks it, and local Kokoro plus every other Kokoro voice speaks French and Arabic with Supertonic 3. For such a book the voice list offers Supertonic's ten speakers (Female 1–5, Male 1–5; `SUPERTONIC_VOICES`) in place of the Kokoro voices that cannot be heard in it (`voicesForBook`), and a chosen speaker is spoken by Supertonic with any Kokoro provider.
 
 ## Menus
 
@@ -30,7 +30,7 @@ A pronunciation written with a capital letter (`WHO`, `US`) matches only as writ
 
 ## Study tools in the player
 
-The player has one **Study** button (`StudyMenu`). Its menu has four groups: Listen (hear the word, pause to repeat, replay the paragraph, side by side), Practice (dictate, rebuild, quiz), Words (save the word or the phrase), and Editions (pair, open, unpair). The menu is hidden, never unmounted, while closed, because several tools follow playback or hold a draft after their row is chosen.
+The player has one **Study** button (`StudyMenu`). Its menu has four groups: Listen (hear the word, pause to repeat, replay the paragraph, side by side), Practice (dictate, rebuild, quiz), Words (save the word or the phrase), and Editions (open this paragraph or chapter in each other edition, pair a book you already have, leave the group). The menu is hidden, never unmounted, while closed, because several tools follow playback or hold a draft after their row is chosen.
 
 A tool that needs room opens in the tray above the transport controls (`StudyTray`). The tray holds one panel: opening another closes the one before it. Short results ("Saved.") show as a status line there for five seconds (`StudyNote`). The sleep timer sits beside the Study button and can add five minutes to a running timer.
 
@@ -53,21 +53,55 @@ Hovering a French false friend shows the real sense. Hovering an English or Fren
 
 ## Sentence translations
 
-**Translate**, beside Highlight on a selection, opens a form with one box per target language. A saved translation or known words fill it in, and a translation model suggests the rest without replacing anything already written. The form keeps the passage it was opened for (`SentenceTranslationForm`): writing in it clears the page's selection, which neither closes it nor changes what is saved. A refused suggestion, such as a limit, shows its reason in the form.
+Resting the pointer on a sentence underlines it and shows a small toolbar beside it (`PassageToolbar`) in the text, EPUB and PDF readers: **Read from here**, and Translate with one button per target language. Selecting text shows the same toolbar at once, with the highlight colors. A selection that cuts a word, or misses only a word or two of a sentence, is completed before it is translated (`translationRange`), because a model translates a cut sentence badly.
+
+A language button opens the translation panel (`SentenceTranslation`) next to the passage (`placeBeside`, never over it when there is room). It shows the passage, the language it is read as, the target, and one editable translation that grows with its text; English, العربية and Français switch in one click on either side. **Save translation** and **Copy** act on what the box holds. A saved translation wins over a suggestion, and a suggestion never replaces what was written. The panel keeps the passage it was opened for: writing in it clears the page's selection, which neither closes it nor changes what is saved. A refused suggestion, such as a limit, shows its reason in the panel. A passage can have up to 1,000 characters (`src/lib/shared/sentence-translation.ts`), the same as a bilingual audiobook's clip.
 
 Saved translations (`sentenceTranslations`) are what Side by side, the paragraph replay, and the bilingual audiobook speak.
 
-All study data is the owner's preferences in one row. `PUT /api/user/state/preferences` merges each change into the row as stored and writes only if nothing wrote it in between, so two tabs or devices each keep what they saved.
+All study data is the owner's preferences in one row. Every write goes through `changePreferences` (`src/lib/server/user/preferences-store.ts`): the preferences route and the registration of a translated copy each merge their change into the row as stored and write only if nothing wrote it in between, so two tabs, devices or a finishing copy never undo each other.
 
 ## Translation model
 
-`/api/translate` translates one passage with the owner's translation model.
+`/api/translate` translates one passage (at most 2,000 characters) with the owner's translation model (`translationModel.placement`):
 
-- A model **on this machine** is a loopback address of the server. Only an administrator may use it, so the server never calls services beside the app for anyone else; the local owner is always an administrator.
+- **Built-in (offline)**, the default and what a missing or empty setting means (`builtin`). The compute worker translates with one of two model sets, chosen by `translationModel.offline`, both quantized ONNX conversions by Xenova (`translationSteps`):
+  - **Quick** (`opus-mt`, the default): Opus-MT (Helsinki-NLP, Apache-2.0), one MarianMT model per direction: `en-fr`, `fr-en`, `en-ar` and `ar-en`, about 110 MB each. French and Arabic have no model between them, so they go through English. The English to Arabic model is told its target with a sentence-initial `>>ara<<` token.
+  - **Better Arabic** (`nllb-200`): NLLB-200 distilled 600M (Meta, CC-BY-NC-4.0, non-commercial use only), one model of about 910 MB, for French to Arabic, Arabic to French and English to Arabic; the other directions still use Opus-MT (`NLLB_DIRECTIONS`). The input starts with the source language's token and the answer is forced to start with the target's (`languageTokens`). On 16 everyday sentences with reference translations (chrF, Opus-MT then NLLB-200) it scored fr→ar 74 and 78, ar→fr 81 and 84, en→ar 78 and 81, but ar→en 82 and 82, fr→en 88 and 87, en→fr 91 and 90, at about 3 seconds a sentence instead of 0.5 to 1 (so hours for a long book's copy). On literary prose both still make plain mistakes. A full 1,000-character passage takes about a minute, which `/api/translate` allows for. Its published file unpacks the whole vocabulary table at every token, which is most of that time and why it holds about 3 GB while it works.
+  - Translated copies of a book use the same choice; a checkpoint made with the other model set is not continued.
+  - A model downloads on first use into `DOCSTORE_DIR/model/<name>`: encoder, merged decoder, tokenizer and configs, every file pinned to a revision, size and SHA-256 like the other models (`translation/model-files.ts`, through `ensurePinnedModelFiles`). Concurrent requests share one download, and a request that stops waiting does not cancel it.
+  - The app calls the worker's `POST /v1/translations` (boundary 2, `COMPUTE_WORKER_TOKEN`). No provider, key or account is involved and nothing is stored. If the model is still downloading after 30 seconds, the worker answers 503 `TRANSLATOR_DOWNLOADING` with the download's bytes, and the app passes that on; the screens say "Downloading the translator… 40 of 113 MB" instead of retrying.
+  - The text is cut into sentences per line (long ones at a clause or a space, under 400 characters) and each piece is decoded with a four-beam search (`translation/beam-search.ts`), up to 1.5 times its length plus ten tokens. Typographic punctuation is normalized first (`translation/text.ts`). The models run on their own thread (`translation-thread-worker.mjs`), one piece per call, so a closed request stops between pieces and playback never waits on the event loop. Two models stay loaded, and all are released after ten minutes without a translation (`translation/seq2seq.ts`). Recent pieces are kept in memory.
+  - It is local, so it needs no administrator and is not charged.
+- A model **on this machine** is a loopback OpenAI-compatible server. Only an administrator may use it, so the server never calls services beside the app for anyone else; the local owner is always an administrator.
 - A model **with a provider** spends the shared provider key, and its characters count against the `tts_synthesis` character limit.
 - The upstream status is logged and never returned.
 
-A bilingual audiobook's translation clips are new speech too, so their characters are charged to the same limit once per file before the export is queued.
+Translations fill in by themselves, always editable and never over what the reader typed (`src/lib/client/api/translate.ts` keeps recent answers for the page):
+
+- **Save the word or phrase** fills its translation as the panel opens, and again for another target language or an edited word.
+- **Translate** on a hovered or selected passage fills the panel, starting from the word-bank gloss, and again when either language changes.
+- **Settings → Word bank** suggests the translation once a word is typed. **Import a list** also takes a word or short phrase alone on a line; those are translated two at a time with a count, and a word already saved is not translated again. Short lines without separators are a word list; a parallel text needs its line pairs separated by blank lines (`wordListImport`).
+- **Side by side** translates the sentences of the passage that have no saved translation, in order, up to twelve, and cancels what is left when the passage or language changes. A saved translation always wins.
+
+A bilingual audiobook still speaks only saved translations: its clips and their identity are fixed before the export is queued. Its translation clips are new speech too, so their characters are charged to the same limit once per file before the export is queued.
+
+## Translated copies and language editions
+
+A book can exist in English, French and Arabic at once. `languageEditions` (an account preference, `src/lib/shared/language-editions.ts`) is the one owner of which books are the same book: groups of at most three documents, each document in one group, each language at most once. A member records its language and, for a translated copy, the document it was translated from (`translatedFrom`). A member paired by hand has no recorded language; its document's language decides, and one whose language is unknown or already taken is listed only in the Study menu, by name. The older `editionPairs` preference is read once as groups of two such members and is not written again (`languageEditionsFromPairs`, applied by the preferences route).
+
+**The language switch** (`LanguageSwitch`) sits in the reader's top bar for a book in one of the three languages: `FR | EN | AR`, the current document highlighted and the original's language underlined. A language that has a document opens it at the same place, and keeps narration going when it was playing (`?paragraph=<n>&hear=1`; a paused reader stays paused). A missing language opens a short offer, "Translate into English", which starts a copy; the switch then shows its percentage ("Translating… 34%", or "Getting the translator ready…" while a first use downloads the model), with a Stop button, and an error with Try again when it failed. When the copy is registered the switch reads its status again and the language can be opened. Copies are always made from the group's original, so the switch works the same from any member.
+
+**Same place.** Copies of one original (and the original itself) line up paragraph by paragraph: paragraph N of each is the same passage (`editionsAlignByParagraph`). A paragraph is a run of plan segments read from one source block, its HTML block anchor or its PDF page and layout block; an EPUB plan records no block ends, so each segment is a paragraph there (`@openreader/tts/paragraphs`). Nothing is stored for the mapping: both readers derive it from their own plans, and a position past the copy's end opens its last paragraph. Books paired by hand open at the same chapter instead.
+
+**Making a copy** is the worker's `document_translation` operation (`POST /v1/translations/documents`, with `/status` and `/cancel`). The app's `/api/documents/{id}/translations` route reads the source's plan (admitted like search and contents), resolves the source language from the group or the document, and creates the operation; `GET` reports the group and any copy in progress, `DELETE ?language=` stops one, and `/event-ticket` signs the operation's event stream for the switch, which follows it with the ordinary operation SSE (no polling).
+
+- One operation per owner, original and target language (`document_translation|v1|<owner>|<document>|<language>`): a second request joins it. A succeeded operation is not reused, so a deleted copy can be made again.
+- One copy is translated at a time, on the translator's own thread, one sentence piece per call. Narration never waits on it, and the operation is outside the compute limits because it is local and charges no provider.
+- Each paragraph's text goes to the translator in pieces of at most 2,000 characters. A paragraph without letters (a scene break, a number) is kept as written, and an empty answer keeps the source text, so no paragraph is lost.
+- Progress (`phase`, paragraphs done and total, download bytes) is published about once a second. Every 15 seconds the translated paragraphs are checkpointed beside the operation's working files, so a redelivered job after a worker restart continues from there (three deliveries at most). A cancel fails the operation with `TRANSLATION_CANCELLED`; the heartbeat aborts the job between pieces and the working files are removed.
+- The copy is plain text, or Markdown when the original's outline names chapters: a paragraph that opens a chapter and names it becomes a heading of the same depth, so chapters line up too. Every paragraph is one block; a line that Markdown would read as a list, quote, rule or table starts with an invisible word joiner. The worker checks that the reader will parse exactly one block per paragraph, else writes plain text.
+- The worker writes the file under `document_translations_v1/` and hands it to the app over the broker (`POST /api/internal/compute/translations`, boundary 4). The app copies it into the library as an ordinary document named `<title> (English)`, `(Français)` or `(العربية)`, in the original's folder, with its document language set, so playback picks the engine, voice and Arabic right-to-left direction as for any book. It then records the copy in the original's group. The same text registered again is the same document and keeps its reading position and audio.
 
 ## Listening streak and daily goal
 

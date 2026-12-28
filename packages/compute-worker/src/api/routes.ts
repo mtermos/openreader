@@ -26,6 +26,7 @@ import {
 } from './routes/playback/sessions';
 import { registerVoicePreviewRoutes } from './routes/playback/voice-preview';
 import { registerReaderPresenceRoutes } from './routes/reader-presence';
+import { registerDocumentTranslationRoutes, registerTranslationRoutes } from './routes/translations';
 
 export type { ComputeWorkerRouteDeps } from './route-context';
 
@@ -49,6 +50,8 @@ export function registerComputeWorkerRoutes(context: ComputeWorkerRouteContext) 
   registerVoicePreviewRoutes(context);
   registerAccountExportRoutes(context);
   registerModelRoutes(context);
+  registerTranslationRoutes(context);
+  registerDocumentTranslationRoutes(context);
   registerMaintenanceRoutes(context);
   registerPlaybackExportJobRoutes(context);
   registerDocumentResolutionRoutes(context);

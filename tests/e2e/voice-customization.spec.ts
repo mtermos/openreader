@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { signInAdmin } from './support/admin';
 import { enterAnonymousLibrary } from './support/onboarding';
+import { savedByChoosing } from './support/preferences';
 import { uploadLibraryFiles } from './support/upload';
 
 async function choose(page: Page, label: string, option: string) {
@@ -51,13 +52,8 @@ test('added pauses keep Automatic defaults and independent book inheritance', as
     await pauseSlider.focus();
     await page.keyboard.press('ArrowRight');
     await expect(between).toHaveText('50 ms');
-    await choose(page, 'Between segments', '500 ms');
+    await savedByChoosing(page, () => choose(page, 'Between segments', '500 ms'));
     await expect(pauseSlider).toHaveCount(0);
-    await page.getByRole('button', { name: 'Discard', exact: true }).click();
-    await expect(between).toContainText('Automatic (0 ms)');
-    await choose(page, 'Between segments', '500 ms');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Unsaved changes', exact: true })).toBeHidden();
     await page.reload();
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(between).toContainText('500 ms');
@@ -66,10 +62,8 @@ test('added pauses keep Automatic defaults and independent book inheritance', as
     await page.getByRole('option', { name: providerName, exact: true }).click();
     await expect(page.getByRole('button', { name: 'Piece length', exact: true })).toHaveText('Automatic');
     await expect(page.getByRole('button', { name: 'Between pieces', exact: true })).toContainText('Automatic (0 ms)');
-    await choose(page, 'Piece length', '100 characters');
-    await choose(page, 'Between pieces', '150 ms');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Unsaved changes', exact: true })).toBeHidden();
+    await savedByChoosing(page, () => choose(page, 'Piece length', '100 characters'));
+    await savedByChoosing(page, () => choose(page, 'Between pieces', '150 ms'));
     await page.reload();
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Piece length', exact: true })).toContainText('100 characters');

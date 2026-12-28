@@ -229,6 +229,10 @@ describe('server-state architecture', () => {
       'POST /v1/models/:model/download',
       'POST /v1/pdf-layout/jobs',
       'POST /v1/pdf-layout/resolve',
+      'POST /v1/translations',
+      'POST /v1/translations/documents',
+      'POST /v1/translations/documents/cancel',
+      'POST /v1/translations/documents/status',
       'POST /v1/tts-playback/sessions/:sessionId/cancel',
       'POST /v1/tts-playback/cache/clear',
       'POST /v1/tts-playback/cache/reclaim',
@@ -294,6 +298,8 @@ describe('server-state architecture', () => {
       '/api/documents/[id]/pdf-layout/dismiss',
       '/api/documents/[id]/reader-bootstrap',
       '/api/documents/[id]/settings',
+      '/api/documents/[id]/translations',
+      '/api/documents/[id]/translations/event-ticket',
       '/api/documents/blob/preview',
       '/api/documents/blob/preview/ensure',
       '/api/documents/blob/preview/event-ticket',
@@ -304,6 +310,7 @@ describe('server-state architecture', () => {
       '/api/internal/compute/limits/policy',
       '/api/internal/compute/maintenance',
       '/api/internal/compute/storage',
+      '/api/internal/compute/translations',
       '/api/internal/compute/tts-credentials',
       '/api/local-library',
       '/api/local-library/content',
@@ -328,6 +335,7 @@ describe('server-state architecture', () => {
       '/api/user/state/changelog/version-check',
       '/api/user/state/onboarding',
       '/api/user/state/preferences',
+      '/api/user/study',
       '/api/v1/documents',
       '/api/v1/documents/[id]',
       '/api/v1/documents/[id]/audiobooks',
@@ -516,7 +524,6 @@ describe('server-state architecture', () => {
     expect(playbackModel).not.toContain('clearPlaybackSegments');
     expect(sourceFiles.map((file) => readFileSync(file, 'utf8')).join('\n')).not.toContain('skipBlank');
     expect(source('src/app/(app)/pdf/[id]/usePdfDocument.ts')).toContain('setDocumentPlaybackAnchor(currDocPageNumber, Boolean(text.trim()))');
-    expect(pdfPage).toContain('void updateDocumentSettings(nextSettings)');
     expect(pdfPage).not.toContain('invalidatePlaybackPlan');
     expect(source('src/app/(app)/pdf/[id]/usePdfDocument.ts')).not.toContain('setTTSText(text');
     expect(source('src/app/(app)/html/[id]/useHtmlDocument.ts')).toContain('setDocumentPlaybackAnchor(1, true');

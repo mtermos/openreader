@@ -6,6 +6,8 @@ import type {
   AccountExportJobResult,
   ModelDownloadJobRequest,
   ModelDownloadJobResult,
+  DocumentTranslationJobRequest,
+  DocumentTranslationJobResult,
   DocumentPreviewJobRequest,
   DocumentPreviewJobResult,
   DocumentConversionJobRequest,
@@ -33,6 +35,7 @@ import { toErrorMessage } from '../infrastructure/errors';
 import { TtsCredentialBrokerClientError } from './tts-credential-broker-error';
 import { TtsProviderFailedError } from './playback/provider-failure';
 import { PlanLayoutChangedError } from './playback/plan';
+import { DocumentTranslationError } from './document-translation';
 import {
   type ComputeLimitPolicyDocument,
   type WorkerOperationAction,
@@ -129,6 +132,7 @@ export function createWorkerLoopController(input: {
   documentConversionCodec?: JsonCodec<QueuedJob<DocumentConversionJobRequest>>;
   accountExportCodec?: JsonCodec<QueuedJob<AccountExportJobRequest>>;
   modelDownloadCodec?: JsonCodec<QueuedJob<ModelDownloadJobRequest>>;
+  documentTranslationCodec?: JsonCodec<QueuedJob<DocumentTranslationJobRequest>>;
   maintenanceCodec?: JsonCodec<QueuedJob<MaintenanceJobRequest>>;
   isOwnerActive: (owner: object) => boolean;
   isStopping: () => boolean;
@@ -334,6 +338,7 @@ export function createWorkerLoopController(input: {
       const retryable = inputErrorCode ? false
         : error instanceof TtsCredentialBrokerClientError
           || error instanceof TtsProviderFailedError || error instanceof PlanLayoutChangedError
+          || error instanceof DocumentTranslationError
           ? error.retryable : undefined;
       const notStarted = error instanceof ComputeQueueExpiredError || error instanceof ComputeWorkNotStartedError;
       const action = notStarted
@@ -356,6 +361,7 @@ export function createWorkerLoopController(input: {
               message: errorMessage,
               ...(inputErrorCode ? { code: inputErrorCode }
                 : notStarted || error instanceof TtsProviderFailedError || error instanceof PlanLayoutChangedError
+                  || error instanceof DocumentTranslationError
                   ? { code: error.code } : {}),
             },
           })));
@@ -530,6 +536,7 @@ export function createWorkerLoopController(input: {
       documentConversion?: Consumer;
       accountExport?: Consumer;
       modelDownload?: Consumer;
+      documentTranslation?: Consumer;
       maintenance?: Consumer;
     }): void {
       stopRequested = false;
@@ -598,6 +605,10 @@ export function createWorkerLoopController(input: {
       const modelDownloadWork: WorkDefinition<ModelDownloadJobRequest, ModelDownloadJobResult> | null =
         input.modelDownloadCodec && consumers.modelDownload && input.handlers.runModelDownload
           ? { codec: input.modelDownloadCodec, run: input.handlers.runModelDownload }
+          : null;
+      const documentTranslationWork: WorkDefinition<DocumentTranslationJobRequest, DocumentTranslationJobResult> | null =
+        input.documentTranslationCodec && consumers.documentTranslation && input.handlers.runDocumentTranslation
+          ? { codec: input.documentTranslationCodec, run: input.handlers.runDocumentTranslation }
           : null;
       let loopSlots = 0;
       const maintenanceWork: WorkDefinition<MaintenanceJobRequest, MaintenanceJobResult> | null =
@@ -681,6 +692,16 @@ export function createWorkerLoopController(input: {
           consumer: consumers.modelDownload,
           ...modelDownloadWork,
           workerLabel: 'model-download-1',
+        }));
+      }
+      // One translated copy at a time, on the translator's own thread, so a
+      // whole book never crowds out playback; the next copy waits in JetStream.
+      if (documentTranslationWork && consumers.documentTranslation) {
+        loops.push(runLoop({
+          owner,
+          consumer: consumers.documentTranslation,
+          ...documentTranslationWork,
+          workerLabel: 'document-translation-1',
         }));
       }
       growLoops();

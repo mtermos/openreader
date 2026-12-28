@@ -190,6 +190,12 @@ function renderProbe(readerType: ReaderType, nonce: number) {
   ));
 }
 
+/** What the playback controller does for a speech setting: save, acknowledge, then ask for the new plan. */
+async function saveSpeechSettings(settings: import('@/types/document-settings').DocumentSettings) {
+  latest!.acknowledgeSettings(settings);
+  await queryClient.refetchQueries({ queryKey: queryKeys.readerBootstraps(), type: 'active' });
+}
+
 test('an appearance save after an acknowledged book voice save keeps the new voice', async () => {
   const initial = payload('pdf');
   initial.settings.presentation = { showsLayout: true };
@@ -215,7 +221,7 @@ test('retry adopts a new pending operation when settings refetch failed over cac
   await waitFor(() => latest?.documentSource.status === 'ready');
   mocks.getReaderBootstrap.mockRejectedValueOnce(new Error('Settings refetch failed'));
   await act(async () => {
-    await expect(latest!.updateSettings({ ...initial.settings, language: 'de' })).rejects.toThrow('Settings refetch failed');
+    await saveSpeechSettings({ ...initial.settings, language: 'de' });
   });
   await waitFor(() => latest?.replanError === 'Settings refetch failed');
   mocks.getReaderBootstrap.mockResolvedValueOnce({ status: 'pending', operationId: 'retry-operation' });
@@ -236,7 +242,7 @@ test.each(['http', 'sse'])('a delayed %s replan cannot undo a newer appearance s
   const pending = deferred<import('@/types/reader-bootstrap').ReaderBootstrapResult>();
   mocks.getReaderBootstrap.mockReturnValueOnce(pending.promise);
   let saving: Promise<void> | undefined;
-  await act(async () => { saving = latest!.updateSettings({ ...initial.settings, pdf: { skipBlockKinds: [] } }); });
+  await act(async () => { saving = saveSpeechSettings({ ...initial.settings, pdf: { skipBlockKinds: [] } }); });
   await waitFor(() => mocks.getReaderBootstrap.mock.calls.length === 2);
   await act(async () => { await latest!.updateReaderSettings({ presentation: {} }); });
   expect(mocks.putDocumentSettings.mock.calls.at(-1)?.[1]).toEqual({ presentation: {} });
@@ -260,7 +266,7 @@ test('an appearance save while the open reader replans succeeds without waiting 
   await act(async () => renderProbe('pdf', 0));
   await waitFor(() => latest?.documentSource.status === 'ready');
   mocks.getReaderBootstrap.mockResolvedValueOnce({ status: 'pending', operationId: 'replan' });
-  await act(async () => { await latest!.updateSettings({ ...initial.settings, pdf: { skipBlockKinds: [] } }); });
+  await act(async () => { await saveSpeechSettings({ ...initial.settings, pdf: { skipBlockKinds: [] } }); });
   await waitFor(() => latest?.replanning === true);
   await act(async () => { await latest!.updateReaderSettings({ presentation: { showsLayout: true } }); });
   expect(mocks.putDocumentSettings.mock.calls.at(-1)?.[1]).toEqual({ presentation: { showsLayout: true } });

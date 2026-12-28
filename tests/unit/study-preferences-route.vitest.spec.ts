@@ -21,7 +21,6 @@ const saved: WordBankEntry = {
   id: '11111111-1111-4111-8111-111111111111', sourceLanguage: 'fr', targetLanguage: 'en', word: 'maison', translation: 'house',
   sentence: '', score: 0, reviewOn: null, knowledge: 'new', place: null,
 };
-const goal = { minutes: 20, day: '2026-12-23', seconds: 90 };
 const translation: SentenceTranslation = {
   id: '22222222-2222-4222-8222-222222222222', documentId: 'a'.repeat(64), segmentKey: 'segment', source: 'fr', target: 'en', text: 'Bonjour.', translation: 'Hello.',
 };
@@ -39,24 +38,24 @@ async function stored(account: Account) {
 
 describe('study preferences', () => {
   test('are kept for the owner, and need a session', async () => {
-    await save(account, { wordBank: [saved], listeningGoal: goal, sentenceTranslations: [translation] }, 1_000);
+    await save(account, { wordBank: [saved], listeningGoalMinutes: 20, sentenceTranslations: [translation] }, 1_000);
 
     expect(await stored(account)).toMatchObject({
-      wordBank: [saved], listeningGoal: goal, sentenceTranslations: [translation],
+      wordBank: [saved], listeningGoalMinutes: 20, sentenceTranslations: [translation],
     });
     expect((await route.GET(app.request('/api/user/state/preferences', 'GET', null))).status).toBe(401);
   });
 
   test('a save keeps what another tab or device wrote while it was being merged', async () => {
     await save(account, { interfaceLanguage: 'fr' }, 1_000);
-    // Another instance counts listening time between this save's read and its write.
+    // Another tab changes the daily goal between this save's read and its write.
     const prepare = Database.prototype.prepare;
     let interleaved = false;
     const spy = vi.spyOn(Database.prototype, 'prepare').mockImplementation(function (this: Database.Database, sql: string) {
       if (!interleaved && /^(insert into|update) "user_preferences"/i.test(sql)) {
         interleaved = true;
         app.withDatabase((database) => database.prepare('update user_preferences set data_json = ?, updated_at = updated_at + 1 where user_id = ?')
-          .run(JSON.stringify({ interfaceLanguage: 'fr', listeningGoal: goal }), account.id));
+          .run(JSON.stringify({ interfaceLanguage: 'fr', listeningGoalMinutes: 20 }), account.id));
       }
       return prepare.call(this, sql);
     } as typeof prepare);
@@ -64,12 +63,12 @@ describe('study preferences', () => {
       expect(await save(account, { wordBank: [saved] }, 2_000)).toMatchObject({ applied: true });
     } finally { spy.mockRestore(); }
     expect(interleaved).toBe(true);
-    expect(await stored(account)).toMatchObject({ interfaceLanguage: 'fr', wordBank: [saved], listeningGoal: goal });
+    expect(await stored(account)).toMatchObject({ interfaceLanguage: 'fr', wordBank: [saved], listeningGoalMinutes: 20 });
   });
 
   test('a late write from an older change does not replace a newer one', async () => {
-    await save(account, { listeningGoal: { ...goal, minutes: 60 } }, 5_000);
-    expect(await save(account, { listeningGoal: goal }, 4_000)).toMatchObject({ applied: false });
-    expect((await stored(account)).listeningGoal).toMatchObject({ minutes: 60 });
+    await save(account, { listeningGoalMinutes: 60 }, 5_000);
+    expect(await save(account, { listeningGoalMinutes: 20 }, 4_000)).toMatchObject({ applied: false });
+    expect((await stored(account)).listeningGoalMinutes).toBe(60);
   });
 });

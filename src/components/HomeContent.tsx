@@ -3,8 +3,9 @@
 import { DocumentList } from '@/components/doclist/DocumentList';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
 import type { UploadRequest } from '@/components/doclist/useDocumentListController';
-import { SettingsIcon } from '@/components/icons/Icons';
+import { FlameIcon, SettingsIcon } from '@/components/icons/Icons';
 import { SidebarNavLink } from '@/components/ui';
+import { useProgressText } from '@/hooks/useProgressText';
 import { DesktopRestartToUpdateItem } from '@/components/layout/DesktopUpdateItems';
 
 const Brand = () => (
@@ -19,9 +20,17 @@ const Brand = () => (
 
 export function HomeContent({ uploadTo }: { uploadTo?: UploadRequest } = {}) {
   const { text } = useInterfaceLanguage();
+  const progress = useProgressText().text('progress');
   const appActions = (
     <div className="flex flex-col gap-0.5 w-full">
       <DesktopRestartToUpdateItem />
+      <SidebarNavLink
+        href="/app/progress"
+        compact
+        aria-label={progress}
+        icon={<FlameIcon className="h-3.5 w-3.5" />}
+        label={progress}
+      />
       <SidebarNavLink
         href="/app/settings"
         compact

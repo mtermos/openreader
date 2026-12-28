@@ -11,9 +11,11 @@ export const queryKeys = {
   readerDocumentSource: (sessionId: string, documentId: string, contentVersion: string) => (
     ['reader-document-source', sessionId, documentId, contentVersion] as const
   ),
+  languageEditions: (sessionId: string, documentId: string) => ['language-editions', sessionId, documentId] as const,
   documentBookmarks: (sessionId: string, documentId: string) => ['document-bookmarks', sessionId, documentId] as const,
   libraryDocuments: (sessionId: string) => ['documents', sessionId, 'library'] as const,
   preferences: (sessionId: string) => ['preferences', sessionId] as const,
+  studyProgress: (sessionId: string, today: string) => ['study-progress', sessionId, today] as const,
   onboarding: (sessionId: string) => ['onboarding', sessionId] as const,
   folders: (sessionId: string) => ['folders', sessionId] as const,
   sharedProviders: (sessionId: string) => ['tts-shared-providers', sessionId] as const,

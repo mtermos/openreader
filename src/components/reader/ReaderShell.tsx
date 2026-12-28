@@ -14,6 +14,7 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { DocumentHeaderMenu } from '@/components/documents/DocumentHeaderMenu';
+import { LanguageSwitch } from '@/components/reader/LanguageSwitch';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useFeatureFlag } from '@/contexts/RuntimeConfigContext';
@@ -25,7 +26,7 @@ import { readerSurfaceKey } from '@/lib/client/reader-readiness/surface-key';
 import { playbackPlanIdentity } from '@/lib/shared/playback-plan';
 import { sharesWithApps } from '@/lib/shared/reader-sharing';
 import { cachedListeningRemainingMs } from '@/lib/shared/listening-time';
-import { chapterStartPosition } from '@/lib/shared/edition-pair';
+import { chapterStartPosition, paragraphStartPosition } from '@/lib/shared/language-editions';
 import { linkedSegment, readerLinkFromParams, readingPositionAt } from '@/lib/shared/reading-position';
 import type {
   ReaderBootstrapRestart,
@@ -40,16 +41,16 @@ import { ReaderAppearanceProvider } from '@/contexts/ReaderAppearanceContext';
 import { ReaderError, ReaderLoader, ReaderReplanStatus } from './ReaderLoader';
 import { AccessRequiredCard } from '@/components/auth/AccessRequiredCard';
 import { useAuthSession } from '@/hooks/useAuthSession';
-import { recordListeningDay } from '@/lib/shared/listening-streak';
-import { addListeningSeconds } from '@/lib/shared/listening-goal';
+import { useStudyProgress } from '@/contexts/StudyProgressContext';
+import { startListeningClock } from '@/lib/client/study/listening-clock';
+import { studyLanguage } from '@/lib/shared/study-progress';
 
-/** One preference write a minute while playing, and one when playback stops. */
-const LISTENING_FLUSH_MS = 60_000;
+/** How often listening time is saved while playing. It is also saved when playback stops. */
+const LISTENING_FLUSH_MS = 30_000;
 
 export type ReaderRendererProps<T extends ReaderType> = {
   payload: Extract<ReaderPayload, { readerType: T }>;
   document: Extract<ReaderDocument, { type: T }>;
-  bootstrap: ReturnType<typeof useReaderBootstrap>;
   rendererReady: boolean;
   restartBootstrap: (command: ReaderBootstrapRestart) => void;
   headerActions: HTMLElement | null;
@@ -57,40 +58,22 @@ export type ReaderRendererProps<T extends ReaderType> = {
   onError: (error: Error) => void;
 };
 
-function RecordListeningDay() {
-  const { isPlaying } = useTTS();
-  const { listeningStreak, updateConfigKey } = useConfig();
+/** Counts the time audio was really playing, not preparing or buffering. */
+function RecordListening() {
+  const { isPlaying, playbackPhase, resolvedLanguage } = useTTS();
+  const { recorder } = useStudyProgress();
+  const language = studyLanguage(resolvedLanguage);
+  const listening = isPlaying && playbackPhase === 'playing';
   useEffect(() => {
-    if (!isPlaying) return;
-    const next = recordListeningDay(listeningStreak);
-    if (next === listeningStreak) return;
-    void updateConfigKey('listeningStreak', next).catch(() => undefined);
-  }, [isPlaying, listeningStreak, updateConfigKey]);
-  return null;
-}
-
-/** Counts the time the player really ran toward the daily goal. No goal, no writes. */
-function RecordListeningTime() {
-  const { isPlaying, playbackPhase } = useTTS();
-  const { listeningGoal, updateConfigKey } = useConfig();
-  const goalRef = useLatestRef(listeningGoal);
-  const updateRef = useLatestRef(updateConfigKey);
-  const counting = listeningGoal.minutes > 0 && isPlaying && playbackPhase === 'playing';
-  useEffect(() => {
-    if (!counting) return undefined;
-    let since = Date.now();
-    const flush = () => {
-      const now = Date.now();
-      const next = addListeningSeconds(goalRef.current, (now - since) / 1000);
-      since = now;
-      if (next !== goalRef.current) void updateRef.current('listeningGoal', next).catch(() => undefined);
-    };
-    const timer = window.setInterval(flush, LISTENING_FLUSH_MS);
+    if (!listening) return undefined;
+    const stop = startListeningClock((seconds) => recorder.listened(language, seconds));
+    const timer = window.setInterval(() => { void recorder.flush(); }, LISTENING_FLUSH_MS);
     return () => {
       window.clearInterval(timer);
-      flush();
+      stop();
+      void recorder.flush();
     };
-  }, [counting, goalRef, updateRef]);
+  }, [language, listening, recorder]);
   return null;
 }
 
@@ -148,14 +131,15 @@ export function ReaderShell<T extends ReaderType>({
   } = useTTS();
   const router = useRouter();
   // A link such as a search match opens at one sentence (`?at=<segmentKey>`),
-  // the first sentence on a PDF page (`?page=<n>`), or a paired edition's
-  // chapter (`?chapter=<n>`, counted from 1).
+  // the first sentence on a PDF page (`?page=<n>`), another edition's chapter
+  // (`?chapter=<n>`), or a translated copy's paragraph (`?paragraph=<n>`), both
+  // counted from 1. `?hear=1` starts narration at the linked sentence.
   // It holds through retries until a renderer is ready, then belongs to that
   // attempt alone and leaves the address, so a reparse or reload resumes from
   // the saved position the cursor has written since.
   const searchParams = useSearchParams();
   const [link, setLink] = useState(() => ({ target: readerLinkFromParams(searchParams), attemptKey: null as string | null }));
-  const [hearSegmentKey] = useState(() => searchParams.get('hear') === '1' ? readerLinkFromParams(searchParams)?.segmentKey ?? null : null);
+  const [hearLink] = useState(() => searchParams.get('hear') === '1');
   const canExportAudiobook = useFeatureFlag('enableAudiobookExport');
   const {
     disableProgressPersistence,
@@ -189,8 +173,8 @@ export function ReaderShell<T extends ReaderType>({
   const readyPayload = result.status === 'ready' && result.payload.readerType === readerType
     ? result.payload as Extract<ReaderPayload, { readerType: T }>
     : null;
-  const payload = useMemo(() => {
-    if (!readyPayload || !linkTarget) return readyPayload;
+  const linkedPosition = useMemo(() => {
+    if (!readyPayload || !linkTarget) return null;
     const fromSentence = linkedSegment(readyPayload.plan.segments, linkTarget);
     const fromChapter = linkTarget.chapter == null ? null : chapterStartPosition(
       readyPayload.plan.segments,
@@ -198,8 +182,14 @@ export function ReaderShell<T extends ReaderType>({
       readyPayload.document.name,
       linkTarget.chapter,
     );
-    return { ...readyPayload, initialPosition: fromSentence ?? fromChapter ?? readyPayload.initialPosition };
+    const fromParagraph = linkTarget.paragraph == null ? null
+      : paragraphStartPosition(readyPayload.plan.segments, linkTarget.paragraph);
+    return fromSentence ?? fromChapter ?? fromParagraph;
   }, [linkTarget, readyPayload]);
+  const payload = useMemo(() => (readyPayload && linkedPosition
+    ? { ...readyPayload, initialPosition: linkedPosition }
+    : readyPayload), [linkedPosition, readyPayload]);
+  const hearSegmentKey = hearLink ? linkedPosition?.segmentKey ?? null : null;
   const sourceDocument = bootstrap.documentSource.status === 'ready'
     && bootstrap.documentSource.document.type === readerType
     ? bootstrap.documentSource.document as Extract<ReaderDocument, { type: T }>
@@ -283,11 +273,9 @@ export function ReaderShell<T extends ReaderType>({
     setReadyAttemptKey(attemptKey);
     setLink(current => (current.target && current.attemptKey === null ? { target: current.target, attemptKey } : current));
     const url = new URL(window.location.href);
-    if (url.searchParams.has('at') || url.searchParams.has('page') || url.searchParams.has('chapter') || url.searchParams.has('hear')) {
-      url.searchParams.delete('at');
-      url.searchParams.delete('page');
-      url.searchParams.delete('chapter');
-      url.searchParams.delete('hear');
+    const linkParams = ['at', 'page', 'chapter', 'paragraph', 'hear'];
+    if (linkParams.some((name) => url.searchParams.has(name))) {
+      for (const name of linkParams) url.searchParams.delete(name);
       window.history.replaceState(window.history.state, '', url);
     }
     setRendererFailure(null);
@@ -371,6 +359,9 @@ export function ReaderShell<T extends ReaderType>({
         title={payload?.document.name}
         right={result.status === 'error' && result.notFound ? null : (
           <div ref={setHeaderActions} className="contents">
+            {documentId && payload && rendererReady ? (
+              <LanguageSwitch documentId={documentId} outline={payload.plan.outline ?? []} title={payload.document.name} />
+            ) : null}
             {presence.sharingAvailable ? (
               <ReaderSharingControl apps={presence.apps} sharing={shareWithApps && !presence.withheld} onSharingChange={setShareWithApps} />
             ) : null}
@@ -380,8 +371,7 @@ export function ReaderShell<T extends ReaderType>({
         onBackToDocuments={backToDocuments}
       />
       <SaveReadingProgress documentId={documentId} rendererReady={rendererReady} scheduleProgress={scheduleProgress} />
-      <RecordListeningDay />
-      <RecordListeningTime />
+      <RecordListening />
       <HearLinkedSentence enabled={rendererReady} segmentKey={hearSegmentKey} />
       {rendererReady && (bootstrap.replanning || bootstrap.replanError) ? (
         <ReaderReplanStatus
@@ -400,7 +390,6 @@ export function ReaderShell<T extends ReaderType>({
                 <Renderer
                   payload={payload}
                   document={sourceDocument}
-                  bootstrap={bootstrap}
                   rendererReady={rendererReady}
                   restartBootstrap={restartBootstrap}
                   headerActions={headerActions}

@@ -22,6 +22,7 @@ export const DOCUMENT_PREVIEW_JOBS_SUBJECT = 'jobs.document_preview';
 export const DOCUMENT_CONVERSION_JOBS_SUBJECT = 'jobs.document_conversion';
 export const ACCOUNT_EXPORT_JOBS_SUBJECT = 'jobs.account_export';
 export const MODEL_DOWNLOAD_JOBS_SUBJECT = 'jobs.model_download';
+export const DOCUMENT_TRANSLATION_JOBS_SUBJECT = 'jobs.document_translation';
 export const MAINTENANCE_JOBS_SUBJECT = 'jobs.maintenance';
 export const MAINTENANCE_CONSUMER_NAME = 'compute_maintenance';
 export const LAYOUT_CONSUMER_NAME = 'compute_layout';
@@ -33,6 +34,7 @@ export const DOCUMENT_PREVIEW_CONSUMER_NAME = 'compute_document_preview';
 export const DOCUMENT_CONVERSION_CONSUMER_NAME = 'compute_document_conversion';
 export const ACCOUNT_EXPORT_CONSUMER_NAME = 'compute_account_export';
 export const MODEL_DOWNLOAD_CONSUMER_NAME = 'compute_model_download';
+export const DOCUMENT_TRANSLATION_CONSUMER_NAME = 'compute_document_translation';
 const RETIRED_EMAIL_CONSUMER_NAME = 'compute_email_delivery';
 export const EVENTS_STREAM_NAME = 'compute_events';
 export const EXHAUSTED_JOBS_STREAM_NAME = 'compute_exhausted_jobs';
@@ -70,6 +72,7 @@ export async function ensureJetStreamResources(input: {
       DOCUMENT_CONVERSION_JOBS_SUBJECT,
       ACCOUNT_EXPORT_JOBS_SUBJECT,
       MODEL_DOWNLOAD_JOBS_SUBJECT,
+      DOCUMENT_TRANSLATION_JOBS_SUBJECT,
       MAINTENANCE_JOBS_SUBJECT,
     ],
     retention: RetentionPolicy.Workqueue,
@@ -174,6 +177,7 @@ export async function ensureJetStreamResources(input: {
     ensureConsumer(DOCUMENT_CONVERSION_CONSUMER_NAME, DOCUMENT_CONVERSION_JOBS_SUBJECT, WORKER_ACK_WAIT_MS, limits.document_conversion),
     ensureConsumer(ACCOUNT_EXPORT_CONSUMER_NAME, ACCOUNT_EXPORT_JOBS_SUBJECT, WORKER_ACK_WAIT_MS, limits.account_export),
     ensureConsumer(MODEL_DOWNLOAD_CONSUMER_NAME, MODEL_DOWNLOAD_JOBS_SUBJECT, WORKER_ACK_WAIT_MS, limits.model_download),
+    ensureConsumer(DOCUMENT_TRANSLATION_CONSUMER_NAME, DOCUMENT_TRANSLATION_JOBS_SUBJECT, WORKER_ACK_WAIT_MS, limits.document_translation),
     ensureConsumer(MAINTENANCE_CONSUMER_NAME, MAINTENANCE_JOBS_SUBJECT, 60_000, limits.maintenance),
   ]);
 }

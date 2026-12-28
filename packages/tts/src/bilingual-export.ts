@@ -51,7 +51,7 @@ export function normalizeBilingualExport(value: unknown): BilingualExport | null
     if (!clip || typeof clip !== 'object' || Array.isArray(clip)) return null;
     const row = clip as Record<string, unknown>;
     const afterOrdinal = row.afterOrdinal;
-    const text = typeof row.text === 'string' ? row.text.replace(/\s+/gu, ' ').trim().slice(0, 400) : '';
+    const text = typeof row.text === 'string' ? row.text.replace(/\s+/gu, ' ').trim().slice(0, 1_000) : '';
     if (typeof afterOrdinal !== 'number' || !Number.isInteger(afterOrdinal) || afterOrdinal < 0 || afterOrdinal > 1_000_000) return null;
     if (!text || seen.has(afterOrdinal)) return null;
     seen.add(afterOrdinal);

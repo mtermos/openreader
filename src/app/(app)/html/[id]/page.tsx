@@ -37,7 +37,6 @@ export default function HTMLPage() {
 function HtmlReader({
   payload,
   document: sourceDocument,
-  bootstrap,
   rendererReady,
   headerActions,
   onReady,
@@ -183,15 +182,6 @@ function HtmlReader({
         isOpen={rendererReady && activeSidebar === 'settings'}
         setIsOpen={(isOpen) => setActiveSidebar((prev) => isOpen ? 'settings' : (prev === 'settings' ? null : prev))}
         documentId={routeDocumentId}
-        language={language}
-        detectedLanguage={payload.document.language}
-        onLanguageChange={(nextLanguage) => {
-          void bootstrap.updateSettings({
-            ...documentSettings,
-            schemaVersion: 1,
-            language: nextLanguage,
-          });
-        }}
       />
     </ReaderHighlightsProvider>
   );

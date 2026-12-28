@@ -129,9 +129,10 @@ interface TTSContextType extends Omit<TTSPlaybackState, 'currentSentence' | 'cur
   setCurrDocPages: (num: number | undefined) => void;
   setAudioPlayerSpeedAndRestart: (speed: number) => void;
   /** Set (or with null, reset) the open book's voice and/or model speed with one plan restart. */
-  setBookVoiceAndRestart: (change: BookVoiceChange) => void;
+  setBookVoiceAndRestart: (change: BookVoiceChange) => boolean;
   bookSpeechSettings: BookSpeechSettings;
-  setBookSpeechSettings: (value: BookSpeechSettings) => Promise<boolean>;
+  /** Changes how the open book is read, its language included, with one plan restart. */
+  setBookSpeechSettings: (value: BookSpeechSettings & Partial<Pick<DocumentSettings, 'language'>>) => Promise<boolean>;
   /** Reacquire the server-owned bootstrap payload after plan-affecting settings change. */
   reacquirePlaybackPlan: () => Promise<void>;
   initializeReaderSession: (input: {
@@ -307,6 +308,8 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
   const playbackRunIdRef = useRef(0);
   // Advances on every Play, Pause and restart; a deferred resume runs only while unchanged.
   const playbackIntentRef = useRef(0);
+  const resumeIntentRef = useRef<number | null>(null);
+  const [resumeAfterAdoption, setResumeAfterAdoption] = useState<{ intent: number } | null>(null);
   const sentenceAlignmentCacheRef = useRef<Map<string, TTSSentenceAlignment>>(new Map());
   const [currentSentenceAlignment, setCurrentSentenceAlignment] = useState<TTSSentenceAlignment | undefined>();
   const [currentWordIndex, setCurrentWordIndex] = useState<number | null>(null);
@@ -578,7 +581,11 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     playback: ReaderPlaybackPreparation;
   }) => {
     abortAudio();
+    // Two quick changes adopt two plans, and the second may arrive while the first plays.
+    const resumeIntent = resumeIntentRef.current ?? (isPlayingRef.current ? playbackIntentRef.current : null);
+    resumeIntentRef.current = null;
     setIsPlaying(false);
+    if (resumeIntent !== null) setResumeAfterAdoption({ intent: resumeIntent });
     setReaderSettings(input.settings);
     recordDefaultPdfSkipBlockKinds(input.settings, input.playback);
     setDetectedDocumentLanguage(input.documentLanguage);
@@ -588,6 +595,14 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     });
     acceptBootstrapPlaybackPlan(input.plan, input.playback.seekLayout);
   }, [abortAudio, acceptBootstrapPlaybackPlan, recordDefaultPdfSkipBlockKinds]);
+
+  // A voice, model or language changed while playing: once the new plan is in
+  // place, reading goes on from the same sentence.
+  useEffect(() => {
+    if (!resumeAfterAdoption || resumeAfterAdoption.intent !== playbackIntentRef.current) return;
+    isPlayingRef.current = true;
+    setIsPlaying(true);
+  }, [resumeAfterAdoption]);
 
   const reacquirePlaybackPlan = useCallback(async () => {
     if (!documentId) return;
@@ -605,6 +620,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
   } = useTtsPlaybackSettings({
     isPlaying,
     playbackIntentRef,
+    resumeIntentRef,
     sentenceAlignmentCacheRef,
     abortAudio,
     resetPlaybackPlan,

@@ -3,6 +3,7 @@ import type {
   MaintenanceJobResult,
   AccountExportJobResult,
   ModelDownloadJobResult,
+  DocumentTranslationJobResult,
   DocumentConversionJobResult,
   DocumentPreviewJobResult,
   PdfLayoutJobResult,
@@ -33,6 +34,7 @@ export type WorkerRouteResult =
   | DocumentConversionJobResult
   | AccountExportJobResult
   | ModelDownloadJobResult
+  | DocumentTranslationJobResult
   | MaintenanceJobResult;
 
 export interface OperationEventStreamLike {

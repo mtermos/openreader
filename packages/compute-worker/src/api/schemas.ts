@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isTtsProviderType, type TtsProviderType } from '@openreader/tts/provider-catalog';
 import { TTS_SPEECH_MAX_TEXT_CHARS, TTS_VOICE_PREVIEW_MAX_TEXT_CHARS } from '../jobs/playback/voice-preview';
+import { OFFLINE_TRANSLATORS, TRANSLATION_TEXT_MAX_CHARS } from '../inference/translation/text';
 
 const bboxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 const parsedPdfBlockKindSchema = z.enum([
@@ -192,6 +193,52 @@ export const ttsVoicePreviewRequestSchema = z.object({
 export const ttsSpeechRequestSchema = ttsVoicePreviewRequestSchema.extend({
   text: z.string().trim().min(1).max(TTS_SPEECH_MAX_TEXT_CHARS),
 }).strict();
+
+const translationLanguageSchema = z.enum(['en', 'fr', 'ar']);
+
+export const translationRequestSchema = z.object({
+  text: z.string().trim().min(1).max(TRANSLATION_TEXT_MAX_CHARS),
+  translator: z.enum(OFFLINE_TRANSLATORS),
+  source: translationLanguageSchema,
+  target: translationLanguageSchema,
+}).strict().refine((value) => value.source !== value.target, { message: 'The two languages have to differ' });
+
+export const translationResponseSchema = z.object({
+  translation: z.string(),
+}).strict();
+
+export const translationDownloadingSchema = z.object({
+  error: z.string(),
+  code: z.literal('TRANSLATOR_DOWNLOADING'),
+  downloadedBytes: z.number(),
+  totalBytes: z.number(),
+}).strict();
+
+/** A translated copy of one document's plan, made in the background. */
+export const documentTranslationCreateSchema = z.object({
+  userId: z.string().trim().min(1).max(256),
+  storageUserId: z.string().trim().min(1).max(256).regex(/^[^|]+$/),
+  sourceDocumentId: documentIdSchema,
+  translator: z.enum(OFFLINE_TRANSLATORS),
+  sourceLanguage: translationLanguageSchema,
+  targetLanguage: translationLanguageSchema,
+  planObjectKey: z.string().trim().min(1).max(2048),
+  title: z.string().trim().max(512),
+}).strict().refine((value) => value.sourceLanguage !== value.targetLanguage, { message: 'The two languages have to differ' });
+
+export const documentTranslationSubjectSchema = z.object({
+  storageUserId: z.string().trim().min(1).max(256).regex(/^[^|]+$/),
+  sourceDocumentId: documentIdSchema,
+  targetLanguage: translationLanguageSchema,
+}).strict();
+
+export const documentTranslationProgressSchema = z.object({
+  phase: z.enum(['downloading_model', 'translating', 'saving']),
+  completedParagraphs: z.number(),
+  totalParagraphs: z.number(),
+  downloadedBytes: z.number().optional(),
+  totalBytes: z.number().optional(),
+});
 
 export const ttsPlaybackCursorUpdateSchema = z.object({
   sessionInstanceId: z.string().trim().min(1).max(256),
@@ -532,6 +579,12 @@ export const computeOperationSchema = z.object({
       kind: z.literal('model_download'),
       model: z.literal('kokoro-82m'),
     }),
+    z.object({
+      kind: z.literal('document_translation'),
+      storageUserId: z.string(),
+      documentId: z.string(),
+      language: z.enum(['en', 'fr', 'ar']),
+    }),
   ]),
   status: z.enum(['queued', 'running', 'succeeded', 'failed']),
   queuedAt: z.number(),
@@ -552,6 +605,7 @@ export const computeOperationSchema = z.object({
     documentConversionProgressSchema,
     accountExportProgressSchema,
     modelDownloadProgressSchema,
+    documentTranslationProgressSchema,
   ]).optional(),
 });
 
@@ -572,6 +626,9 @@ export const modelStatusSchema = z.object({
 });
 
 export const modelCancelResultSchema = z.object({ cancelled: z.boolean() });
+
+export const documentTranslationStatusSchema = z.object({ operation: computeOperationSchema.nullable() });
+export const documentTranslationCancelResultSchema = z.object({ cancelled: z.boolean() });
 
 export const pdfLayoutResolutionSchema = z.object({
   artifact: z.object({ objectKey: z.string(), layoutRevision: z.string().nullable(), parserVersion: z.string() }).nullable(),

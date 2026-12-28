@@ -27,7 +27,13 @@ Roberson.
   - *Cloud:* OpenAI, Replicate, Google AI Studio, Fish Audio and OpenRouter.
     Fish Audio and OpenRouter can also clone your own voice from a sample.
 - **Audiobook export** as M4B or MP3, built from the same audio cache.
-- **Language study:** translation, a word bank and quizzes.
+- **Language study:** translation, a word bank and quizzes. A small built-in
+  model (Opus-MT) translates between English, French and Arabic offline; each
+  language pair downloads once on first use, about 110 MB. A larger one
+  that is better with Arabic (NLLB-200, about 910 MB, non-commercial licence)
+  can be chosen in Settings. It can also make a
+  book's copies in the other two languages, and the reader switches between
+  them at the same paragraph.
 - **Connected apps:** a browser extension and other local clients can use the
   library through an OAuth-protected API.
 

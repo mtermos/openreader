@@ -3,6 +3,7 @@ import type {
   PdfLayoutJobResult,
   AccountExportJobResult,
   ModelDownloadJobResult,
+  DocumentTranslationJobResult,
   DocumentPreviewJobResult,
   DocumentConversionJobResult,
   TtsPlaybackExportArtifactResult,
@@ -15,7 +16,7 @@ import type {
 import { WORKER_OPERATION_KIND_POLICY } from './contracts';
 
 export type StreamedOperationState = WorkerOperationState<
-  PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | ModelDownloadJobResult | MaintenanceJobResult
+  PdfLayoutJobResult | TtsPlaybackJobResult | TtsPlaybackPlanJobResult | TtsPlaybackExportArtifactResult | DocumentPreviewJobResult | DocumentConversionJobResult | AccountExportJobResult | ModelDownloadJobResult | DocumentTranslationJobResult | MaintenanceJobResult
 >;
 
 export interface OrphanRecoveryStateStore {

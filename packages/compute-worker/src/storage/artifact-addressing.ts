@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { PDF_PARSER_VERSION } from '../operations/contracts';
 import { encodeParserVersion } from '../operations/contracts';
 import { documentPreviewWidth } from '../operations/keys';
@@ -276,4 +277,22 @@ export function accountExportMetadataArtifactKey(input: {
   prefix: string;
 }): string {
   return `${accountExportArtifactPrefix(input)}metadata.json`;
+}
+
+/**
+ * A translated copy's working files: its checkpoint and the finished text the
+ * app copies into the library. Keyed by storage owner, source and language.
+ */
+export function documentTranslationArtifactPrefix(input: {
+  storageUserId: string;
+  sourceDocumentId: string;
+  targetLanguage: string;
+  prefix: string;
+}): string {
+  if (!DOCUMENT_ID_REGEX.test(input.sourceDocumentId)) {
+    throw new Error(`Invalid document id: ${input.sourceDocumentId}`);
+  }
+  if (!/^(en|fr|ar)$/.test(input.targetLanguage)) throw new Error(`Invalid translation language: ${input.targetLanguage}`);
+  const owner = createHash('sha256').update(input.storageUserId).digest('hex').slice(0, 32);
+  return `${input.prefix}/document_translations_v1/${owner}/${input.sourceDocumentId.toLowerCase()}/${input.targetLanguage}/`;
 }

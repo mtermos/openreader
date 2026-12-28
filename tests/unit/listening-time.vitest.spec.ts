@@ -18,11 +18,14 @@ describe('cached listening time', () => {
   });
 
   test('formats a library label and hides an empty remainder', () => {
-    expect(formatListeningRemaining(20_000)).toBe('<1 min left');
-    expect(formatListeningRemaining(90_000)).toBe('2 min left');
-    expect(formatListeningRemaining(3_600_000)).toBe('1 h left');
-    expect(formatListeningRemaining(5_400_000)).toBe('1 h 30 min left');
-    expect(formatListeningRemaining(0)).toBeNull();
-    expect(formatListeningRemaining(null)).toBeNull();
+    expect(formatListeningRemaining(20_000, 'en')).toBe('<1 min left');
+    expect(formatListeningRemaining(90_000, 'en')).toBe('2 min left');
+    expect(formatListeningRemaining(3_600_000, 'en')).toBe('1 h left');
+    expect(formatListeningRemaining(5_400_000, 'en')).toBe('1 h 30 min left');
+    expect(formatListeningRemaining(5_400_000, 'fr')).toBe('Reste 1 h 30 min');
+    expect(formatListeningRemaining(5_400_000, 'ar')).toBe('بقي 1 س 30 د');
+    expect(formatListeningRemaining(3_600_000, 'ar')).toBe('بقي 1 س');
+    expect(formatListeningRemaining(0, 'en')).toBeNull();
+    expect(formatListeningRemaining(null, 'en')).toBeNull();
   });
 });

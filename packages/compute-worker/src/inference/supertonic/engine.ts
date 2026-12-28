@@ -5,6 +5,8 @@
  */
 
 import { readFile } from 'node:fs/promises';
+import type { SupertonicLanguage } from '@openreader/tts/language';
+import { supertonicSpeakerForVoice, type SupertonicSpeaker } from '@openreader/tts/provider-catalog';
 import { openOnnxThreadSession, type OnnxOutputs, type OnnxThreadSession } from '../onnx-thread';
 import type { ModelDownloadProgressHandler } from '../model-download';
 import { chunkSupertonicText, encodeSupertonicText } from './text';
@@ -13,8 +15,6 @@ import {
   SUPERTONIC_MODEL_DIR,
   SUPERTONIC_SAMPLE_RATE,
   supertonicAssetPath,
-  supertonicVoiceForKokoro,
-  type SupertonicVoice,
 } from './model-files';
 
 const TOTAL_STEPS = 8;
@@ -41,7 +41,8 @@ export interface SupertonicRuntime {
   chunkCompressFactor: number;
   latentDim: number;
   indexer: number[];
-  voices: Record<SupertonicVoice, VoiceStyle>;
+  /** Speaker styles, read the first time each one speaks. */
+  voiceFor: (speaker: SupertonicSpeaker) => Promise<VoiceStyle>;
   duration: OnnxThreadSession;
   textEncoder: OnnxThreadSession;
   estimator: OnnxThreadSession;
@@ -50,7 +51,7 @@ export interface SupertonicRuntime {
 
 export interface SupertonicSynthesisRequest {
   text: string;
-  language: 'ar' | 'fr';
+  language: SupertonicLanguage;
   voice: string;
   speed: number;
 }
@@ -69,7 +70,7 @@ function flattenStyle(value: unknown, into: number[] = []): number[] {
   return into;
 }
 
-async function loadVoice(modelDir: string, voice: SupertonicVoice): Promise<VoiceStyle> {
+async function loadVoice(modelDir: string, voice: SupertonicSpeaker): Promise<VoiceStyle> {
   const parsed = JSON.parse(await readFile(supertonicAssetPath(`voice_styles/${voice}.json`, modelDir), 'utf8')) as {
     style_ttl: { data: unknown; dims: number[] };
     style_dp: { data: unknown; dims: number[] };
@@ -85,24 +86,31 @@ async function loadVoice(modelDir: string, voice: SupertonicVoice): Promise<Voic
 
 async function loadRuntime(modelDir: string): Promise<SupertonicRuntime> {
   const at = (relative: string) => supertonicAssetPath(relative, modelDir);
-  const [configText, indexerText, female, male, duration, textEncoder, estimator, vocoder] = await Promise.all([
+  const [configText, indexerText, duration, textEncoder, estimator, vocoder] = await Promise.all([
     readFile(at('onnx/tts.json'), 'utf8'),
     readFile(at('onnx/unicode_indexer.json'), 'utf8'),
-    loadVoice(modelDir, 'F1'),
-    loadVoice(modelDir, 'M1'),
     openOnnxThreadSession(at('onnx/duration_predictor.onnx')),
     openOnnxThreadSession(at('onnx/text_encoder.onnx')),
     openOnnxThreadSession(at('onnx/vector_estimator.onnx')),
     openOnnxThreadSession(at('onnx/vocoder.onnx')),
   ]);
   const config = JSON.parse(configText) as TtsConfig;
+  const voices = new Map<SupertonicSpeaker, Promise<VoiceStyle>>();
   return {
     sampleRate: config.ae.sample_rate,
     baseChunkSize: config.ae.base_chunk_size,
     chunkCompressFactor: config.ttl.chunk_compress_factor,
     latentDim: config.ttl.latent_dim,
     indexer: JSON.parse(indexerText) as number[],
-    voices: { F1: female, M1: male },
+    voiceFor: (speaker) => {
+      let style = voices.get(speaker);
+      if (!style) {
+        style = loadVoice(modelDir, speaker);
+        voices.set(speaker, style);
+        style.catch(() => voices.delete(speaker));
+      }
+      return style;
+    },
     duration,
     textEncoder,
     estimator,
@@ -111,12 +119,12 @@ async function loadRuntime(modelDir: string): Promise<SupertonicRuntime> {
 }
 
 async function getRuntime(
-  voice: SupertonicVoice,
+  speaker: SupertonicSpeaker,
   onProgress?: ModelDownloadProgressHandler,
   signal?: AbortSignal,
   modelDir?: string,
 ): Promise<SupertonicRuntime> {
-  await ensureSupertonicAssets({ voice, ...(modelDir ? { modelDir } : {}), ...(onProgress ? { onProgress } : {}), ...(signal ? { signal } : {}) });
+  await ensureSupertonicAssets({ speaker, ...(modelDir ? { modelDir } : {}), ...(onProgress ? { onProgress } : {}), ...(signal ? { signal } : {}) });
   if (runtime && !modelDir) return runtime;
   const pending = loadRuntime(modelDir ?? SUPERTONIC_MODEL_DIR);
   if (!modelDir) {
@@ -168,7 +176,7 @@ export function supertonicLatentPlan(durationSeconds: number, sampleRate: number
 async function synthesizeChunk(
   runtime: SupertonicRuntime,
   text: string,
-  language: 'ar' | 'fr',
+  language: SupertonicLanguage,
   voice: VoiceStyle,
   speed: number,
   signal?: AbortSignal,
@@ -252,22 +260,23 @@ export function encodeSupertonicWav(samples: Float32Array, sampleRate = SUPERTON
   return wav;
 }
 
-/** 44.1 kHz mono WAV for one Arabic or French passage. */
+/** 44.1 kHz mono WAV for one passage. */
 export async function synthesizeSupertonic(
   request: SupertonicSynthesisRequest,
   signal?: AbortSignal,
   onProgress?: ModelDownloadProgressHandler,
   modelDir?: string,
 ): Promise<Buffer> {
-  const voice = supertonicVoiceForKokoro(request.voice);
-  const loaded = await getRuntime(voice, onProgress, signal, modelDir);
+  const speaker = supertonicSpeakerForVoice(request.voice);
+  const loaded = await getRuntime(speaker, onProgress, signal, modelDir);
+  const voice = await loaded.voiceFor(speaker);
   const speed = clampSpeed(request.speed);
   const chunks = chunkSupertonicText(request.text);
   const pieces: Float32Array[] = [];
   let total = 0;
   const silenceLength = Math.round(loaded.sampleRate * SILENCE_SECONDS);
   for (const [index, chunk] of chunks.entries()) {
-    const samples = await synthesizeChunk(loaded, chunk, request.language, loaded.voices[voice], speed, signal);
+    const samples = await synthesizeChunk(loaded, chunk, request.language, voice, speed, signal);
     if (index > 0) {
       pieces.push(new Float32Array(silenceLength));
       total += silenceLength;
@@ -289,5 +298,5 @@ export async function prepareSupertonic(
   voice?: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  await getRuntime(supertonicVoiceForKokoro(voice), onProgress, signal);
+  await getRuntime(supertonicSpeakerForVoice(voice), onProgress, signal);
 }

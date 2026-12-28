@@ -145,6 +145,8 @@ export function HTMLViewer({
   const showImages = format === 'markdown' && (loadRemoteImages || imagesAllowedFor === blocks);
   const [hasHiddenImages, setHasHiddenImages] = useState(false);
 
+  const { highlights: savedHighlights, declarations: savedDeclarations, selectionSink, reportUnavailable, onSentenceRest } = useReaderHighlights();
+
   // Tap a sentence to play from it. A tap resolves within its block's own
   // sentences, keyed exactly as the blocks' anchor ids.
   const segmentsByBlock = useMemo(() => indexSegmentsBySource(playbackSegments), [playbackSegments]);
@@ -163,8 +165,9 @@ export function HTMLViewer({
       seek: (ordinal) => {
         tapStateRef.current.skipToOrdinal(ordinal);
       },
+      onRest: onSentenceRest,
     });
-  }, [tapStateRef]);
+  }, [onSentenceRest, tapStateRef]);
 
   // A surface commit is synchronous: React has committed the blocks, the
   // worker plan has committed a selection, and this layout effect applies that
@@ -256,7 +259,6 @@ export function HTMLViewer({
 
   // Saved highlights paint after the sentence and word wraps above, which
   // split and rejoin the text nodes their ranges sit on.
-  const { highlights: savedHighlights, declarations: savedDeclarations, selectionSink, reportUnavailable } = useReaderHighlights();
   useLayoutEffect(() => {
     const container = contentRef.current;
     if (!container) return;

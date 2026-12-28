@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { WordBankEntry } from '@/lib/shared/word-bank';
-import { applyWordReview, dueWordEntries, recordReviewDay, reviewTranslationMatches } from '@/lib/shared/word-review';
+import { applyWordReview, dueWordEntries, reviewTranslationMatches } from '@/lib/shared/word-review';
 
 const word: WordBankEntry = {
   id: 'word-actuellement',
@@ -35,11 +35,5 @@ describe('scheduled word review', () => {
       reviewOn: '2026-12-09',
       score: 1,
     });
-  });
-
-  test('the streak counts review days and stays put on the same day', () => {
-    expect(recordReviewDay({ streak: 3, lastDay: '2026-12-07' }, '2026-12-08')).toEqual({ streak: 4, lastDay: '2026-12-08' });
-    expect(recordReviewDay({ streak: 4, lastDay: '2026-12-08' }, '2026-12-08')).toEqual({ streak: 4, lastDay: '2026-12-08' });
-    expect(recordReviewDay({ streak: 4, lastDay: '2026-12-01' }, '2026-12-08')).toEqual({ streak: 1, lastDay: '2026-12-08' });
   });
 });

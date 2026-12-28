@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signInAdmin } from './support/admin';
+import { savedByChoosing } from './support/preferences';
 import { enterAnonymousLibrary } from './support/onboarding';
 
 test('Fish Audio offers named voices for every model and preserves voice references', async ({ page, playwright }, testInfo) => {
@@ -57,9 +58,7 @@ test('Fish Audio offers named voices for every model and preserves voice referen
     await page.screenshot({ path: test.info().outputPath('fish-voices.png') });
     await page.getByText('Custom voice ID', { exact: true }).click();
     await page.getByRole('textbox', { name: 'Custom voice ID', exact: true }).fill('fish-reference-check');
-    await page.getByRole('button', { name: 'Use voice', exact: true }).click();
-    await unsaved.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(unsaved).toBeHidden();
+    await savedByChoosing(page, () => page.getByRole('button', { name: 'Use voice', exact: true }).click());
     await page.reload();
     await expect(page.getByRole('button', { name: 'fish-reference-check', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Model', exact: true })).toContainText('S2.1 Pro Free');

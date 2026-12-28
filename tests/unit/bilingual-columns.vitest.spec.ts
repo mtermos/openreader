@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { bilingualLines, columnIsSpeaking } from '@/lib/shared/bilingual-columns';
+import {
+  BILINGUAL_TRANSLATE_MAX_LINES,
+  bilingualLines,
+  columnIsSpeaking,
+  linesToTranslate,
+  withSuggestedTranslations,
+} from '@/lib/shared/bilingual-columns';
 import type { SentenceTranslation } from '@/lib/shared/sentence-translation';
 
 const documentId = 'b'.repeat(64);
@@ -42,5 +48,26 @@ describe('side by side', () => {
       source: 'Première phrase. Deuxième phrase.',
       translation: 'First sentence. Second sentence.',
     }]);
+  });
+});
+
+describe('side by side with the translator', () => {
+  test('fills only the lines without a saved translation, and asks for each sentence once', () => {
+    const lines = [
+      { ordinal: 1, source: 'Bonjour.', translation: 'Hello (saved).' },
+      { ordinal: 2, source: 'Merci.', translation: null },
+      { ordinal: 3, source: 'Merci.', translation: null },
+      { ordinal: 4, source: 'Au revoir.', translation: null },
+    ];
+    expect(linesToTranslate(lines)).toEqual(['Merci.', 'Au revoir.']);
+    const filled = withSuggestedTranslations(lines, (text) => (text === 'Merci.' ? 'Thank you.' : text === 'Bonjour.' ? 'Hi.' : null));
+    expect(filled.map((line) => [line.translation, line.suggested ?? false])).toEqual([
+      ['Hello (saved).', false],
+      ['Thank you.', true],
+      ['Thank you.', true],
+      [null, false],
+    ]);
+    const many = Array.from({ length: 30 }, (_, index) => ({ ordinal: index, source: `Phrase ${index}.`, translation: null }));
+    expect(linesToTranslate(many)).toHaveLength(BILINGUAL_TRANSLATE_MAX_LINES);
   });
 });

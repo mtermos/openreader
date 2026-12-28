@@ -54,7 +54,6 @@ test('reader translates a paragraph, repeats it aloud, hears both languages and 
       await page.goto('/app/settings?section=api');
       await page.getByRole('button', { name: 'Provider', exact: true }).click();
       await page.getByRole('option', { name: providerName, exact: true }).click();
-      await page.getByRole('region', { name: 'Unsaved changes', exact: true }).getByRole('button', { name: 'Save', exact: true }).click();
       await expect(page.getByText('Voice settings saved', { exact: true })).toBeVisible();
 
       // The server's own machine is an administrator's choice, not this reader's.
@@ -62,16 +61,13 @@ test('reader translates a paragraph, repeats it aloud, hears both languages and 
       await page.getByRole('textbox', { name: 'Translation model', exact: true }).fill('chat-model');
       await page.getByRole('button', { name: 'Translation provider', exact: true }).click();
       await page.getByRole('option', { name: providerName, exact: true }).click();
-      await page.getByRole('button', { name: 'Save translation model', exact: true }).click();
       await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
     });
 
-    await test.step('set the study languages and a daily goal', async () => {
+    await test.step('set the study languages', async () => {
       await page.getByRole('button', { name: 'Word bank', exact: true }).first().click();
       await page.getByRole('radiogroup', { name: 'Source language', exact: true }).getByRole('radio', { name: 'English', exact: true }).click();
       await expect(page.getByRole('switch', { name: 'French', exact: true })).toBeChecked();
-      await page.getByRole('radiogroup', { name: 'Daily listening goal', exact: true }).getByRole('radio', { name: '10', exact: true }).click();
-      await expect(page.getByText('0 of 10 min today', { exact: true })).toBeVisible();
       await page.getByRole('link', { name: 'Close settings', exact: true }).click();
     });
 
@@ -84,15 +80,14 @@ test('reader translates a paragraph, repeats it aloud, hears both languages and 
     await expect(play).toBeEnabled({ timeout: 30_000 });
 
     await test.step('correct and save the suggested translation of a paragraph', async () => {
-      const form = page.getByRole('form', { name: 'Translate the selection', exact: true });
-      const french = form.getByRole('textbox', { name: 'French', exact: true });
+      const form = page.getByRole('form', { name: 'Translate', exact: true });
+      const french = form.getByRole('textbox', { name: 'Translation: Français', exact: true });
       await selectPassage(page, page.getByTestId('text-reader'), PARAGRAPHS[0]);
-      await page.getByRole('button', { name: 'Translate', exact: true }).click();
+      await page.getByRole('button', { name: 'Translate: Français', exact: true }).click();
       await expect(form.getByText(PARAGRAPHS[0], { exact: true })).toBeVisible();
       await expect(french).toHaveValue(TRANSLATION);
       // Writing clears the page's selection; the form stays with its passage.
       await french.click();
-      await expect(page.getByRole('button', { name: 'Translate', exact: true })).toBeHidden();
       await french.fill(EDITED_TRANSLATION);
       await form.getByRole('button', { name: 'Save translation', exact: true }).click();
       await expect(form).toBeHidden();

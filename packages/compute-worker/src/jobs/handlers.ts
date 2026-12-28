@@ -7,6 +7,9 @@ import type {
   AccountExportProgress,
   ModelDownloadJobRequest,
   ModelDownloadJobResult,
+  DocumentTranslationJobRequest,
+  DocumentTranslationJobResult,
+  DocumentTranslationProgress,
   DocumentConversionJobRequest,
   DocumentConversionJobResult,
   DocumentConversionProgress,
@@ -33,6 +36,7 @@ import { createTtsPlaybackExportHandler } from './playback/export-job';
 import { createTtsPlaybackHandler } from './playback/playback-job';
 import { createTtsPlaybackPlanHandler } from './playback/plan-job';
 import { runModelDownload } from './model-download';
+import { createDocumentTranslationHandler } from './document-translation';
 import type { ModelDownloadProgress } from '../inference/model-download';
 
 export interface JobHandlers {
@@ -45,6 +49,7 @@ export interface JobHandlers {
   runDocumentConversion(payload: DocumentConversionJobRequest, queueWaitMs: number, hooks?: JobExecution<DocumentConversionProgress>): Promise<DocumentConversionJobResult>;
   runAccountExport(payload: AccountExportJobRequest, queueWaitMs: number, hooks?: JobExecution<AccountExportProgress>): Promise<AccountExportJobResult>;
   runModelDownload?(payload: ModelDownloadJobRequest, queueWaitMs: number, hooks?: JobExecution<ModelDownloadProgress>): Promise<ModelDownloadJobResult>;
+  runDocumentTranslation?(payload: DocumentTranslationJobRequest, queueWaitMs: number, hooks?: JobExecution<DocumentTranslationProgress>): Promise<DocumentTranslationJobResult>;
 }
 
 export function createJobHandlers(input: PdfLayoutJobContext): JobHandlers {
@@ -57,5 +62,6 @@ export function createJobHandlers(input: PdfLayoutJobContext): JobHandlers {
     runDocumentConversion: createDocumentConversionHandler(input),
     runAccountExport: createAccountExportHandler(input),
     runModelDownload,
+    runDocumentTranslation: createDocumentTranslationHandler(input),
   };
 }

@@ -5,6 +5,7 @@ import { connect, type ConnectionOptions, type NatsConnection } from '@nats-io/t
 import {
   ACCOUNT_EXPORT_CONSUMER_NAME,
   MODEL_DOWNLOAD_CONSUMER_NAME,
+  DOCUMENT_TRANSLATION_CONSUMER_NAME,
   COMPUTE_STATE_BUCKET,
   COMPUTE_STATE_TTL_MS,
   DOCUMENT_CONVERSION_CONSUMER_NAME,
@@ -44,6 +45,7 @@ export interface NatsSession {
   documentConversionConsumer: Consumer;
   accountExportConsumer: Consumer;
   modelDownloadConsumer: Consumer;
+  documentTranslationConsumer: Consumer;
   maintenanceConsumer: Consumer;
   exhaustedJobsConsumer: Consumer;
 }
@@ -222,6 +224,7 @@ export function createNatsSessionManager(input: {
           documentConversionConsumer: await js.consumers.get(JOBS_STREAM_NAME, DOCUMENT_CONVERSION_CONSUMER_NAME),
           accountExportConsumer: await js.consumers.get(JOBS_STREAM_NAME, ACCOUNT_EXPORT_CONSUMER_NAME),
           modelDownloadConsumer: await js.consumers.get(JOBS_STREAM_NAME, MODEL_DOWNLOAD_CONSUMER_NAME),
+          documentTranslationConsumer: await js.consumers.get(JOBS_STREAM_NAME, DOCUMENT_TRANSLATION_CONSUMER_NAME),
           maintenanceConsumer: await js.consumers.get(JOBS_STREAM_NAME, MAINTENANCE_CONSUMER_NAME),
           exhaustedJobsConsumer: await js.consumers.get(EXHAUSTED_JOBS_STREAM_NAME, EXHAUSTED_JOBS_CONSUMER_NAME),
         };

@@ -387,7 +387,7 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
             }}
           />
           <div className="relative z-10 h-full w-full p-2 flex flex-col">
-            <div className="mb-auto rounded-md bg-surface-solid backdrop-blur-[1px] shadow-elev-1 ring-1 ring-line-soft p-2.5 max-h-[85%] overflow-hidden">
+            <div dir="auto" className="mb-auto rounded-md bg-surface-solid backdrop-blur-[1px] shadow-elev-1 ring-1 ring-line-soft p-2.5 max-h-[85%] overflow-hidden">
               {isTxtFile ? (
                 <pre className="text-[10px] sm:text-[11px] leading-snug text-foreground whitespace-pre-wrap font-mono">
                   {textPreview}

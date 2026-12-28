@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@openreader/database';
 import { userPreferences } from '@openreader/database/schema';
 import { type SyncedPreferencesPatch } from '@/types/user-state';
@@ -7,6 +7,7 @@ import { resolveUserStateScope } from '@/lib/server/user/resolve-state-scope';
 import { coerceTimestampMs, nowTimestampMs } from '@/lib/shared/timestamps';
 import { listAdminProviders } from '@/lib/server/admin/providers';
 import { getResolvedRuntimeConfig } from '@/lib/server/runtime-config';
+import { changePreferences, unchangedSince } from '@/lib/server/user/preferences-store';
 import { errorToLog, serverLogger } from '@/lib/server/logger';
 import { errorResponse } from '@/lib/server/errors/next-response';
 import { getComputeWorkerClient, isComputeWorkerAvailable } from '@/lib/server/compute-worker/client';
@@ -17,8 +18,6 @@ import {
 } from '@/lib/server/user/preferences-normalize';
 
 export const dynamic = 'force-dynamic';
-
-const MAX_WRITE_ATTEMPTS = 8;
 
 function deserializePreferences(value: unknown): Record<string, unknown> {
   if (typeof value === 'string') {
@@ -62,14 +61,6 @@ function parseStoredPreferences(
   const payload = deserializePreferences(value);
   const sanitized = sanitizePreferencesPatch(payload, context, { fillMissingProvider: true });
   return { ...sanitized, migrated: sanitized.migrated || '_meta' in payload };
-}
-
-/** The owner's row, only while nothing has written it since it was read. */
-function unchangedSince(userId: string, updatedAt: number | null) {
-  return and(
-    eq(userPreferences.userId, userId),
-    updatedAt == null ? isNull(userPreferences.updatedAt) : eq(userPreferences.updatedAt, Number(updatedAt)),
-  );
 }
 
 function normalizeClientUpdatedAtMs(value: unknown): number {
@@ -149,48 +140,19 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'No valid preferences provided' }, { status: 400 });
     }
 
-    // Tabs and devices save different preferences into one row, so each write is
-    // merged into the row as stored and lands only if nothing wrote it in
-    // between; otherwise it is merged again into the newer row.
-    let mergedPatch: SyncedPreferencesPatch | null = null;
-    for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS && !mergedPatch; attempt += 1) {
-      const [existing] = await db
-        .select({
-          dataJson: userPreferences.dataJson,
-          clientUpdatedAtMs: userPreferences.clientUpdatedAtMs,
-          updatedAt: userPreferences.updatedAt,
-        })
-        .from(userPreferences)
-        .where(eq(userPreferences.userId, scope.ownerUserId))
-        .limit(1) as Array<{ dataJson: unknown; clientUpdatedAtMs: number; updatedAt: number | null }>;
-      const existingUpdated = Number(existing?.clientUpdatedAtMs ?? 0);
-      const existingPatch = parseStoredPreferences(existing?.dataJson, normalizationContext).patch;
-
-      if (existing && clientUpdatedAtMs < existingUpdated) {
-        return NextResponse.json({
-          preferences: existingPatch,
-          clientUpdatedAtMs: existingUpdated,
-          applied: false,
-        });
-      }
-
-      const merged = { ...existingPatch, ...patch };
-      const dataJson = JSON.stringify(merged);
-      // Strictly increasing, so two writes in one millisecond still tell apart.
-      const previousUpdatedAt = existing?.updatedAt == null ? null : Number(existing.updatedAt);
-      const updatedAt = Math.max(nowTimestampMs(), (previousUpdatedAt ?? 0) + 1);
-      const written = existing
-        ? await db.update(userPreferences)
-          .set({ dataJson, clientUpdatedAtMs, updatedAt })
-          .where(unchangedSince(scope.ownerUserId, previousUpdatedAt))
-          .returning({ userId: userPreferences.userId })
-        : await db.insert(userPreferences)
-          .values({ userId: scope.ownerUserId, dataJson, clientUpdatedAtMs, updatedAt })
-          .onConflictDoNothing()
-          .returning({ userId: userPreferences.userId });
-      if ((written as unknown[]).length > 0) mergedPatch = merged;
+    let mergedPatch: SyncedPreferencesPatch = patch;
+    let newerUpdate: number | null = null;
+    await changePreferences(scope.ownerUserId, (row) => {
+      const existingPatch = parseStoredPreferences(row?.dataJson, normalizationContext).patch;
+      const existingUpdated = Number(row?.clientUpdatedAtMs ?? 0);
+      const stale = Boolean(row) && clientUpdatedAtMs < existingUpdated;
+      newerUpdate = stale ? existingUpdated : null;
+      mergedPatch = stale ? existingPatch : { ...existingPatch, ...patch };
+      return stale ? null : { data: mergedPatch, clientUpdatedAtMs };
+    });
+    if (newerUpdate !== null) {
+      return NextResponse.json({ preferences: mergedPatch, clientUpdatedAtMs: newerUpdate, applied: false });
     }
-    if (!mergedPatch) throw new Error('Preferences kept changing during the update');
 
     // Choosing a sharing default answers any app waiting on it, and closes the question on every page.
     if (patch.readerSharing && patch.readerSharing !== 'ask' && isComputeWorkerAvailable()) {

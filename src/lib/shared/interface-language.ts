@@ -148,9 +148,40 @@ const MESSAGES = {
   quizChapter: { en: 'Quiz this chapter', fr: 'Quiz sur ce chapitre', ar: 'اختبار هذا الفصل' },
   quizHighlight: { en: 'Quiz a highlight', fr: 'Quiz sur un surlignage', ar: 'اختبار تظليل' },
   quizSelection: { en: 'Quiz the selection', fr: 'Quiz sur la sélection', ar: 'اختبار النص المحدد' },
+  bookLanguages: { en: 'This book in other languages', fr: 'Ce livre dans d’autres langues', ar: 'هذا الكتاب بلغات أخرى' },
+  originalLanguage: { en: 'original', fr: 'original', ar: 'الأصل' },
+  translateInto: { en: 'Translate into', fr: 'Traduire en', ar: 'ترجمة إلى' },
+  translateIntoNote: {
+    en: 'Makes a copy of this book, translated paragraph by paragraph on this computer. You can keep reading meanwhile.',
+    fr: 'Crée une copie de ce livre, traduite paragraphe par paragraphe sur cet ordinateur. Vous pouvez continuer à lire.',
+    ar: 'ينشئ نسخة من هذا الكتاب مترجمة فقرة فقرة على هذا الحاسوب. يمكنك مواصلة القراءة في الأثناء.',
+  },
+  readFromHere: { en: 'Read from here', fr: 'Lire à partir d’ici', ar: 'القراءة من هنا' },
+  translate: { en: 'Translate', fr: 'Traduire', ar: 'ترجمة' },
+  translateFrom: { en: 'From', fr: 'De', ar: 'من' },
+  translateTo: { en: 'To', fr: 'Vers', ar: 'إلى' },
+  yourTranslation: { en: 'Translation', fr: 'Traduction', ar: 'الترجمة' },
+  translationUnavailable: { en: 'Translation is unavailable right now.', fr: 'La traduction est indisponible pour le moment.', ar: 'الترجمة غير متاحة الآن.' },
+  writeTranslation: { en: 'Write a translation.', fr: 'Écrivez une traduction.', ar: 'اكتب ترجمة.' },
+  translationSaved: { en: 'Translation saved', fr: 'Traduction enregistrée', ar: 'تم حفظ الترجمة' },
+  translationNotSaved: { en: 'Could not save this translation.', fr: 'Impossible d’enregistrer cette traduction.', ar: 'تعذّر حفظ هذه الترجمة.' },
+  translationTooLong: {
+    en: 'This passage is too long to save. Up to 1,000 characters can be saved.',
+    fr: 'Ce passage est trop long pour être enregistré (1 000 caractères au maximum).',
+    ar: 'هذا المقطع أطول من أن يُحفظ. يمكن حفظ 1000 حرف كحد أقصى.',
+  },
+  saveTranslation: { en: 'Save translation', fr: 'Enregistrer la traduction', ar: 'حفظ الترجمة' },
+  copy: { en: 'Copy', fr: 'Copier', ar: 'نسخ' },
+  copied: { en: 'Copied', fr: 'Copié', ar: 'تم النسخ' },
+  translating: { en: 'Translating…', fr: 'Traduction…', ar: 'جارٍ الترجمة…' },
+  translatorDownloading: { en: 'Getting the translator ready…', fr: 'Préparation du traducteur…', ar: 'جارٍ تجهيز المترجم…' },
+  stopTranslating: { en: 'Stop translating', fr: 'Arrêter la traduction', ar: 'إيقاف الترجمة' },
+  retryTranslation: { en: 'Try again', fr: 'Réessayer', ar: 'إعادة المحاولة' },
   pairEdition: { en: 'Pair another edition', fr: 'Associer une autre édition', ar: 'ربط طبعة أخرى' },
   openOtherEdition: { en: 'This chapter in the other edition', fr: 'Ce chapitre dans l’autre édition', ar: 'هذا الفصل في الطبعة الأخرى' },
-  unpairEdition: { en: 'Unpair edition', fr: 'Dissocier l’édition', ar: 'فك ربط الطبعة' },
+  openSameParagraph: { en: 'This paragraph in', fr: 'Ce paragraphe en', ar: 'هذه الفقرة بـ' },
+  openSameChapter: { en: 'This chapter in', fr: 'Ce chapitre en', ar: 'هذا الفصل بـ' },
+  unpairEdition: { en: 'Leave this group of editions', fr: 'Retirer de ce groupe d’éditions', ar: 'إخراج من مجموعة الطبعات' },
   sameSense: { en: 'Same sense', fr: 'Même sens', ar: 'نفس المعنى' },
   clozeSheet: { en: 'Download a cloze sheet', fr: 'Télécharger une fiche à trous', ar: 'تنزيل ورقة فراغات' },
   minutes: { en: 'minutes', fr: 'minutes', ar: 'دقائق' },
@@ -158,7 +189,7 @@ const MESSAGES = {
   readerSettings: { en: 'Reader Settings', fr: 'Réglages de lecture', ar: 'إعدادات القراءة' },
   documentSettings: { en: 'Document settings', fr: 'Réglages du document', ar: 'إعدادات المستند' },
   language: { en: 'Language', fr: 'Langue', ar: 'اللغة' },
-  automaticLanguage: { en: 'Automatic (voice or metadata)', fr: 'Automatique (voix ou métadonnées)', ar: 'تلقائي (الصوت أو البيانات)' },
+  automaticLanguage: { en: 'Automatic', fr: 'Automatique', ar: 'تلقائي' },
   detectedLanguage: { en: 'Detected', fr: 'Détecté', ar: 'المكتشفة' },
   skipWhenReading: { en: 'Skip when reading aloud', fr: 'Ignorer à la lecture', ar: 'تخطي عند القراءة بصوت' },
   citations: { en: 'Citations', fr: 'Citations', ar: 'الاستشهادات' },
@@ -224,24 +255,11 @@ export function interfaceUnsavedChanges(language: InterfaceLanguage, count?: num
   return `${count} unsaved change${count === 1 ? '' : 's'}`;
 }
 
-export function interfaceListeningStreak(language: InterfaceLanguage, count: number): string {
-  if (language === 'fr') return count === 1 ? '1 jour d’écoute' : `${count} jours d’écoute`;
-  if (language === 'ar') return count === 1 ? 'يوم استماع واحد' : `${count} أيام استماع`;
-  return count === 1 ? '1 day listening streak' : `${count} day listening streak`;
-}
-
-/** Today's listening against the daily goal, such as "12 of 20 min today". */
-export function interfaceListeningGoal(language: InterfaceLanguage, heardMinutes: number, goalMinutes: number): string {
-  if (language === 'fr') return `${heardMinutes} sur ${goalMinutes} min aujourd’hui`;
-  if (language === 'ar') return `${heardMinutes} من ${goalMinutes} دقيقة اليوم`;
-  return `${heardMinutes} of ${goalMinutes} min today`;
-}
-
 export function interfaceMinutes(language: InterfaceLanguage, count: number): string {
   if (language === 'ar') {
     if (count === 1) return 'دقيقة واحدة';
     if (count === 2) return 'دقيقتان';
-    return `${count} دقائق`;
+    return count % 100 >= 3 && count % 100 <= 10 ? `${count} دقائق` : `${count} دقيقة`;
   }
   if (language === 'fr') return count === 1 ? '1 minute' : `${count} minutes`;
   return count === 1 ? '1 minute' : `${count} minutes`;
