@@ -166,12 +166,16 @@ Current Playwright policy:
   one playback journey runs per browser.
 - True playback cases do not run in GitHub CI because CI lacks the external TTS
   service; ordinary browser journeys still run there.
-- As of 2026-12-28 the expected clean result is 2211 passing Vitest tests (4 skipped).
+- As of 2026-12-28 the expected clean result is 2216 passing Vitest tests (4 skipped).
   Playwright lists 136 tests: on Windows 128 pass and 8 skip (six because its
   WebKit has no audio, two because only Chromium loads the browser extension).
   Each test gets an owner of its own (`knowledge-docs/BROWSER_TESTING.md`).
   Treat counts as a checkpoint, not a rule preventing legitimate new coverage.
-- A flaky test is a product bug to root-cause, never to retry or loosen.
+- A flaky test is a product bug to root-cause, never to retry or loosen. First
+  rule out an overloaded machine: on the owner's 6-core Windows computer six
+  workers hold the CPU at 100% and different waits run out each time, while
+  `pnpm test:e2e --workers=3` passes cleanly in about the same time. Run nothing
+  else beside the suite.
 
 ## Local Stack Discipline
 
@@ -279,8 +283,14 @@ caused conflicts, high CPU, misleading failures, and overheating.
 
 ## Current State
 
-- The `refactor/local-only` PR (`knowledge-docs/prs/refactor-local-only.md`) is
-  not merged yet; its remaining work is listed there.
+- Undecided, so do not change either without the owner:
+  - Release links still point at upstream `richardr1126/openreader`, not this
+    fork: `GITHUB_REPOSITORY` in `src/lib/shared/repository.ts`, the desktop Help
+    menu (`desktop/src/menu.mjs`), the updater feed (`publish` in
+    `desktop/scripts/package.mjs`) and the README. Change them all together.
+  - The v1 `Me` schema keeps `storageLimit` (never sent), `isAnonymous` and
+    `userType`, and the compute-limit defaults keep `audience: 'anonymous'` rows.
+    Removing them breaks the public contract.
 - SQLite migrations run through 0033.
   Old multi-user columns and tables stay until an explicit cleanup migration,
   which needs the owner's approval.

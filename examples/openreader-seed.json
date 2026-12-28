@@ -161,7 +161,7 @@
             "maxQueued": 50,
             "maxConcurrentPerWorker": 1,
             "maxQueueAgeSeconds": 600,
-            "resources": { "cpu_heavy": 1, "libreoffice": 1 }
+            "resources": { "libreoffice": 1 }
           }
         },
         "account_export": {

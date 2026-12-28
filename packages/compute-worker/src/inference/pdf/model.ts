@@ -36,12 +36,10 @@ function loadManifest(): { files: ManifestEntry[] } {
 const manifest = loadManifest();
 
 let inflight: Promise<string> | null = null;
+// Every page asks for the model. Its 142 MB are checksummed once per process;
+// after that the files only have to still be there.
+let filesVerified = false;
 const progressListeners = new Set<ModelDownloadProgressHandler>();
-
-async function sha256Hex(filePath: string): Promise<string> {
-  const bytes = await readFile(filePath);
-  return createHash('sha256').update(bytes).digest('hex');
-}
 
 function joinModelUrl(baseUrl: string, relativePath: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/${relativePath}`;
@@ -63,8 +61,7 @@ async function verifyFile(pathToFile: string, manifestPath: string): Promise<boo
   if (Number.isFinite(expected.size) && expected.size > 0 && bytes.byteLength !== expected.size) {
     return false;
   }
-  const actual = await sha256Hex(pathToFile);
-  return actual === expected.sha256;
+  return createHash('sha256').update(bytes).digest('hex') === expected.sha256;
 }
 
 async function ensureLicense(): Promise<void> {
@@ -84,6 +81,7 @@ async function ensureModelInternal(): Promise<string> {
     await access(MODEL_DATA_PATH);
     await access(MODEL_CONFIG_PATH);
     await access(MODEL_PREPROCESSOR_PATH);
+    if (filesVerified) return MODEL_PATH;
     if (
       await verifyFile(MODEL_PATH, 'model.onnx')
       && await verifyFile(MODEL_DATA_PATH, 'model.onnx.data')
@@ -91,6 +89,7 @@ async function ensureModelInternal(): Promise<string> {
       && await verifyFile(MODEL_PREPROCESSOR_PATH, 'preprocessor_config.json')
     ) {
       await ensureLicense();
+      filesVerified = true;
       return MODEL_PATH;
     }
   } catch {
@@ -159,6 +158,7 @@ async function ensureModelInternal(): Promise<string> {
   await rename(configTmpPath, MODEL_CONFIG_PATH);
   await rename(preprocessorTmpPath, MODEL_PREPROCESSOR_PATH);
   await ensureLicense();
+  filesVerified = true;
   return MODEL_PATH;
 }
 

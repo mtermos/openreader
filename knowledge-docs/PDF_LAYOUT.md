@@ -41,6 +41,9 @@ break. It stops at a hard boundary and at a graphic block that has text, since
 moving the next page's opening text in front of a table would change the spoken
 order. Empty image regions do not stop it.
 
+The layout model's files are checksummed once per worker process. Later pages
+only check that the files are still there, and download them again if not.
+
 Pages are parsed in batches with checkpoints. A redelivered job resumes from
 saved batches for the same source bytes and parser version.
 

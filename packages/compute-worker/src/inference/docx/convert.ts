@@ -3,8 +3,14 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DOCSTORE_DIR } from '../../infrastructure/platform';
 
 const DEFAULT_DOCX_CONVERSION_TIMEOUT_MS = 120_000;
+
+// Setting up a new LibreOffice profile is most of a small conversion's time, so
+// one is kept between conversions. A profile serves one LibreOffice at a time:
+// the running conversion takes it and hands it back once it succeeds.
+let keptProfileDir: string | null = path.join(DOCSTORE_DIR, 'libreoffice-profile');
 
 async function convertDocxToPdf(inputPath: string, outputDir: string, profileDir: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -68,14 +74,23 @@ async function waitForPdfReady(dir: string, timeoutMs = 20_000, intervalMs = 100
 
 export async function convertDocxBufferToPdfBuffer(docxBytes: Buffer): Promise<Buffer> {
   const workDir = await mkdtemp(path.join(tmpdir(), 'openreader-docx-conversion-'));
-  const profileDir = path.join(workDir, 'lo-profile');
+  const borrowedProfileDir = keptProfileDir;
+  keptProfileDir = null;
+  const profileDir = borrowedProfileDir ?? path.join(workDir, 'lo-profile');
   const inputPath = path.join(workDir, 'input.docx');
   try {
     await mkdir(profileDir, { recursive: true });
     await writeFile(inputPath, docxBytes);
     await convertDocxToPdf(inputPath, workDir, profileDir);
     const pdfPath = await waitForPdfReady(workDir);
-    return await readFile(pdfPath);
+    const pdfBytes = await readFile(pdfPath);
+    if (borrowedProfileDir) keptProfileDir = borrowedProfileDir;
+    return pdfBytes;
+  } catch (error) {
+    // The profile may be damaged, or still held by a LibreOffice that hung.
+    // It is not handed back, so later conversions each use a new one.
+    if (borrowedProfileDir) await rm(borrowedProfileDir, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
   } finally {
     await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
   }

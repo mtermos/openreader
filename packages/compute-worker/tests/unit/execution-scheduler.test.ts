@@ -54,6 +54,26 @@ describe('compute execution scheduler', () => {
     if (backgroundResult.status === 'acquired') scheduler.release(backgroundResult.lease);
   });
 
+  test('a Word conversion does not hold up PDF work, and conversions still run one at a time', async () => {
+    const policy = cloneComputeLimitPolicyDocument();
+    const scheduler = new ComputeExecutionScheduler(() => policy);
+    const conversion = await scheduler.acquire('document_conversion');
+    expect(conversion.status).toBe('acquired');
+
+    let secondStarted = false;
+    const secondConversion = scheduler.acquire('document_conversion').then((value) => {
+      secondStarted = true;
+      return value;
+    });
+    // Resolves only if it did not have to queue: nothing releases a lease here.
+    const layout = await scheduler.acquire('pdf_layout');
+    expect(layout.status).toBe('acquired');
+    expect(secondStarted).toBe(false);
+
+    if (conversion.status === 'acquired') scheduler.release(conversion.lease);
+    await expect(secondConversion).resolves.toMatchObject({ status: 'acquired' });
+  });
+
   test('cancels queued acquisitions during shutdown', async () => {
     const policy = cloneComputeLimitPolicyDocument();
     policy.worker.maxExecutingPerWorker = 1;

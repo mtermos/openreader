@@ -312,7 +312,7 @@ Both seed forms must support the complete policy document:
             "maxQueued": 50,
             "maxConcurrentPerWorker": 1,
             "maxQueueAgeSeconds": 600,
-            "resources": { "cpu_heavy": 1, "libreoffice": 1 }
+            "resources": { "libreoffice": 1 }
           }
         },
         "account_export": {
@@ -591,10 +591,17 @@ scale with the number and size of workers.
 | `tts_playback_document` | background | provider capacity, leaving one request for interactive playback |
 | `tts_playback_plan` | foreground | object I/O |
 | `pdf_layout` | foreground | model inference, CPU, memory |
-| `document_conversion` | foreground | LibreOffice, CPU, memory |
+| `document_conversion` | foreground | LibreOffice, memory |
 | `tts_playback_export` | foreground | FFmpeg, object I/O |
 | `account_export` | background | archive and object I/O |
 | `document_preview` | background | CPU rendering, object I/O |
+
+`pdf_layout` and `document_preview` share the one `cpu_heavy` unit, so they run
+one at a time. A Word conversion does not take it: LibreOffice mostly waits on its
+own start-up, and can take a minute on a busy computer, which opening a PDF must
+not wait for. Conversions still run one at a time (`libreoffice`). They reuse one
+LibreOffice profile, `docstore/libreoffice-profile`; after a failed conversion the
+worker deletes it and uses a new profile per conversion until it restarts.
 
 A job whose resource profile changes takes a scoped scheduler lease around the
 expensive phase: provider synthesis and Whisper alignment are separate, and
