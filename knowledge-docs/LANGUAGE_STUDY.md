@@ -47,7 +47,7 @@ Saved words, phrases, scores, and review dates are account preferences (`wordBan
 - **Import a list** reads a text file with one `word<tab>translation` (or `word - translation`) per line. A word already in the bank keeps its saved copy and its review history (`importWordList`).
 - The list can be searched, ignoring case and accents, and filtered by knowledge. Clicking a word's knowledge badge steps it from new to learning to mastered and back.
 - **Download** offers the plain text, the cloze sheet (each saved word blanked in its sentence, answers after the prompts), and an Anki deck: tab-separated text Anki imports as it is, the word in front, the translation and the sentence behind (`ankiDeckText`).
-- **Daily review** asks the due words either typed or as cards. A card shows the word, then the answer, and "I knew it" or "Not yet" scores it like a typed answer. The panel shows how many words are new, learning, and mastered.
+- A line at the top says how many words are due and links to the **Daily review** on the Progress page (below).
 
 Hovering a French false friend shows the real sense. Hovering an English or French cognate shows the shared sense, and a false friend is never also a cognate. Hover notes share one tooltip (`src/lib/client/reader-tip.ts`) styled from the app theme.
 
@@ -59,7 +59,7 @@ A language button opens the translation panel (`SentenceTranslation`) next to th
 
 Saved translations (`sentenceTranslations`) are what Side by side, the paragraph replay, and the bilingual audiobook speak.
 
-All study data is the owner's preferences in one row. Every write goes through `changePreferences` (`src/lib/server/user/preferences-store.ts`): the preferences route and the registration of a translated copy each merge their change into the row as stored and write only if nothing wrote it in between, so two tabs, devices or a finishing copy never undo each other.
+Saved words, translations, language editions, study languages and the daily goal are the owner's preferences in one row; the days studied are not (see Study progress). Every write goes through `changePreferences` (`src/lib/server/user/preferences-store.ts`): the preferences route and the registration of a translated copy each merge their change into the row as stored and write only if nothing wrote it in between, so two tabs, devices or a finishing copy never undo each other.
 
 ## Translation model
 
@@ -103,8 +103,27 @@ A book can exist in English, French and Arabic at once. `languageEditions` (an a
 - The copy is plain text, or Markdown when the original's outline names chapters: a paragraph that opens a chapter and names it becomes a heading of the same depth, so chapters line up too. Every paragraph is one block; a line that Markdown would read as a list, quote, rule or table starts with an invisible word joiner. The worker checks that the reader will parse exactly one block per paragraph, else writes plain text.
 - The worker writes the file under `document_translations_v1/` and hands it to the app over the broker (`POST /api/internal/compute/translations`, boundary 4). The app copies it into the library as an ordinary document named `<title> (English)`, `(Français)` or `(العربية)`, in the original's folder, with its document language set, so playback picks the engine, voice and Arabic right-to-left direction as for any book. It then records the copy in the original's group. The same text registered again is the same document and keeps its reading position and audio.
 
-## Listening streak and daily goal
+## Study progress
 
-`listeningStreak` counts days the player was running. The same day does not add another day. A gap starts the count at one. The library shows it beside the item count when it is at least one.
+The **Progress** page (`/app/progress`, `src/components/progress/`) shows the daily goal, the daily review, the streak, a calendar, time and answers per language, and milestones. The library toolbar button (`StudyProgressButton`) shows today's goal and the streak and opens the page, as does **Progress** in the library sidebar. Its words, in the three interface languages, are in `src/lib/shared/progress-text.ts`.
 
-`listeningGoal` is an optional daily goal of 10, 20, 30, or 60 minutes, chosen under Settings → Word bank. While audio is actually playing, the reader adds the seconds once a minute and when playback stops. The count starts again each day. The library shows "12 of 20 min today" beside the streak while a goal is set. With no goal nothing is recorded.
+**What is stored.** `study_days` has one row per owner, calendar day and language (`en`, `fr`, `ar` or `other`): seconds listened, answers, and correct answers. Nothing else is kept. The streak, rest days, totals, calendar and milestones are computed from those rows by `studySummary` (`src/lib/shared/study-progress.ts`), so they cannot disagree with the history. The account export includes the rows (`studyDays`).
+
+**The rules.**
+
+- A day counts after 60 seconds of listening, or one answer, right or wrong. Listening adds up across languages.
+- Every seventh day that counts earns a rest day, and at most two wait at once (days stop counting toward the next while two wait). A missed day uses one by itself: the streak continues but does not grow. A gap longer than the waiting rest days ends the streak and drops them. Today is still open, so it is never a missed day.
+- The daily goal is a preference, `listeningGoalMinutes`: 5, 10, 15 (the default), 20, 30, 45 or 60 minutes, or 0 for no goal, chosen on the page. Listening is recorded without a goal too, and the goal does not decide whether a day counts.
+- Milestones are hours listened, right answers, and the best streak, each with the day it was reached.
+- The calendar shows 26 weeks, this one included, Monday first.
+
+**Recording.** `StudyProgressProvider` is the one owner on a page; `StudyRecorder` holds what is waiting to be sent.
+
+- Listening counts only while audio is really playing (`playbackPhase === 'playing'`), under the book's narration language (`RecordListening` in `ReaderShell`). It counts passed time, so the playback speed does not change it, and a computer that slept adds about a minute at most. A browser lock lets one tab count at a time (`listening-clock.ts`).
+- Answers come from the daily review, the quiz, dictation and the rebuild board. A dictated or rebuilt sentence counts once, on its first check.
+- Each addition belongs to the day it happened in the reader's own time zone, so an evening past midnight fills both days. It is sent every 30 seconds while playing, when playback stops, after each answer, and as the page closes. What could not be sent stays in the open page and goes with the next send, for up to seven days back.
+- `POST /api/user/study` adds to the stored days and never replaces them, so two tabs or devices both count. It reads the history before and after in one transaction and returns the goal or milestones this addition reached, so each is announced once. `GET /api/user/study?today=YYYY-MM-DD` returns the summary. The date must be the server's own or one day either side.
+
+**Daily review** asks the due words either typed or as cards. A card shows the word, then the answer, and "I knew it" or "Not yet" scores it like a typed answer. The card shows how many words are new, learning, and mastered. The word's next review date is saved in `wordBank`; the answer is study progress.
+
+**Older data.** Migration `0033_study_days` replaced the `listeningStreak`, `listeningGoal`, `wordReview` and `sectionQuizzes` preferences. The listening and review streaks became the days they stood for, marked `carried_over`: they count without minutes and appear under "Other or earlier". The latest goal day's seconds and the chosen goal were kept. Scores per quizzed section were dropped; a quiz shows only its own score while it runs.

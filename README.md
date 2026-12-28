@@ -34,6 +34,9 @@ Roberson.
   can be chosen in Settings. It can also make a
   book's copies in the other two languages, and the reader switches between
   them at the same paragraph.
+- **Study progress:** a page with a daily listening goal, a review of the words
+  that are due, a streak that earns rest days, a six-month calendar, time per
+  language and milestones.
 - **Connected apps:** a browser extension and other local clients can use the
   library through an OAuth-protected API.
 

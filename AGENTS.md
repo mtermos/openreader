@@ -279,7 +279,7 @@ caused conflicts, high CPU, misleading failures, and overheating.
 
 - The `refactor/local-only` PR (`knowledge-docs/prs/refactor-local-only.md`) is
   not merged yet; its remaining work is listed there.
-- SQLite migrations run through 0032.
+- SQLite migrations run through 0033.
   Old multi-user columns and tables stay until an explicit cleanup migration,
   which needs the owner's approval.
 - Settings are one layout for every install: General (Customize, Model & Voice,
@@ -318,6 +318,11 @@ caused conflicts, high CPU, misleading failures, and overheating.
   add a tool there as a row, not as a player-bar button. `/api/translate` allows
   a loopback model only to an administrator and charges a provider model to the
   `tts_synthesis` character limit; keep both.
+- Study progress (the Progress page, `/app/progress`) is computed from the
+  `study_days` table by `studySummary` (`src/lib/shared/study-progress.ts`).
+  Store only seconds and answers per day and language; never store a streak, rest
+  day, total or milestone. On a page, `StudyProgressContext` is the only owner
+  that sends to `/api/user/study`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
