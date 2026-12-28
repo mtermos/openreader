@@ -115,7 +115,8 @@ Next route ownership:
   seek grid. Page bootstrap remains a private UI composition.
 - Live playback audio uses the signed worker URL directly (boundary 3).
   Audiobook downloads use worker-owned export artifacts, authorized and served
-  by the same-origin v1 file route.
+  by the same-origin v1 file route, which streams the file from storage at the
+  reader's pace (`src/lib/server/storage/artifact-download.ts`).
 - Scheduled tasks are leased by the in-process Next scheduler
   (`src/lib/server/tasks`, `startTaskScheduler`). SQL-only pruning
   (`prune-compute-limits`, `prune-api-records`) runs there; every storage task

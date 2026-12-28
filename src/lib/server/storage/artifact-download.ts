@@ -7,10 +7,11 @@ export function cleanDispositionFilename(filename: string): string {
 }
 
 /**
- * Deliver an authorized storage artifact as same-origin bytes. Callers must
- * have already authenticated the user and resolved artifact ownership.
+ * Stream an authorized storage artifact as same-origin bytes, so a long
+ * audiobook is never held in memory. Callers must have already authenticated
+ * the user and resolved artifact ownership.
  */
-export async function sendStorageArtifact(input: {
+export async function sendStorageArtifact(request: Request, input: {
   objectKey: string;
   contentType: string;
   dispositionFilename?: string;
@@ -20,9 +21,15 @@ export async function sendStorageArtifact(input: {
     ? undefined
     : `attachment; filename="${cleanDispositionFilename(input.dispositionFilename)}"`;
 
-  const object = await getS3InternalClient().send(new GetObjectCommand({ Bucket: cfg.bucket, Key: input.objectKey }));
-  const bytes = await object.Body?.transformToByteArray();
-  return new NextResponse(bytes as unknown as BodyInit, {
+  const object = await getS3InternalClient().send(new GetObjectCommand({ Bucket: cfg.bucket, Key: input.objectKey }), {
+    abortSignal: request.signal,
+  });
+  if (!object.Body) throw new Error('Object storage returned no body');
+  const body = object.Body.transformToWebStream();
+  // Next answers HEAD through GET and never reads the body, which would hold
+  // the storage connection open.
+  if (request.method === 'HEAD') await body.cancel();
+  return new NextResponse(request.method === 'HEAD' ? null : body, {
     headers: {
       'Content-Type': input.contentType,
       ...(disposition ? { 'Content-Disposition': disposition } : {}),

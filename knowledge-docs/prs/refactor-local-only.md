@@ -26,10 +26,6 @@ when the PR merges.
   all point at upstream `richardr1126/openreader`. This fork's remote is
   `mtermos/openreader`. The owner decides whether to switch them. All of them
   must change together.
-- **Audiobook downloads are buffered.** `sendStorageArtifact`
-  (`src/lib/server/storage/artifact-download.ts`) reads the whole file with
-  `transformToByteArray()`. With presigned redirects gone, it is the only
-  download path. It should stream the object body to stay bounded.
 - **Contract leftovers.** The v1 `Me` schema keeps an optional `storageLimit`
   that is never sent, and also keeps `isAnonymous` and `userType`. The compute
   limit defaults still ship `audience: 'anonymous'` rows. Removing them breaks
