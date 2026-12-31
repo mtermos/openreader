@@ -59,7 +59,11 @@ settings.
   **Blend** button makes picks add to the mix instead; it starts on when the
   current voice is already a blend. Supertonic speakers never blend.
 - **Advanced (one collapsed card):** local text grouping, added pauses and the
-  per-book maximum narration segment length (`playback.maxSegmentLength`).
+  per-book **Recording length** (`playback.maxSegmentLength`): the most text
+  generated as one recording, up to **Whole paragraph** (1,200 characters, the
+  maximum; a longer paragraph is split between sentences). A recording never
+  crosses a paragraph. It does not change what is highlighted or clicked, which
+  is always one sentence.
 - **PDF Layout switch:** the per-document block overlay.
 
 Rows use the shared settings rows with leading icons and ⓘ help popovers.
@@ -146,7 +150,7 @@ when the settings are turned back off.
 
 ## Added pauses and local text grouping
 
-- **Between segments:** silence after each narration segment, for every
+- **Between recordings:** silence after each narration segment, for every
   provider.
 - **Between pieces** and **Text grouping** (worker-local Kokoro only): a
   piece-length target and silence between model passes inside a segment.

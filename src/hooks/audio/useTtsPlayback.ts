@@ -221,11 +221,11 @@ export function useTtsPlayback(input: UseTtsPlaybackInput) {
     stopPlaybackForegroundSync, stopPlaybackProjectionLoop, unlockedAudioRef,
   ]);
   const {
-    cancelPendingSeek,
+    cancelPendingSeek, clearSentenceCue,
     getPendingSeekOrdinal,
-    getPendingSeekOffsetSec,
+    getPendingSeekOffsetSec, getSentenceCueOffsetSec,
     hasPendingSeek,
-    seekPlaybackTo,
+    sentenceCue, seekPlaybackTo,
     seekPlaybackToOrdinal,
     startPendingSeek,
     syncActivePlaybackToOrdinal,
@@ -346,7 +346,8 @@ export function useTtsPlayback(input: UseTtsPlaybackInput) {
     const retainedSlot = retainedLayout?.segments.find((segment) => segment.ordinal === selectedOrdinalRef.current);
     const retainedOffsetSec = retainedSlot?.generated
       ? Math.max(0, Math.min(playbackTimeSec - retainedSlot.startMs / 1000, (retainedSlot.durationMs - 1) / 1000)) : 0;
-    const startOffset = () => getPendingSeekOrdinal() !== null ? getPendingSeekOffsetSec() : retainedOffsetSec;
+    const startOffset = () => getSentenceCueOffsetSec(getPendingSeekOrdinal() ?? selectedOrdinalRef.current, latestSeekLayoutRef.current)
+      ?? (getPendingSeekOrdinal() !== null ? getPendingSeekOffsetSec() : retainedOffsetSec);
     resetPlaybackSession({ preservePosition: true });
     setPlaybackPhase('planning');
     clearAudioSource();
@@ -493,7 +494,7 @@ export function useTtsPlayback(input: UseTtsPlaybackInput) {
       });
 
       playbackActiveRef.current = true;
-      cancelPendingSeek();
+      cancelPendingSeek(); clearSentenceCue();
       const activeSession = playbackSessionRef.current;
       playbackRecoveryRef.current = createTtsMediaRecovery({
         audio,
@@ -568,7 +569,7 @@ export function useTtsPlayback(input: UseTtsPlaybackInput) {
     clearAudioSource,
     controller,
     checkRecovery,
-    cancelPendingSeek,
+    cancelPendingSeek, clearSentenceCue, getSentenceCueOffsetSec,
     documentTimeForAudio,
     ensureAudio,
     hasPendingSeek,
@@ -683,6 +684,7 @@ export function useTtsPlayback(input: UseTtsPlaybackInput) {
     const audio = unlockedAudioRef.current;
     const ordinal = pendingSeekOrdinal ?? selectedOrdinalRef.current;
     const needsPosition = audio && (playbackPhase === 'failed'
+      || getSentenceCueOffsetSec(ordinal, latestSeekLayoutRef.current) !== null
       || Math.abs(documentTimeForAudio(audio) - playbackTimeSec) > 0.5);
     if (ordinal !== null && playbackActiveRef.current && playbackSessionRef.current
       && (pendingSeekOrdinal !== null || needsPosition)) {
@@ -713,7 +715,7 @@ export function useTtsPlayback(input: UseTtsPlaybackInput) {
     activatePreparedSession,
     cancelPendingSeek,
     getPendingSeekOrdinal,
-    getPendingSeekOffsetSec,
+    getPendingSeekOffsetSec, getSentenceCueOffsetSec,
     documentTimeForAudio,
     isPlayingRef,
     pauseActivePlayback,
@@ -775,7 +777,7 @@ export function useTtsPlayback(input: UseTtsPlaybackInput) {
     cancelPendingSeek,
     invalidatePlaybackRun,
     pauseActivePlayback,
-    seekPlaybackTo,
+    sentenceCue, seekPlaybackTo,
     seekPlaybackToOrdinal,
     syncActivePlaybackToOrdinal,
     togglePlay,

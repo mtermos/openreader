@@ -8,6 +8,7 @@ import {
   indexSegmentsBySource,
   pickSegmentForToken,
   segmentSourceKey,
+  sentenceForToken,
   tokenIndexAtCaret,
 } from '@/lib/client/reader/segment-hit';
 import { normalizePlaybackPlan, playbackPlanToCanonicalSegments } from '@/lib/shared/playback-plan';
@@ -20,6 +21,23 @@ describe('closingPunctuationEnd', () => {
     expect(closingPunctuationEnd('One!Two!', 3)).toBe(4);
     expect(closingPunctuationEnd('One!\u{20000}!', 3)).toBe(4);
     expect(closingPunctuationEnd('end?!', 3)).toBe(5);
+  });
+});
+
+describe('sentenceForToken', () => {
+  const text = 'Dorothy lived in Kansas. Aunt Em was afraid. Toto barked.';
+
+  it('takes only the sentence under the pointer from a recording that holds several', () => {
+    const hit = { startToken: 0, endToken: 9 };
+    expect(sentenceForToken(text, hit, 2)).toEqual({ start: 0, end: 24, startToken: 0, endToken: 3 });
+    expect(sentenceForToken(text, hit, 4)).toEqual({ start: 25, end: 44, startToken: 4, endToken: 7 });
+    expect(sentenceForToken(text, hit, 9)).toEqual({ start: 45, end: 57, startToken: 8, endToken: 9 });
+  });
+
+  it('keeps the segment window, and shares it out when the rendered words differ', () => {
+    expect(sentenceForToken(text, { startToken: 20, endToken: 29 }, 25)).toMatchObject({ start: 25, startToken: 24, endToken: 27 });
+    expect(sentenceForToken(text, { startToken: 0, endToken: 11 }, 11)).toMatchObject({ start: 45, endToken: 11 });
+    expect(sentenceForToken('Toto barked.', { startToken: 3, endToken: 4 }, 4)).toEqual({ start: 0, end: 12, startToken: 3, endToken: 4 });
   });
 });
 

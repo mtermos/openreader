@@ -61,7 +61,7 @@ describe('playback seek ownership', () => {
       activeReaderType: readerType, isPlaying: true, sentences: segments.map((entry) => entry.text),
       advanceRef: { current: null }, isPlayingRef: { current: true }, playbackIntentRef: { current: 0 },
       playbackAnchorRef: { current: null }, playbackPlanReady: true, playbackPlanRef: { current: plan },
-      playbackSegmentsRef: { current: segments }, selectedOrdinalRef: { current: 1 },
+      playbackSegmentsRef: { current: segments }, selectedOrdinalRef: { current: 1 }, spokenOffset: 0,
       cancelPendingSeek: vi.fn(), pauseActivePlayback: vi.fn(), seekPlaybackToOrdinal: vi.fn(),
       syncActivePlaybackToOrdinal: vi.fn(), onExplicitNavigation: vi.fn(), selectPlaybackSegment: vi.fn(), setCurrDocPage: vi.fn(),
       setIsPlaying: vi.fn(), setIsProcessing: vi.fn(), setPlaybackAnchor: vi.fn(),
@@ -142,7 +142,7 @@ describe('playback seek ownership', () => {
       activeReaderType: 'html', isPlaying: true, sentences: segments.map((segment) => segment.text),
       advanceRef: { current: null }, isPlayingRef: { current: true }, playbackIntentRef: { current: 0 },
       playbackAnchorRef: { current: null }, playbackPlanReady: true, playbackPlanRef: { current: null },
-      playbackSegmentsRef: { current: segments }, selectedOrdinalRef,
+      playbackSegmentsRef: { current: segments }, selectedOrdinalRef, spokenOffset: 0,
       cancelPendingSeek: vi.fn(), pauseActivePlayback: vi.fn(), seekPlaybackToOrdinal: seek,
       syncActivePlaybackToOrdinal: vi.fn(), onExplicitNavigation: vi.fn(), selectPlaybackSegment: vi.fn(), setCurrDocPage: vi.fn(),
       setIsPlaying: vi.fn(), setIsProcessing: vi.fn(), setPlaybackAnchor: vi.fn(),
@@ -161,8 +161,67 @@ describe('playback seek ownership', () => {
     expect(input.setIsPlaying).not.toHaveBeenCalled();
     selectedOrdinalRef.current = 2;
     await act(async () => { navigation.repeatSentence(); });
-    expect(seek).toHaveBeenLastCalledWith(2);
+    expect(seek).toHaveBeenLastCalledWith(2, { start: 0, length: segments[2].text.length });
     expect(input.setIsPlaying).not.toHaveBeenCalled();
+  });
+
+  test('next, previous and repeat move by sentence inside one recording', async () => {
+    const segments = planCanonicalTtsSegments([
+      { sourceKey: 'one', text: 'One here. Two here. Three here.', locator: { readerType: 'html', location: '1' } },
+      { sourceKey: 'two', text: 'Four here.', locator: { readerType: 'html', location: '2' } },
+    ], { readerType: 'html', enforceSourceBoundaries: true }).segments;
+    expect(segments).toHaveLength(2);
+    const selectedOrdinalRef = { current: 0 as number | null };
+    const seek = vi.fn((ordinal: number, sentence?: { start: number; length: number }) => {
+      selectedOrdinalRef.current = ordinal;
+      return sentence !== undefined;
+    });
+    const input = {
+      sentences: segments.map((segment) => segment.text), isPlaying: true,
+      playbackSegmentsRef: { current: segments }, selectedOrdinalRef, spokenOffset: 0, seekPlaybackToOrdinal: seek,
+      onExplicitNavigation: vi.fn(), advanceRef: { current: null }, isPlayingRef: { current: true }, playbackIntentRef: { current: 0 },
+    } as unknown as Parameters<typeof useTtsDocumentNavigation>[0];
+    let navigation!: ReturnType<typeof useTtsDocumentNavigation>;
+    function Probe() { navigation = useTtsDocumentNavigation(input); return null; }
+    await act(async () => root.render(createElement(Probe)));
+    await act(async () => {
+      navigation.skipForward(); navigation.skipForward(); navigation.repeatSentence();
+      navigation.skipForward(); navigation.skipBackward(); navigation.skipBackward();
+    });
+    expect(seek.mock.calls.map(([ordinal, sentence]) => [ordinal, sentence!.start])).toEqual([
+      [0, 10], [0, 20], [0, 20], [1, 0], [0, 20], [0, 10],
+    ]);
+  });
+
+  test('a sentence chosen before its recording exists starts there once it is ready', async () => {
+    const f = await fixture();
+    f.input.playbackSeekLayout = layout(false);
+    await f.render();
+    await act(async () => { f.controller.seekPlaybackToOrdinal(1, { start: 10, length: 40 }); });
+    expect(f.controller.sentenceCue).toEqual({ ordinal: 1, start: 10, length: 40 });
+    expect(f.input.setAudioDocumentTime).not.toHaveBeenCalled();
+    const ready = layout();
+    ready.segments[1].alignment = { sentence: 's', words: [
+      { text: 'One', startSec: 0, endSec: 1, charStart: 0, charEnd: 3 },
+      { text: 'Two', startSec: 7, endSec: 8, charStart: 10, charEnd: 13 },
+    ] } as unknown as typeof ready.segments[1]['alignment'];
+    f.input.playbackSeekLayout = ready;
+    await f.render();
+    expect(vi.mocked(f.input.setAudioDocumentTime).mock.calls[0].slice(1, 4)).toEqual([27, 1, 20]);
+    expect(f.input.projectPlaybackTime).toHaveBeenLastCalledWith(27);
+    expect(f.controller.sentenceCue).toBeNull();
+  });
+
+  test('a sentence chosen while idle waits for Play, and scrubbing forgets it', async () => {
+    const f = await fixture();
+    f.input.playbackActiveRef.current = false;
+    f.input.isPlayingRef.current = false;
+    await act(async () => { f.controller.seekPlaybackToOrdinal(1, { start: 10, length: 40 }); });
+    expect(f.controller.hasPendingSeek()).toBe(false);
+    expect(f.controller.getSentenceCueOffsetSec(1, layout())).toBeCloseTo(5.25);
+    expect(f.controller.getSentenceCueOffsetSec(2, layout())).toBeNull();
+    await act(async () => f.controller.seekPlaybackTo(45));
+    expect(f.controller.sentenceCue).toBeNull();
   });
 
   test('idle scrubbing selects an ungenerated target without creating a media wait', async () => {

@@ -29,6 +29,8 @@ import {
   normalizeHighlightToken,
   type AlignmentCharSpan,
 } from '@/lib/client/highlight-token-alignment';
+import { locateSentence } from '@/lib/client/reader/locate-sentence';
+import { withPunctuation } from '@/lib/client/reader/segment-hit';
 import {
   normalizeMappedChars,
   type MappedChar,
@@ -50,6 +52,8 @@ interface CharPosition {
   offset: number;
 }
 
+let regionWraps: HTMLSpanElement[] = [];
+/** The spoken sentence, inside the region when the segment holds others too. */
 let sentenceWraps: HTMLSpanElement[] = [];
 let wordWraps: HTMLSpanElement[] = [];
 
@@ -108,6 +112,8 @@ export function clearHtmlSentenceHighlight(): void {
   clearHtmlWordHighlight();
   for (const span of sentenceWraps) unwrap(span);
   sentenceWraps = [];
+  for (const span of regionWraps) unwrap(span);
+  regionWraps = [];
   // A sentence clear also invalidates the word-mapping cache; the new
   // sentence will get its own state when highlightHtmlSentence runs again.
   sentenceState = null;
@@ -167,8 +173,18 @@ function collectDomTokens(
   return tokens;
 }
 
+/** Marks touching the segment's first and last word are part of it. */
+function includeOuterPunctuation(tokens: DomToken[], start: number, end: number): DomToken[] {
+  const widened = tokens.slice(start, end + 1).map((token) => ({ ...token }));
+  const first = widened[0];
+  const last = widened[widened.length - 1];
+  first.startOffset = withPunctuation(first.textNode.data, first.startOffset, first.endOffset).start;
+  last.endOffset = withPunctuation(last.textNode.data, last.startOffset, last.endOffset).end;
+  return widened;
+}
+
 /**
- * Walk inside the current sentence wrap spans and build a normalized char→DOM
+ * Walk inside the current segment region and build a normalized char→DOM
  * map. Every surviving character of the normalized text remembers the exact
  * Text node + offset it came from, so an aligned word's char span maps straight
  * to a DOM range. Normalization matches `preprocessSentenceForAudio` (the
@@ -302,6 +318,8 @@ function wrapCharRange(chars: CharPosition[], start: number, end: number, classN
  * (its block and the one it may continue into); the sentence is matched there
  * first so a long document is not searched end to end and a repeated sentence
  * resolves to the right occurrence. The whole container is the fallback.
+ * `spoken` is the stretch of the segment to paint and scroll to; without it
+ * that is the whole segment.
  */
 export function highlightHtmlSentence(
   container: HTMLElement | null | undefined,
@@ -309,6 +327,7 @@ export function highlightHtmlSentence(
   language?: string,
   scope: readonly HTMLElement[] = [],
   paintSentence = true,
+  spoken: { start: number; end: number } | null = null,
 ): boolean {
   clearHtmlSentenceHighlight();
   if (!container || !sentence?.trim()) return false;
@@ -326,13 +345,22 @@ export function highlightHtmlSentence(
   if (!win) return false;
 
   // Region wrappers own stable word mapping and follow independently of paint.
-  sentenceWraps = wrapTokenRange(domTokens, win.start, win.end, paintSentence ? HTML_SENTENCE_CLASS : '');
-  if (!sentenceWraps.length) return false;
-  for (const span of sentenceWraps) span.setAttribute(HTML_SEGMENT_REGION_ATTRIBUTE, '');
+  const paintClass = paintSentence ? HTML_SENTENCE_CLASS : '';
+  const regionTokens = includeOuterPunctuation(domTokens, win.start, win.end);
+  regionWraps = wrapTokenRange(regionTokens, 0, regionTokens.length - 1, '');
+  if (!regionWraps.length) return false;
+  for (const span of regionWraps) span.setAttribute(HTML_SEGMENT_REGION_ATTRIBUTE, '');
 
-  // Capture the normalized char→DOM map AFTER the sentence wrap is in place so
+  const region = collectWrapCharMap(regionWraps);
+  const painted = spoken ? locateSentence(sentence, spoken, region.text, language) : null;
+  if (painted && painted.end - painted.start < region.text.trim().length) {
+    sentenceWraps = wrapCharRange(region.chars, painted.start, painted.end, paintClass);
+  }
+  if (!sentenceWraps.length) for (const span of regionWraps) span.className = paintClass;
+
+  // Capture the normalized char→DOM map AFTER every wrap is in place so
   // we can resolve individual word offsets without re-walking the doc.
-  const { chars, text } = collectWrapCharMap(sentenceWraps);
+  const { chars, text } = sentenceWraps.length ? collectWrapCharMap(regionWraps) : region;
   sentenceState = {
     sentence,
     chars,
@@ -357,7 +385,7 @@ export function highlightHtmlWord(
   if (!container || !alignment) return false;
   if (wordIndex === null || wordIndex === undefined || wordIndex < 0) return false;
   if (!sentenceState || !sentenceState.chars.length) return false;
-  if (!sentenceWraps.length) return false;
+  if (!regionWraps.length) return false;
 
   const words = alignment.words || [];
   if (!words.length || wordIndex >= words.length) return false;
@@ -388,8 +416,8 @@ export function highlightHtmlWord(
  * Cheap idempotent — call after highlightHtmlSentence.
  */
 export function scrollSentenceIntoView(container: HTMLElement | null | undefined): void {
-  if (!container || !sentenceWraps.length) return;
-  const first = sentenceWraps[0];
+  const first = sentenceWraps[0] ?? regionWraps[0];
+  if (!container || !first) return;
   const containerRect = container.getBoundingClientRect();
   const rect = first.getBoundingClientRect();
   const above = rect.top < containerRect.top + 40;

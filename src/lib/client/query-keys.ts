@@ -12,6 +12,9 @@ export const queryKeys = {
     ['reader-document-source', sessionId, documentId, contentVersion] as const
   ),
   languageEditions: (sessionId: string, documentId: string) => ['language-editions', sessionId, documentId] as const,
+  translatedCopyText: (sessionId: string, documentId: string, copyId: string) => (
+    ['translated-copy-text', sessionId, documentId, copyId] as const
+  ),
   documentBookmarks: (sessionId: string, documentId: string) => ['document-bookmarks', sessionId, documentId] as const,
   libraryDocuments: (sessionId: string) => ['documents', sessionId, 'library'] as const,
   preferences: (sessionId: string) => ['preferences', sessionId] as const,

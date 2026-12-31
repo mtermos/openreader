@@ -3,11 +3,10 @@ import {
   paragraphCanReplay,
   paragraphEndCrossed,
   paragraphSentences,
-  paragraphTranslationText,
   speakableChunks,
   timeInsideParagraph,
 } from '@/lib/client/tts/paragraph-replay';
-import type { SentenceTranslation } from '@/lib/shared/sentence-translation';
+import { savedParagraphTranslation, type SentenceTranslation } from '@/lib/shared/sentence-translation';
 
 const documentId = 'a'.repeat(64);
 const sentences = [
@@ -33,9 +32,11 @@ describe('paragraph replay', () => {
     expect(paragraphSentences(sentences, 1).map((sentence) => sentence.ordinal)).toEqual([0, 1]);
     expect(paragraphSentences([{ ...sentences[0], ownerSourceKey: '' }], 0)).toHaveLength(1);
     const translations = [saved('Première phrase. Deuxième phrase.', 'First sentence. Second sentence.')];
-    expect(paragraphTranslationText(sentences.slice(0, 2), translations, documentId, 'en')).toBe('First sentence. Second sentence.');
-    expect(paragraphTranslationText(sentences.slice(0, 2), [saved('Première phrase.', 'First.'), saved('Deuxième phrase.', 'Second.')], documentId, 'en')).toBe('First. Second.');
-    expect(paragraphTranslationText(sentences.slice(0, 2), [saved('Première phrase.', 'First.')], documentId, 'en')).toBeNull();
+    expect(savedParagraphTranslation(translations, documentId, 'en', sentences.slice(0, 2))).toBe('First sentence. Second sentence.');
+    expect(savedParagraphTranslation([saved('Première phrase.', 'First.'), saved('Deuxième phrase.', 'Second.')], documentId, 'en', sentences.slice(0, 2))).toBe('First. Second.');
+    expect(savedParagraphTranslation([saved('Première phrase.', 'First.')], documentId, 'en', sentences.slice(0, 2))).toBeNull();
+    // One recording may hold both sentences, each translated on its own.
+    expect(savedParagraphTranslation([saved('Première phrase.', 'First.'), saved('Deuxième phrase.', 'Second.')], documentId, 'en', [{ text: 'Première phrase. Deuxième phrase.' }])).toBe('First. Second.');
   });
 
   test('the source paragraph ends on a short step, and a seek does not', () => {

@@ -23,6 +23,8 @@ import { ReaderNavigationSidebars, isReaderNavigationPanel, type ReaderNavigatio
 import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
 import { ReadingProgress } from '@/components/reader/ReaderNavigator';
 import { ContinueInFolder } from '@/components/reader/ContinueInFolder';
+import { SplitLayout } from '@/components/reader/SplitLayout';
+import { useSplitReading } from '@/contexts/SplitReadingContext';
 import { StudyWordList } from '@/components/reader/StudyWordList';
 
 export default function HTMLPage() {
@@ -60,11 +62,14 @@ function HtmlReader({
     payload.settings,
   );
   const language = documentSettings.language ?? 'auto';
+  const { open: splitOpen } = useSplitReading();
   const [activeSidebar, setActiveSidebar] = useState<null | 'settings' | 'audiobook' | 'voice' | ReaderNavigationPanel>(null);
   const { sentenceBookmark } = useDocumentBookmarks(routeDocumentId);
   const [containerHeight, setContainerHeight] = useState<string>('auto');
   const [padPct, setPadPct] = useState<number>(50); // 0..100 (50 = 50% default width)
   const [maxPadPx, setMaxPadPx] = useState<number>(0);
+  // Beside its translation the text has half the width already.
+  const sidePaddingPx = splitOpen ? 0 : Math.round(maxPadPx * ((100 - padPct) / 100));
 
   // Compute available height = viewport - (header height + tts bar height)
   useEffect(() => {
@@ -135,7 +140,7 @@ function HtmlReader({
             tabIndex={-1}
             className={rendererReady ? 'min-h-0 w-full flex-1' : 'min-h-0 w-full flex-1 opacity-0 pointer-events-none'}
             aria-hidden={!rendererReady}
-            style={{ paddingLeft: `${Math.round(maxPadPx * ((100 - padPct) / 100))}px`, paddingRight: `${Math.round(maxPadPx * ((100 - padPct) / 100))}px` }}
+            style={{ paddingLeft: `${sidePaddingPx}px`, paddingRight: `${sidePaddingPx}px` }}
           >
             {currDocData ? (
               <StudyWordList
@@ -143,13 +148,15 @@ function HtmlReader({
                 documentLanguage={language !== 'auto' ? language : payload.document.language}
               />
             ) : null}
-            <HTMLViewer
-              className="h-full"
-              blocks={blocks}
-              format={isTxt ? 'text' : 'markdown'}
-              onReady={onReady}
-              onError={onError}
-            />
+            <SplitLayout documentId={routeDocumentId}>
+              <HTMLViewer
+                className="h-full"
+                blocks={blocks}
+                format={isTxt ? 'text' : 'markdown'}
+                onReady={onReady}
+                onError={onError}
+              />
+            </SplitLayout>
           </div>
         ) : null}
       </div>

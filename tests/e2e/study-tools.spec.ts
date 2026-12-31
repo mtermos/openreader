@@ -48,14 +48,10 @@ test('reader keeps every study tool in one menu and one panel at a time', async 
   await expect(board.getByRole('status')).toHaveText('In order.');
 
   // Opening another panel replaces the board instead of stacking under it.
-  await chooseStudyTool(page, 'Side by side');
-  await expect(controls.getByRole('group', { name: 'Side by side', exact: true })).toBeVisible();
-  await expect(board).toHaveCount(0);
-
   await chooseStudyTool(page, 'Pair another edition');
   const pairing = controls.getByRole('group', { name: 'Pair another edition', exact: true });
   await expect(pairing.getByText('No other book in the library yet.', { exact: true })).toBeVisible();
-  await expect(controls.getByRole('group', { name: 'Side by side', exact: true })).toHaveCount(0);
+  await expect(board).toHaveCount(0);
   await pairing.getByRole('button', { name: 'Close: Pair another edition', exact: true }).click();
   await expect(pairing).toHaveCount(0);
 
@@ -79,6 +75,70 @@ test('reader keeps every study tool in one menu and one panel at a time', async 
   expect(study!.y + study!.height).toBeLessThanOrEqual(play!.y);
   const overflows = await controls.evaluate((element) => element.scrollWidth > element.clientWidth);
   expect(overflows).toBe(false);
+});
+
+test('reader reads a French book beside its Arabic translation, one sentence at a time', async ({ page }) => {
+  test.setTimeout(60_000);
+  // The built-in translator is a large download; its answers are not what this journey is about.
+  await page.route('**/api/translate', async (route) => {
+    const { text, target } = route.request().postDataJSON() as { text: string; target: string };
+    await route.fulfill({ json: { translation: `${target} ${text}` } });
+  });
+  await openFrenchSample(page);
+  await chooseStudyTool(page, 'Side by side');
+
+  const split = page.getByRole('region', { name: 'Side by side', exact: true });
+  const translation = split.getByRole('region', { name: 'Translation', exact: true });
+  const sentences = translation.getByRole('button');
+  await expect(sentences).toHaveCount(3);
+  await expect(sentences.first()).toHaveText(`en ${FIRST_SENTENCE}`);
+
+  // Every other language is offered, whichever one is being studied.
+  await page.getByRole('button', { name: 'Translation: English', exact: true }).click();
+  const languages = page.getByRole('radiogroup', { name: 'To', exact: true });
+  await expect(languages.getByRole('radio')).toHaveText(['English', 'العربية']);
+  await languages.getByRole('radio', { name: 'العربية', exact: true }).click();
+  await expect(sentences.first()).toHaveText(`ar ${FIRST_SENTENCE}`);
+
+  // One recording holds all three sentences; only the one about to be spoken is lit, on both sides.
+  await expect(page.locator('.openreader-html-highlight-sentence')).toHaveText(FIRST_SENTENCE);
+  await expect(translation.locator('[aria-current="true"]')).toHaveText(`ar ${FIRST_SENTENCE}`);
+
+  // The two texts start at the same height.
+  const [book, beside] = await Promise.all([page.getByRole('region', { name: 'Document text', exact: true }).boundingBox(), translation.boundingBox()]);
+  expect(beside!.y).toBe(book!.y);
+
+  const painted = (name: string) => page.evaluate((key) => {
+    const { highlights } = CSS as unknown as { highlights: Map<string, Iterable<Range>> };
+    return Array.from(highlights.get(key) ?? []).map((range) => range.toString()).join('');
+  }, name);
+  await sentences.nth(1).hover();
+  await expect(sentences.nth(1)).toHaveAttribute('data-lit', '');
+  await expect.poll(() => painted('openreader-split-pair')).toMatch(/^C’est là .*\.$/);
+
+  // Pointing at the book takes one sentence too, on the space between two words as on a word. A click moves there.
+  const gap = await page.getByText(/La vieille maison se trouvait au bout du chemin/).first().evaluate((element) => {
+    const walker = document.createTreeWalker(element.closest('p') ?? element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent!.indexOf(' grande partie');
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      const box = range.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }
+    throw new Error('The second sentence is not on the page');
+  });
+  await page.mouse.move(gap.x, gap.y);
+  await expect.poll(() => painted('openreader-seek-hover')).toMatch(/^C’est là .*\.$/);
+  await expect(sentences.nth(1)).toHaveAttribute('data-lit', '');
+  await page.mouse.click(gap.x, gap.y);
+  await expect(page.locator('.openreader-html-highlight-sentence')).toHaveText(/^C’est là .*\.$/);
+  await expect(translation.locator('[aria-current="true"]')).toHaveText(/^ar C’est là .*\.$/);
+
+  await page.getByRole('button', { name: 'Close: Side by side', exact: true }).click();
+  await expect(split).toHaveCount(0);
 });
 
 test('reader saves a spoken word and the word bank reviews, filters and downloads it', async ({ page }) => {

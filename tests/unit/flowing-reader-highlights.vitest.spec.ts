@@ -134,6 +134,26 @@ describe('HTML region mapping and independent paint', () => {
   });
 });
 
+describe('the spoken sentence of a longer segment', () => {
+  const text = 'The quick brown fox Next sentence';
+  const painted = () => Array.from(container.querySelectorAll(`.${HTML_SENTENCE_CLASS}`), (span) => span.textContent).join('').replace(/\s/gu, '');
+
+  test('only it is painted, while words of the whole segment stay mapped', () => {
+    const words = ['The', 'quick', 'brown', 'fox', 'Next', 'sentence'].map((word, index) => ({ text: word, startSec: index, endSec: index + 1 }));
+    expect(highlightHtmlSentence(container, text, 'en', [], true, { start: 0, end: 19 })).toBe(true);
+    expect(painted()).toBe('Thequickbrownfox');
+    expect(highlightHtmlSentence(container, text, 'en', [], true, { start: 20, end: 33 })).toBe(true);
+    expect(painted()).toBe('Nextsentence');
+    for (const [index, { text: word }] of words.entries()) {
+      expect(highlightHtmlWord(container, { sentenceIndex: 0, sentence: text, words }, index)).toBe(true);
+      expect(Array.from(container.querySelectorAll(`.${HTML_WORD_CLASS}`), (span) => span.textContent).join('')).toBe(word);
+    }
+    clearHtmlSentenceHighlight();
+    expect(container.querySelector('span')).toBeNull();
+    expect(container.textContent).toBe('The quick brown foxNext sentence');
+  });
+});
+
 describe('flowing text reader preferences', () => {
   test('preserves the current word through preference toggles and a block remount', async () => {
     const onReady = vi.fn();
@@ -201,7 +221,7 @@ describe('EPUB independent highlight layers', () => {
         return null;
       }
       await act(async () => root.render(createElement(Probe)));
-      expect(highlights.highlightSegment(segment)).toBe(true);
+      expect(highlights.highlightSegment(segment, null)).toBe(true);
       highlights.highlightWordIndex(alignment, 1, segment);
       const names = epub.paint.mock.calls.map((args) => (args as unknown[])[1]);
       expect(names.includes('openreader-epub-segment')).toBe(epubHighlightEnabled);
@@ -218,7 +238,7 @@ describe('EPUB independent highlight layers', () => {
     }
     await act(async () => root.render(createElement(Probe)));
     epub.resolve.mockReturnValue(null);
-    expect(highlights.highlightSegment(segment)).toBe(false);
+    expect(highlights.highlightSegment(segment, null)).toBe(false);
   });
 
   test('disabling segment paint preserves the active word layer', async () => {
@@ -234,11 +254,11 @@ describe('EPUB independent highlight layers', () => {
       return null;
     }
     await act(async () => root.render(createElement(Probe, { segmentEnabled: true })));
-    highlights.highlightSegment(segment);
+    highlights.highlightSegment(segment, null);
     highlights.highlightWordIndex(alignment, 1, segment);
     epub.clear.mockClear();
     await act(async () => root.render(createElement(Probe, { segmentEnabled: false })));
-    expect(highlights.highlightSegment(segment)).toBe(true);
+    expect(highlights.highlightSegment(segment, null)).toBe(true);
     expect(epub.clear.mock.calls.map((args) => (args as unknown[])[1]))
       .not.toContain('openreader-epub-word');
     highlights.highlightWordIndex(alignment, 2, segment);

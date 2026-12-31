@@ -38,19 +38,19 @@ test('added pauses keep Automatic defaults and independent book inheritance', as
   });
   try {
     await page.goto('/app/settings?section=api');
-    const between = page.getByRole('button', { name: 'Between segments', exact: true });
+    const between = page.getByRole('button', { name: 'Between recordings', exact: true });
     await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute('aria-expanded', 'false');
     await expect(between).toBeHidden();
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(between).toContainText('Automatic (0 ms)');
-    await expectInlineSetting(page, 'Between segments');
-    await savedByChoosing(page, () => choose(page, 'Between segments', 'Custom…'));
-    const pauseSlider = page.getByRole('slider', { name: 'Adjust between segments', exact: true });
+    await expectInlineSetting(page, 'Between recordings');
+    await savedByChoosing(page, () => choose(page, 'Between recordings', 'Custom…'));
+    const pauseSlider = page.getByRole('slider', { name: 'Adjust between recordings', exact: true });
     await expect(pauseSlider).toBeVisible();
     await pauseSlider.focus();
     await savedByChoosing(page, () => page.keyboard.press('ArrowRight'));
     await expect(between).toHaveText('50 ms');
-    await savedByChoosing(page, () => choose(page, 'Between segments', '500 ms'));
+    await savedByChoosing(page, () => choose(page, 'Between recordings', '500 ms'));
     await expect(pauseSlider).toHaveCount(0);
     await page.reload();
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
@@ -76,7 +76,7 @@ test('added pauses keep Automatic defaults and independent book inheritance', as
     await page.getByRole('button', { name: 'Open settings', exact: true }).click();
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(between).toContainText('500 ms');
-    await choose(page, 'Between segments', '0 ms');
+    await choose(page, 'Between recordings', '0 ms');
     await page.getByRole('region', { name: 'Unsaved changes', exact: true }).getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Unsaved changes', exact: true })).toBeVisible();
@@ -99,22 +99,22 @@ test('added pauses keep Automatic defaults and independent book inheritance', as
     await choose(page, 'Between pieces', 'Automatic (0 ms)');
     await saveBook(page);
     await expect(page.getByRole('button', { name: 'Use app default for between pieces', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Use app default for between segments', exact: true }).click();
+    await page.getByRole('button', { name: 'Use app default for between recordings', exact: true }).click();
     await expect(between).toContainText('500 ms');
     await saveBook(page);
     await expect(between).toContainText('500 ms');
     await expect(page.getByRole('button', { name: 'Between pieces', exact: true })).toContainText('Automatic (0 ms)');
-    await expect(page.getByRole('button', { name: 'Use app default for between segments', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Use app default for between recordings', exact: true })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Document text', exact: true })).toHaveText(originalText, { useInnerText: true });
     await expect(page.getByRole('slider', { name: 'Playback position', exact: true })).toHaveValue(originalPosition);
     await page.getByRole('heading', { name: 'Added pauses', exact: true }).scrollIntoViewIfNeeded();
     await expectInlineSetting(page, 'Piece length');
     await expectInlineSetting(page, 'Between pieces');
-    await expectInlineSetting(page, 'Between segments');
+    await expectInlineSetting(page, 'Between recordings');
     await page.screenshot({ path: test.info().outputPath('voice-customization-web.png') });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('heading', { name: 'Added pauses', exact: true }).scrollIntoViewIfNeeded();
-    for (const label of ['Piece length', 'Between pieces', 'Between segments']) {
+    for (const label of ['Piece length', 'Between pieces', 'Between recordings']) {
       await expectInlineSetting(page, label);
       expect(await page.getByRole('button', { name: label, exact: true }).evaluate(button => {
         const value = button.firstElementChild!;

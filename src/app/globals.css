@@ -569,6 +569,11 @@ html:has(dialog[open]) {
   margin-block: var(--reader-paragraph-spacing);
 }
 
+/* The translation beside the book, spaced as the plain-text reader spaces paragraphs. */
+.split-paragraph {
+  margin-block: var(--reader-paragraph-spacing);
+}
+
 /* Static prism gradient divider (no animation) */
 .prism-divider {
   width: 100%;

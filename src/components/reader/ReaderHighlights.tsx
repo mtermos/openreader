@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useTTS } from '@/contexts/TTSContext';
+import { useTTS, useTTSHighlight } from '@/contexts/TTSContext';
 import { useReaderAppearance } from '@/contexts/ReaderAppearanceContext';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
@@ -92,6 +92,7 @@ export function ReaderHighlightsProvider({
 }) {
   const { highlights, highlightRange, unhighlightRange } = useDocumentBookmarks(documentId);
   const { currentSentenceOrdinal, isPlaying, playbackSegments, resolvedLanguage, skipToOrdinal, togglePlay } = useTTS();
+  const { spokenSentence } = useTTSHighlight();
   const { playbackShortcuts, studyLanguages } = useConfig();
   const appearance = useReaderAppearance().highlights;
   const declarations = `background-color: ${highlightBackground(appearance, 'mark')};`;
@@ -143,14 +144,15 @@ export function ReaderHighlightsProvider({
     setSelection(null);
   }, [highlightRange, unhighlightRange, playbackSegments]);
 
+  const currentPassage = useMemo<HighlightRange | null>(() => currentSentenceOrdinal === null ? null : {
+    start: currentSentenceOrdinal, end: currentSentenceOrdinal,
+    startOffset: spokenSentence?.start, endOffset: spokenSentence?.end,
+  }, [currentSentenceOrdinal, spokenSentence]);
   const toggleCurrentSentence = useCallback(() => {
-    if (currentSentenceOrdinal === null) return;
-    if (coveringOf({ start: currentSentenceOrdinal, end: currentSentenceOrdinal }).covered) {
-      unhighlightRange(currentSentenceOrdinal, currentSentenceOrdinal);
-    } else {
-      highlightRange(currentSentenceOrdinal, currentSentenceOrdinal);
-    }
-  }, [currentSentenceOrdinal, highlightRange, coveringOf, unhighlightRange]);
+    if (!currentPassage) return;
+    const { start, end, startOffset, endOffset } = currentPassage;
+    (coveringOf(currentPassage).covered ? unhighlightRange : highlightRange)(start, end, startOffset, endOffset);
+  }, [currentPassage, highlightRange, coveringOf, unhighlightRange]);
 
   // The live selection, not the settled one: H, or a press on the button, can
   // come before a drag has settled, and must take what is selected right now.
@@ -172,16 +174,15 @@ export function ReaderHighlightsProvider({
     onHighlight: onHighlightKey,
   });
 
-  const currentHighlighted = useMemo(() => currentSentenceOrdinal !== null && coveringOf({ start: currentSentenceOrdinal, end: currentSentenceOrdinal }).covered,
-    [currentSentenceOrdinal, coveringOf]);
+  const currentHighlighted = useMemo(() => currentPassage !== null && coveringOf(currentPassage).covered, [currentPassage, coveringOf]);
   const value = useMemo(
     () => (enabled ? { highlights, declarations, selectionSink, onSentenceRest, toggleCurrentSentence, currentHighlighted, canHighlightCurrent: currentSentenceOrdinal !== null, unavailableIds, reportUnavailable } : NO_HIGHLIGHTS),
     [declarations, enabled, highlights, selectionSink, onSentenceRest, toggleCurrentSentence, currentHighlighted, currentSentenceOrdinal, unavailableIds, reportUnavailable],
   );
 
-  const readFrom = (ordinal: number) => {
+  const readFrom = ({ start, startOffset }: HighlightRange) => {
     setRest(null);
-    if (skipToOrdinal(ordinal) && !isPlaying) togglePlay();
+    if (skipToOrdinal(start, startOffset) && !isPlaying) togglePlay();
   };
   const translate = (passage: ReaderSelection, target: WordBankLanguage) => {
     const text = highlightText(playbackSegments, translationRange(playbackSegments, passage));
@@ -200,7 +201,7 @@ export function ReaderHighlightsProvider({
   );
   const shownSelection = selection?.plan === playbackSegments && !samePassage(selection, translating?.selection) ? selection : null;
   const resting: ReaderSelection | null = rest && !selection
-    ? { start: rest.ordinal, end: rest.ordinal, rect: rest.bounds, clear: () => {} }
+    ? { start: rest.ordinal, end: rest.ordinal, startOffset: rest.sentence.start, endOffset: rest.sentence.end, rect: rest.bounds, clear: () => {} }
     : null;
 
   return (
@@ -214,7 +215,7 @@ export function ReaderHighlightsProvider({
           onRead={() => {
             const live = liveSelection() ?? shownSelection;
             live.clear();
-            readFrom(live.start);
+            readFrom(live);
           }}
           onTranslate={(target) => translate(liveSelection() ?? shownSelection, target)}
           onDismiss={() => shownSelection.clear()}
@@ -237,7 +238,7 @@ export function ReaderHighlightsProvider({
           bounds={resting.rect}
           x={rest.x}
           targets={targetsFor(resting)}
-          onRead={() => readFrom(rest.ordinal)}
+          onRead={() => readFrom(resting)}
           onTranslate={(target) => translate(resting, target)}
           onDismiss={() => setRest(null)}
           onPointerEnter={keepRest}

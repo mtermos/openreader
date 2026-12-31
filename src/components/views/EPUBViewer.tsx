@@ -6,6 +6,7 @@ import type { Book, Contents, NavItem, Rendition } from 'epubjs';
 import { useTTS, useTTSHighlight } from '@/contexts/TTSContext';
 import { useEPUBTheme } from '@/hooks/epub/useEPUBTheme';
 import { useEpubSavedHighlights } from '@/hooks/epub/useEpubSavedHighlights';
+import { useEpubSplitSurface } from '@/hooks/epub/useEpubSplitSurface';
 import { useEpubTapToSeek } from '@/hooks/epub/useEpubTapToSeek';
 import { useReaderAppearance } from '@/contexts/ReaderAppearanceContext';
 import { useEPUBResize } from '@/hooks/epub/useEPUBResize';
@@ -178,7 +179,8 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
   const {
     currentSegment,
     currentSentenceAlignment,
-    currentWordIndex
+    currentWordIndex,
+    spokenSentence,
   } = useTTSHighlight();
   const { presentation: { epubTheme, highlightWords: epubWordHighlightEnabled } } = useReaderAppearance();
   const [activeRendition, setActiveRendition] = useState<Rendition>();
@@ -191,7 +193,8 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
     void refreshRenderedPlacement({ preservePlaybackCursor: true });
   }, readerLanguageIsArabic(resolvedLanguage) ? 'rtl' : 'ltr');
   useEpubSavedHighlights({ renderedTextMapsRef, renderedTextRevision });
-  useEpubTapToSeek({ rendition: activeRendition, renderedTextMapsRef });
+  const splitPoint = useEpubSplitSurface({ rendition: activeRendition, renderedTextMapsRef, renderedTextRevision, handleLocationChanged });
+  useEpubTapToSeek({ rendition: activeRendition, renderedTextMapsRef, onPoint: splitPoint });
   const containerRef = useRef<HTMLDivElement>(null);
   const { isResizing, setIsResizing, dimensions } = useEPUBResize(containerRef);
 
@@ -253,7 +256,7 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
   useLayoutEffect(() => {
     if (!isPlaybackReady) return;
     if (currentSegment) {
-      if (!highlightSegment(currentSegment) && followingNarration) {
+      if (!highlightSegment(currentSegment, spokenSentence) && followingNarration) {
         onError?.(new Error('The selected worker-plan segment did not map to the rendered EPUB.'));
         return;
       }
@@ -263,6 +266,7 @@ export function EPUBViewer({ className = '', epubState, onReady, onError }: EPUB
     onReady?.();
   }, [
     currentSegment,
+    spokenSentence,
     followingNarration,
     renderedTextRevision,
     highlightSegment,

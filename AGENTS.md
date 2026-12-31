@@ -166,8 +166,8 @@ Current Playwright policy:
   one playback journey runs per browser.
 - True playback cases do not run in GitHub CI because CI lacks the external TTS
   service; ordinary browser journeys still run there.
-- As of 2026-12-28 the expected clean result is 2216 passing Vitest tests (4 skipped).
-  Playwright lists 136 tests: on Windows 128 pass and 8 skip (six because its
+- As of 2026-12-30 the expected clean result is 2249 passing Vitest tests (4 skipped).
+  Playwright lists 138 tests: on Windows 130 pass and 8 skip (six because its
   WebKit has no audio, two because only Chromium loads the browser extension).
   Each test gets an owner of its own (`knowledge-docs/BROWSER_TESTING.md`).
   Treat counts as a checkpoint, not a rule preventing legitimate new coverage.

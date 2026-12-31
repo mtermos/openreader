@@ -27,7 +27,7 @@ test('reader defaults inherit independently and speech saves preserve book displ
   await save(page);
   await page.getByRole('button', { name: 'Model & Voice', exact: true }).click();
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await savedByChoosing(page, () => choose(page, 'Max segment length', '600 characters'));
+  await savedByChoosing(page, () => choose(page, 'Recording length', '600 characters'));
   await page.getByRole('button', { name: 'PDF block kinds', exact: true }).click();
   await savedByChoosing(page, () => page.getByRole('switch', { name: 'Header', exact: true }).click());
 
@@ -45,8 +45,8 @@ test('reader defaults inherit independently and speech saves preserve book displ
   await segment.click();
   await save(page);
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Max segment length', exact: true })).toHaveText('600 characters');
-  await choose(page, 'Max segment length', '300 characters');
+  await expect(page.getByRole('button', { name: 'Recording length', exact: true })).toHaveText('600 characters');
+  await choose(page, 'Recording length', '300 characters');
   await save(page, true);
   await expect(page.getByRole('switch', { name: 'Show block overlay', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -65,11 +65,11 @@ test('reader defaults inherit independently and speech saves preserve book displ
   await expect(segment).toBeChecked();
   await expect(page.getByRole('button', { name: 'Page mode', exact: true })).toHaveText('Two pages');
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Max segment length', exact: true })).toHaveText('300 characters');
-  await page.getByRole('button', { name: 'Use app default for max segment length', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Max segment length', exact: true })).toHaveText('600 characters');
+  await expect(page.getByRole('button', { name: 'Recording length', exact: true })).toHaveText('300 characters');
+  await page.getByRole('button', { name: 'Use app default for recording length', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Recording length', exact: true })).toHaveText('600 characters');
   await save(page, true);
-  await expect(page.getByRole('button', { name: 'Max segment length', exact: true })).toHaveText('600 characters');
+  await expect(page.getByRole('button', { name: 'Recording length', exact: true })).toHaveText('600 characters');
   await page.getByRole('button', { name: 'Use app default for show the pages', exact: true }).click();
   await page.getByRole('button', { name: 'Use app default for narration highlighting', exact: true }).click();
   await expect(pages).not.toBeChecked();

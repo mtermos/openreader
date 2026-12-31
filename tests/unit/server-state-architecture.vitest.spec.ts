@@ -300,6 +300,7 @@ describe('server-state architecture', () => {
       '/api/documents/[id]/settings',
       '/api/documents/[id]/translations',
       '/api/documents/[id]/translations/event-ticket',
+      '/api/documents/[id]/translations/text',
       '/api/documents/blob/preview',
       '/api/documents/blob/preview/ensure',
       '/api/documents/blob/preview/event-ticket',

@@ -44,6 +44,7 @@ import type { CanonicalTtsSegment } from '@openreader/tts/segment-plan';
 import type { EPUBDocument } from '@/types/documents';
 import { isStableEpubLocator, type TTSSegmentLocator } from '@/types/client';
 import type { TTSSentenceAlignment } from '@/types/tts';
+import type { SentenceSpan } from '@/lib/shared/spoken-sentence';
 import {
   readingPositionAt,
   resolveReadingPositionOrdinal,
@@ -84,7 +85,7 @@ export interface EpubDocumentState {
     intent?: EpubLocationChangeIntent,
   ) => void;
   setRendition: (rendition: Rendition) => void;
-  highlightSegment: (segment: CanonicalTtsSegment | null | undefined) => boolean;
+  highlightSegment: (segment: CanonicalTtsSegment | null | undefined, spoken: SentenceSpan | null) => boolean;
   clearHighlights: () => void;
   highlightWordIndex: (
     alignment: TTSSentenceAlignment | undefined,

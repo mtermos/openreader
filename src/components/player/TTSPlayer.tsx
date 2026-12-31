@@ -9,7 +9,6 @@ import { practiceSentence } from '@/lib/client/tts/practice-sentence';
 import { HearWord } from '@/components/player/HearWord';
 import { StudyMenu, StudyRow, StudySection, StudyTrayContext } from '@/components/player/StudyMenu';
 import { ParagraphReplay } from '@/components/player/ParagraphReplay';
-import { BilingualColumns } from '@/components/player/BilingualColumns';
 import scrubberStyles from './playback-scrubber.module.css';
 import {
   PlayIcon,
@@ -46,6 +45,7 @@ import { useDocumentArtworkUrl, useMediaSession } from '@/hooks/audio/useMediaSe
 import { releasePointerClickFocus, usePlaybackKeyboardControls } from '@/hooks/audio/usePlaybackKeyboardControls';
 import { useConfig } from '@/contexts/ConfigContext';
 import { useInterfaceLanguage } from '@/hooks/useInterfaceLanguage';
+import { useSplitReading } from '@/contexts/SplitReadingContext';
 import { useStudyProgress } from '@/contexts/StudyProgressContext';
 import { studyLanguage } from '@/lib/shared/study-progress';
 
@@ -143,8 +143,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
     void recorder.flush();
   };
   const [translationSpeaking, setTranslationSpeaking] = useState(false);
-  const [bilingualOpen, setBilingualOpen] = useState(false);
-  const [bilingualSpeaking, setBilingualSpeaking] = useState(false);
+  const split = useSplitReading();
   const [sayItEnabled, setSayItEnabled] = useState(false);
   const [sayItHolding, setSayItHolding] = useState(false);
   const [studyTrayHost, setStudyTrayHost] = useState<HTMLElement | null>(null);
@@ -470,7 +469,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
             <StudyMenu
               label={text('study')}
               menuLabel={text('studyTools')}
-              active={sayItEnabled || bilingualOpen || translationSpeaking || rebuildText !== null || dictationText !== null}
+              active={sayItEnabled || split.open || translationSpeaking || rebuildText !== null || dictationText !== null}
             >
               <StudySection label={text('studyListen')}>
                 <HearWord />
@@ -479,7 +478,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
                   enabled={sayItEnabled}
                   onEnabledChange={setSayItEnabled}
                   onHoldingChange={setSayItHolding}
-                  suspended={translationSpeaking || bilingualSpeaking}
+                  suspended={translationSpeaking || split.speaking}
                   isPlaying={isPlaying}
                   playbackTimeMs={playbackTimeSec * 1000}
                   segments={playbackSeekLayout?.segments ?? []}
@@ -487,7 +486,7 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
                   togglePlay={togglePlay}
                 />
                 <ParagraphReplay documentId={documentId} onSpeakingChange={setTranslationSpeaking} />
-                <StudyRow label={text('sideBySide')} pressed={bilingualOpen} opensPanel onClick={() => setBilingualOpen((open) => !open)} />
+                <StudyRow label={text('sideBySide')} pressed={split.open} opensPanel onClick={() => split.setOpen(!split.open)} />
               </StudySection>
               <StudySection label={text('studyPractice')}>
                 <StudyRow
@@ -543,9 +542,6 @@ export default function TTSPlayer({ isPlaybackReady: rendererPlaybackReady = tru
         </div>
       </div>
       </div>
-      {bilingualOpen ? (
-        <BilingualColumns documentId={documentId} onClose={() => setBilingualOpen(false)} onSpeakingChange={setBilingualSpeaking} />
-      ) : null}
       {rebuildText !== null ? <SentenceRebuildBoard text={rebuildText} onClose={() => setRebuildText(null)} onAnswer={recordPractice} /> : null}
       {dictationText !== null ? <SentenceDictation text={dictationText} onClose={() => setDictationText(null)} onAnswer={recordPractice} /> : null}
       </StudyTrayContext.Provider>

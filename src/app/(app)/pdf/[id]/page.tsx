@@ -22,6 +22,8 @@ import { PageJumpControl, ReaderPager } from '@/components/reader/ReaderNavigato
 import { ReaderHighlightsProvider } from '@/components/reader/ReaderHighlights';
 import { ReaderNavigationSidebars, isReaderNavigationPanel, type ReaderNavigationPanel } from '@/components/reader/ReaderNavigationSidebars';
 import { ContinueInFolder } from '@/components/reader/ContinueInFolder';
+import { SplitLayout } from '@/components/reader/SplitLayout';
+import { useSplitReading } from '@/contexts/SplitReadingContext';
 import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
 import { PdfLayoutUpdateNotice } from '@/components/reader/PdfLayoutUpdateNotice';
 
@@ -92,8 +94,9 @@ function PdfReader({
     };
   }, []);
 
-  const sidePaddingPx = Math.round(maxPadPx * ((100 - padPct) / 100));
-
+  const { open: splitOpen } = useSplitReading();
+  // Beside its translation the text has half the width already.
+  const sidePaddingPx = splitOpen ? 0 : Math.round(maxPadPx * ((100 - padPct) / 100));
 
   return (
     <ReaderHighlightsProvider documentId={routeDocumentId} enabled={rendererReady}>
@@ -138,18 +141,20 @@ function PdfReader({
           <PdfLayoutUpdateNotice documentId={routeDocumentId} onUpdate={restartBootstrap} />
         ) : null}
         <div id="main-content" tabIndex={-1} className={rendererReady ? 'min-h-0 flex-1' : 'min-h-0 flex-1 opacity-0 pointer-events-none'}>
-          {readerShowsLayout ? (
-            <PDFViewer
-              zoomLevel={zoomLevel}
-              onReady={onReady}
-              onError={onError}
-              pdfState={pdfState}
-            />
-          ) : (
-            <div className="h-full w-full" style={{ paddingLeft: `${sidePaddingPx}px`, paddingRight: `${sidePaddingPx}px` }}>
-              <PlanTextReader className="h-full" readerType="pdf" onReady={onReady} onError={onError} />
-            </div>
-          )}
+          <SplitLayout documentId={routeDocumentId}>
+            {readerShowsLayout ? (
+              <PDFViewer
+                zoomLevel={zoomLevel}
+                onReady={onReady}
+                onError={onError}
+                pdfState={pdfState}
+              />
+            ) : (
+              <div className="h-full w-full" style={{ paddingLeft: `${sidePaddingPx}px`, paddingRight: `${sidePaddingPx}px` }}>
+                <PlanTextReader className="h-full" readerType="pdf" onReady={onReady} onError={onError} />
+              </div>
+            )}
+          </SplitLayout>
         </div>
       </div>
       {canExportAudiobook && (

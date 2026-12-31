@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { planParagraphs } from '@openreader/tts/paragraphs';
 import { db } from '@openreader/database';
 import { documents } from '@openreader/database/schema';
 import { ApiRequestError } from '@/lib/server/api/responses';
@@ -19,6 +20,7 @@ import {
   type EditionTranslation,
   type LanguageEditionGroup,
   type LanguageEditionsStatus,
+  type TranslatedCopyText,
 } from '@/lib/shared/language-editions';
 import { offerReaderLanguage } from '@/lib/shared/reader-languages';
 
@@ -151,6 +153,29 @@ export async function cancelTranslatedCopy(owner: Owner, documentId: string, tar
     targetLanguage: target,
   });
   return languageEditionsStatus(owner, documentId);
+}
+
+/**
+ * The paragraphs of the edition in one language that lines up with this
+ * document paragraph by paragraph: a translated copy, or a copy's original.
+ */
+export async function translatedCopyText(owner: Owner, documentId: string, language: EditionLanguage): Promise<TranslatedCopyText> {
+  await ownedScope(owner, documentId);
+  const { group, documents: found } = await currentEditionGroup(owner.userId, documentId);
+  const copy = group?.members.find((member) => (
+    member.documentId !== documentId
+    && found.has(member.documentId)
+    && memberLanguage(member, found.get(member.documentId)?.language) === language
+    && editionsAlignByParagraph(group, documentId, member.documentId)
+  ));
+  if (!copy) throw new ApiRequestError(404, 'TRANSLATED_COPY_NOT_FOUND', 'This book has no translated copy in that language.');
+  const scope = await ownedScope(owner, copy.documentId);
+  const caller: AudiobookCaller = { scope, subject: { userId: owner.userId, isAnonymous: false }, mayGenerate: false };
+  const plan = await readDocumentPlan(caller, copy.documentId);
+  return {
+    documentId: copy.documentId,
+    paragraphs: planParagraphs(plan.segments).map((paragraph) => paragraph.map((segment) => segment.text.trim()).join(' ')),
+  };
 }
 
 /** A copy's progress stream is only for the owner of the document it is made from. */

@@ -9,10 +9,12 @@ import {
   createRangeFromMappedOffsets,
   type EpubRenderedTextMap,
 } from '@/lib/client/epub/epub-rendered-text-maps';
-import { caretAtPoint } from '@/lib/client/reader/segment-hit';
+import { sentenceSpans } from '@openreader/tts/sentences';
+import { locateSentence } from '@/lib/client/reader/locate-sentence';
+import { caretAtPoint, rangeContainsPoint } from '@/lib/client/reader/segment-hit';
 import type { TapSeekTarget } from '@/lib/client/reader/tap-to-seek';
 
-export type EpubSpineSpan = { ordinal: number; start: number; end: number };
+export type EpubSpineSpan = { ordinal: number; start: number; end: number; text: string };
 
 /**
  * Spine-coordinate extents of every EPUB plan segment, keyed by spine index
@@ -27,7 +29,7 @@ export function indexEpubSegmentSpans(segments: readonly CanonicalTtsSegment[]):
     const start = Math.max(0, Math.floor(locator.charOffset));
     const end = start + Math.max(1, normalizeSegmentIdentityText(segment.text).length);
     const list = index.get(locator.spineIndex);
-    const span = { ordinal: segment.ordinal, start, end };
+    const span = { ordinal: segment.ordinal, start, end, text: segment.text };
     if (list) list.push(span);
     else index.set(locator.spineIndex, [span]);
   }
@@ -55,11 +57,7 @@ export function epubSpanAtOffset(spans: readonly EpubSpineSpan[], offset: number
 
 function charContainsPoint(map: EpubRenderedTextMap, index: number, x: number, y: number): boolean {
   const range = createRangeFromMappedOffsets(map, index, index + 1);
-  if (!range) return false;
-  const slop = 2;
-  return Array.from(range.getClientRects()).some((rect) => (
-    x >= rect.left - slop && x <= rect.right + slop && y >= rect.top - slop && y <= rect.bottom + slop
-  ));
+  return range !== null && rangeContainsPoint(range, x, y);
 }
 
 /**
@@ -96,8 +94,18 @@ export function resolveEpubPointHit(
     const spans = spansBySpine.get(map.spineIndex) ?? [];
     const span = epubSpanAtOffset(spans, index);
     if (!span) return null;
-    const range = createRangeFromMappedOffsets(map, span.start, Math.min(map.chars.length, span.end));
-    return { ordinal: span.ordinal, range };
+    const rendered = map.text.slice(span.start, span.end);
+    const sentences = sentenceSpans(span.text).flatMap((sentence) => {
+      const shown = locateSentence(span.text, sentence, rendered);
+      return shown ? [{ sentence, shown }] : [];
+    });
+    const { sentence, shown } = sentences.findLast((entry) => entry.shown.start <= index - span.start) ?? sentences[0]
+      ?? { sentence: { start: 0, end: span.text.length }, shown: { start: 0, end: span.end - span.start } };
+    return {
+      ordinal: span.ordinal,
+      sentence: { start: sentence.start, end: sentence.end },
+      range: createRangeFromMappedOffsets(map, span.start + shown.start, Math.min(map.chars.length, span.start + shown.end)),
+    };
   }
   return null;
 }

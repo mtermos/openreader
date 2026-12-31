@@ -286,6 +286,9 @@ export type LanguageEditionsStatus = {
   others: { id: string; name: string; type: string }[];
 };
 
+/** A translated copy's text: paragraph N is the translation of the source's paragraph N. */
+export type TranslatedCopyText = { documentId: string; paragraphs: string[] };
+
 export const EDITION_LANGUAGE_NAMES: Record<EditionLanguage, string> = { en: 'English', fr: 'Français', ar: 'العربية' };
 
 /** Percent of a copy translated, for "Translating… 34%". */

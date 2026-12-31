@@ -99,19 +99,32 @@ test('reader translates a paragraph, repeats it aloud, hears both languages and 
       await expect(play).toBeVisible();
     });
 
-    await test.step('hear the translation beside the paragraph', async () => {
+    await test.step('read and hear the translation beside the book', async () => {
       await page.getByRole('button', { name: 'Skip backward', exact: true }).click();
       await study.click();
       await tools.getByRole('button', { name: 'Side by side', exact: true }).click();
-      const columns = page.getByRole('group', { name: 'Side by side', exact: true });
-      const translated = columns.getByRole('button', { name: EDITED_TRANSLATION, exact: true });
-      await expect(translated).toBeVisible();
+      const translation = page.getByRole('region', { name: 'Side by side', exact: true }).getByRole('region', { name: 'Translation', exact: true });
+      // The edited translation of the first sentence, then the translator's own answers.
+      const sentences = translation.getByRole('button');
+      await expect(sentences).toHaveText([EDITED_TRANSLATION, TRANSLATION, TRANSLATION]);
+
+      // Choosing a translated sentence moves the book there, and both sides light it.
+      const spoken = page.locator('.openreader-html-highlight-sentence');
+      await sentences.nth(1).click();
+      await expect(sentences.nth(1)).toHaveAttribute('aria-current', 'true');
+      await expect(spoken).toHaveText(PARAGRAPHS[1]);
+      await sentences.nth(0).click();
+      await expect(sentences.nth(0)).toHaveAttribute('aria-current', 'true');
+      await expect(sentences.nth(1)).not.toHaveAttribute('aria-current', 'true');
+      await expect(spoken).toHaveText(PARAGRAPHS[0]);
+
       expect(speech.spoken).not.toContain(EDITED_TRANSLATION);
-      await translated.click();
-      await expect(columns.getByRole('button', { name: 'French', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      const controls = page.getByRole('group', { name: 'Side by side', exact: true });
+      await controls.getByRole('button', { name: 'Hear the translation', exact: true }).click();
       await expect.poll(() => speech.spoken).toContain(EDITED_TRANSLATION);
       await expect(play).toBeVisible();
-      await columns.getByRole('button', { name: 'Close: Side by side', exact: true }).click();
+      await controls.getByRole('button', { name: 'Close: Side by side', exact: true }).click();
+      await expect(translation).toHaveCount(0);
     });
 
     await test.step('download a bilingual audiobook', async () => {

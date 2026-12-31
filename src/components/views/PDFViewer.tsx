@@ -19,6 +19,7 @@ import { paintRangeHighlights } from '@/lib/client/highlight-range-painter';
 import { bindSelectionReporting, useReaderHighlights } from '@/components/reader/ReaderHighlights';
 import { bindTapToSeek } from '@/lib/client/reader/tap-to-seek';
 import { useLatestRef } from '@/hooks/useLatestRef';
+import { useSplitSurface } from '@/hooks/useSplitSurface';
 import {
   normalizePdfSegmentText,
   pdfPartWordRange,
@@ -27,6 +28,7 @@ import {
 } from '@/lib/client/pdf/segment-pages';
 import { pdfLocatorPage } from '@/lib/client/tts/playback-selection';
 import { locateAlignmentWordSpans } from '@/lib/client/highlight-token-alignment';
+import { locateSentence } from '@/lib/client/reader/locate-sentence';
 import { pdfPageCharEdges } from '@/lib/client/pdf/glyph-edges';
 import { offerReaderLanguage, readerLanguageIsFrench } from '@/lib/shared/reader-languages';
 import { useCognates } from '@/hooks/useCognates';
@@ -100,6 +102,7 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     currentWordIndex,
     currentSentenceAlignment,
     currentSegment,
+    spokenSentence,
   } = useTTSHighlight();
   useFalseFriends(readerLanguageIsFrench(resolvedLanguage), containerRef);
   useCognates(readerLanguageIsFrench(resolvedLanguage) || offerReaderLanguage(resolvedLanguage) === 'en', containerRef);
@@ -163,6 +166,16 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     };
   }, [renderedPagePart, currentSentenceAlignment, segmentWordSpans]);
 
+  // The spoken sentence, in the text this page shows. Empty when it is on the other page.
+  const pageSentence = useMemo(() => {
+    if (!renderedPagePart || !spokenSentence) return undefined;
+    const sentence = locateSentence(currentSentence, spokenSentence, normalizePdfSegmentText(currentSentence), resolvedLanguage);
+    return sentence ? {
+      start: Math.max(0, sentence.start - renderedPagePart.start),
+      end: Math.min(renderedPagePart.end, sentence.end) - renderedPagePart.start,
+    } : undefined;
+  }, [currentSentence, renderedPagePart, resolvedLanguage, spokenSentence]);
+
   const pageWordIndex = (currentWordIndex ?? -1) - (renderedPageWords?.first ?? 0);
   const hasSpokenWord = Boolean(renderedPageWords?.alignment.words[pageWordIndex]?.text);
   const followSpokenWord = followingNarration && hasSpokenWord;
@@ -192,6 +205,25 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
   const annotationMapsRef = useLatestRef(getAnnotationMaps);
   const { highlights: savedHighlights, declarations: savedDeclarations, selectionSink, reportUnavailable, onSentenceRest } = useReaderHighlights();
   const tapStateRef = useLatestRef({ segmentsByBlock, parsedDocument, resolvedLanguage, skipToOrdinal });
+
+  // The split reading view follows whole pages; a spread shows two.
+  const spreadStart = viewType === 'dual' && currDocPage % 2 === 0 ? currDocPage - 1 : currDocPage;
+  const spreadEnd = viewType === 'dual' ? spreadStart + 1 : currDocPage;
+  const { moved: splitMoved, onPoint: onSplitPoint, repaint: repaintSplit } = useSplitSurface({
+    unitFor: (ordinal) => getAnnotationMaps().find((map) => map.has(ordinal))?.get(ordinal) ?? null,
+    place: () => {
+      const shown = playbackSegments.filter((segment) => {
+        const page = pdfLocatorPage(segment.ownerLocator);
+        return page !== null && page >= spreadStart && page <= spreadEnd;
+      });
+      return shown.length > 0 ? { first: shown[0].ordinal, last: shown[shown.length - 1].ordinal, line: null } : null;
+    },
+    show: ({ ordinal }) => {
+      const page = pdfLocatorPage(playbackSegments.find((segment) => segment.ordinal === ordinal)?.ownerLocator);
+      if (page !== null) browseToLocation(page);
+    },
+  });
+  useEffect(() => { splitMoved(); }, [spreadEnd, spreadStart, splitMoved]);
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -203,12 +235,13 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
         if (!unit) return null;
         return resolvePointInUnit(unit.spans, index.get(unit.sourceKey) ?? [], point, language);
       },
-      seek: (ordinal) => {
-        tapStateRef.current.skipToOrdinal(ordinal);
+      seek: (ordinal, offset) => {
+        tapStateRef.current.skipToOrdinal(ordinal, offset);
       },
       onRest: onSentenceRest,
+      onPoint: onSplitPoint,
     });
-  }, [onSentenceRest, tapStateRef]);
+  }, [onSentenceRest, onSplitPoint, tapStateRef]);
 
 
   // Resolve selected characters within their parsed source blocks. PDF.js
@@ -342,6 +375,7 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     const { ranges, unavailable } = savedHighlightRanges(savedHighlights.length ? getAnnotationMaps() : [], savedHighlights);
     paintRangeHighlights(container.ownerDocument, SAVED_HIGHLIGHT, ranges, savedDeclarations, 1);
     reportUnavailable(container, unavailable);
+    repaintSplit();
   }, [
     isPageRendering,
     layoutKey,
@@ -353,6 +387,7 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     textLayerReadyLayoutKey,
     getAnnotationMaps,
     reportUnavailable,
+    repaintSplit,
   ]);
   useEffect(() => {
     const container = containerRef.current;
@@ -482,6 +517,7 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
           language: resolvedLanguage,
           follow: followingNarrationRef.current,
           preferWord: followSpokenWord,
+          spoken: pageSentence,
         },
       );
       if (seq !== sentenceHighlightSeqRef.current) return;
@@ -506,6 +542,7 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     currentSentence,
     currentSegment,
     renderedPagePart,
+    pageSentence,
     highlightPattern,
     clearHighlights,
     clearWordHighlights,
@@ -586,6 +623,8 @@ export function PDFViewer({ zoomLevel, onReady, onError, pdfState }: PDFViewerPr
     renderedPageWords,
     pdfHighlightEnabled,
     pdfWordHighlightEnabled,
+    // Repainting the sentence clears the word on top of it.
+    pageSentence,
     clearWordHighlights,
     highlightWordIndex,
     pdfDocument,

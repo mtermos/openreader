@@ -20,7 +20,7 @@ test('tapping a sentence, contents and find in book move the Markdown reading po
   await page.getByText(/for more information/).click({ position: { x: 4, y: 6 } });
   // A sentence that crosses a link is painted as one span per text run.
   await expect.poll(() => sentence.allTextContents().then((parts) => parts.join(' ')))
-    .toBe('Visit OpenAI for more information');
+    .toBe('Visit OpenAI for more information.');
 
   await page.getByRole('button', { name: 'Open contents', exact: true }).click();
   const contents = page.getByRole('dialog', { name: 'Contents' });
@@ -55,7 +55,7 @@ test('bookmarking the current sentence lists it, seeks to it, and deletes it', a
   await page.getByText(/for more information/).click({ position: { x: 4, y: 6 } });
   // A sentence that crosses a link is painted as one span per text run.
   await expect.poll(() => sentence.allTextContents().then((parts) => parts.join(' ')))
-    .toBe('Visit OpenAI for more information');
+    .toBe('Visit OpenAI for more information.');
 
   const more = page.getByRole('button', { name: 'Menu', exact: true });
   const saveBookmark = page.getByRole('button', { name: 'Save bookmark', exact: true });
@@ -85,7 +85,7 @@ test('bookmarking the current sentence lists it, seeks to it, and deletes it', a
   await list.getByRole('button', { name: /^Visit/ }).click();
   // A sentence that crosses a link is painted as one span per text run.
   await expect.poll(() => sentence.allTextContents().then((parts) => parts.join(' ')))
-    .toBe('Visit OpenAI for more information');
+    .toBe('Visit OpenAI for more information.');
   await more.click();
   await expect(removeBookmark).toBeVisible();
   await page.getByRole('button', { name: 'View bookmarks', exact: true }).click();
