@@ -32,11 +32,14 @@ import {
   segmentSourceKey,
 } from '@/lib/client/reader/segment-hit';
 import { paintSavedHighlights } from '@/lib/client/reader/saved-highlights';
-import { preciseSelectionInUnits } from '@/lib/client/reader/selection-range';
+import { mapAnnotationUnit, preciseSelectionInUnits } from '@/lib/client/reader/selection-range';
+import { positionOnLine, scrollToLine } from '@/lib/client/reader/reading-line';
 import { bindSelectionReporting, useReaderHighlights } from '@/components/reader/ReaderHighlights';
 import { bindTapToSeek } from '@/lib/client/reader/tap-to-seek';
 import { buildPlanTextBlocks } from '@/lib/client/reader/plan-text-blocks';
 import { useLatestRef } from '@/hooks/useLatestRef';
+import { useSplitReading } from '@/contexts/SplitReadingContext';
+import { useSplitSurface } from '@/hooks/useSplitSurface';
 import type { ReaderType } from '@/types/user-state';
 
 /**
@@ -133,6 +136,7 @@ export function HTMLViewer({
     currentSentence,
     currentSentenceAlignment,
     currentWordIndex,
+    spokenSentence,
   } = useTTSHighlight();
   const { presentation: { highlightSegment: highlightEnabled, highlightWords: wordHighlightEnabled } } = useReaderAppearance(readerType);
 
@@ -151,6 +155,37 @@ export function HTMLViewer({
   // sentences, keyed exactly as the blocks' anchor ids.
   const segmentsByBlock = useMemo(() => indexSegmentsBySource(playbackSegments), [playbackSegments]);
   const tapStateRef = useLatestRef({ segmentsByBlock, resolvedLanguage, skipToOrdinal });
+
+  // The split reading view: a block is a paragraph of the translation beside it.
+  const blockKeys = useMemo(() => new Map(playbackSegments.map((segment) => [segment.ordinal, segmentSourceKey(segment)])), [playbackSegments]);
+  const blockFor = (ordinal: number) => {
+    const block = contentRef.current?.ownerDocument.getElementById(blockKeys.get(ordinal) ?? '');
+    return block && contentRef.current?.contains(block) ? block : null;
+  };
+  const { open: splitOpen } = useSplitReading();
+  const split = useSplitSurface({
+    unitFor: (ordinal) => {
+      const block = blockFor(ordinal);
+      return block ? mapAnnotationUnit([block], segmentsByBlock.get(block.id) ?? []).get(ordinal) ?? null : null;
+    },
+    place: () => {
+      const blocks = Array.from(contentRef.current?.querySelectorAll<HTMLElement>('.openreader-html-block') ?? [])
+        .filter((block) => segmentsByBlock.has(block.id));
+      const at = scrollRef.current ? positionOnLine(scrollRef.current, blocks) : null;
+      const candidates = at ? segmentsByBlock.get(blocks[at.index].id)! : null;
+      if (!at || !candidates) return null;
+      return {
+        first: candidates[0].ordinal,
+        last: candidates[candidates.length - 1].ordinal,
+        line: { ordinal: candidates[0].ordinal, fraction: at.fraction, y: at.y },
+      };
+    },
+    show: ({ ordinal, fraction, y }) => {
+      const block = blockFor(ordinal);
+      if (block && scrollRef.current) scrollToLine(scrollRef.current, block, fraction, y);
+    },
+  });
+  const { onPoint: onSplitPoint, repaint: repaintSplit } = split;
   useEffect(() => {
     const container = contentRef.current;
     if (!container) return;
@@ -162,12 +197,13 @@ export function HTMLViewer({
         const { segmentsByBlock: index, resolvedLanguage: language } = tapStateRef.current;
         return resolvePointInUnit([block], index.get(block.id) ?? [], point, language);
       },
-      seek: (ordinal) => {
-        tapStateRef.current.skipToOrdinal(ordinal);
+      seek: (ordinal, offset) => {
+        tapStateRef.current.skipToOrdinal(ordinal, offset);
       },
       onRest: onSentenceRest,
+      onPoint: onSplitPoint,
     });
-  }, [onSentenceRest, tapStateRef]);
+  }, [onSentenceRest, onSplitPoint, tapStateRef]);
 
   // A surface commit is synchronous: React has committed the blocks, the
   // worker plan has committed a selection, and this layout effect applies that
@@ -194,7 +230,7 @@ export function HTMLViewer({
       const scope = owner && container.contains(owner)
         ? [owner, owner.nextElementSibling].filter((element): element is HTMLElement => element instanceof HTMLElement)
         : [];
-      if (!highlightHtmlSentence(container, currentSentence, resolvedLanguage, scope, highlightEnabled)) {
+      if (!highlightHtmlSentence(container, currentSentence, resolvedLanguage, scope, highlightEnabled, spokenSentence)) {
         onError?.(new Error('The selected worker-plan segment did not map to the rendered text.'));
         return;
       }
@@ -213,6 +249,7 @@ export function HTMLViewer({
     wordHighlightEnabled,
     currentBlockKey,
     currentSentence,
+    spokenSentence,
     resolvedLanguage,
     playbackPlanReady,
     playbackPlanSegmentCount,
@@ -248,6 +285,7 @@ export function HTMLViewer({
     wordHighlightEnabled,
     currentBlockKey,
     currentSentence,
+    spokenSentence,
     resolvedLanguage,
     playbackPlanReady,
     playbackPlanSegmentCount,
@@ -269,6 +307,7 @@ export function HTMLViewer({
       }
     };
     reportUnavailable(container, paintSavedHighlights(container.ownerDocument, units(), savedHighlights, savedDeclarations, resolvedLanguage));
+    repaintSplit();
   }, [
     blocks,
     showImages,
@@ -277,6 +316,7 @@ export function HTMLViewer({
     highlightEnabled,
     wordHighlightEnabled,
     currentSentence,
+    spokenSentence,
     currentSentenceAlignment,
     currentWordIndex,
     resolvedLanguage,
@@ -284,6 +324,7 @@ export function HTMLViewer({
     savedHighlights,
     savedDeclarations,
     reportUnavailable,
+    repaintSplit,
   ]);
   useEffect(() => {
     const container = contentRef.current;
@@ -392,14 +433,17 @@ export function HTMLViewer({
         </div>
       )}
       <div ref={scrollRef} tabIndex={0} role="region" aria-label="Document text" className="flex-1 overflow-auto" data-testid="text-reader"
-        onWheel={() => setFollowingNarration(false)}
-        onTouchMove={() => setFollowingNarration(false)}
+        onScroll={split.moved}
+        onPointerDown={split.led}
+        onWheel={() => { split.led(); setFollowingNarration(false); }}
+        onTouchMove={() => { split.led(); setFollowingNarration(false); }}
         onKeyDown={(event) => {
+          split.led();
           if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) setFollowingNarration(false);
         }}>
         <div
           ref={contentRef}
-          className="html-container prose prose-base px-4 py-4 mx-auto"
+          className={`html-container prose prose-base py-4 mx-auto ${splitOpen ? 'px-6' : 'px-4'}`}
           dir={arabic ? 'rtl' : 'ltr'}
           lang={arabic ? 'ar' : undefined}
           style={{

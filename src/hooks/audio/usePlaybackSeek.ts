@@ -6,6 +6,7 @@ import type { TtsPlaybackSeekLayout } from '@/lib/client/api/tts';
 import { createPlaybackReadinessDeadline, isPlaybackStartBufferReady, resumePlaybackMedia } from '@/lib/client/tts/playback-control';
 import type { PlaybackSessionState } from '@/hooks/audio/usePlaybackProjection';
 import { isPlaybackSlotPlayable } from '@openreader/tts/playback-buffer';
+import { sentenceOffsetSec, type SentenceCue } from '@/lib/shared/spoken-sentence';
 import type { TTSSegmentLocator } from '@/types/client';
 import type { TtsPlaybackPhase } from '@/types/tts';
 
@@ -57,6 +58,21 @@ export function usePlaybackSeek(input: UsePlaybackSeekInput) {
   const readLatestLayout = useEffectEvent(() => playbackSeekLayout);
   const applyingSeekRef = useRef<PendingSeek | null>(null);
   const seekSequenceRef = useRef(0);
+  // The sentence chosen inside its recording. It outlives a pause, because the
+  // place it starts at is known only once the recording exists.
+  const [sentenceCue, setSentenceCueState] = useState<SentenceCue | null>(null);
+  const sentenceCueRef = useRef<SentenceCue | null>(null);
+  const setSentenceCue = useCallback((next: SentenceCue | null) => {
+    sentenceCueRef.current = next;
+    setSentenceCueState(next);
+  }, []);
+  const clearSentenceCue = useCallback(() => setSentenceCue(null), [setSentenceCue]);
+  /** Seconds into the recording where the chosen sentence starts, or null when none is chosen there. */
+  const getSentenceCueOffsetSec = useCallback((ordinal: number | null, layout: TtsPlaybackSeekLayout | null): number | null => {
+    const cue = sentenceCueRef.current;
+    const slot = cue && cue.ordinal === ordinal ? layout?.segments.find((segment) => segment.ordinal === ordinal) : null;
+    return cue && slot ? sentenceOffsetSec(cue, slot) : null;
+  }, []);
 
   const setPendingSeek = useCallback((next: PendingSeek | null) => {
     seekSequenceRef.current += 1;
@@ -87,19 +103,20 @@ export function usePlaybackSeek(input: UsePlaybackSeekInput) {
     // not consume that readiness budget while preparation is still running.
     if (!pendingSeek || !playbackActiveRef.current) return undefined;
     const segments = playbackSeekLayout?.segments ?? [];
+    const offsetSec = getSentenceCueOffsetSec(pendingSeek.ordinal, playbackSeekLayout) ?? pendingSeek.offsetSec;
     // Once cached audio is ready, browser positioning owns its own deadline.
     if (isPlaybackStartBufferReady({
       segments, startOrdinal: pendingSeek.ordinal, playbackRate: audioSpeed,
-      offsetWithinStartSegmentMs: pendingSeek.offsetSec * 1000,
+      offsetWithinStartSegmentMs: offsetSec * 1000,
     })) return undefined;
-    const remainingMs = pendingSeek.remainingWait(pendingSeek.ordinal, pendingSeek.offsetSec * 1000, segments);
+    const remainingMs = pendingSeek.remainingWait(pendingSeek.ordinal, offsetSec * 1000, segments);
     const timeout = setTimeout(() => {
       if (pendingSeekRef.current !== pendingSeek) return;
       setPendingSeek(null);
       expirePendingSeek();
     }, remainingMs);
     return () => clearTimeout(timeout);
-  }, [audioSpeed, expirePendingSeek, pendingSeek, playbackActiveRef, playbackSeekLayout, setPendingSeek]);
+  }, [audioSpeed, expirePendingSeek, getSentenceCueOffsetSec, pendingSeek, playbackActiveRef, playbackSeekLayout, setPendingSeek]);
 
   useEffect(() => {
     if (!pendingSeek || applyingSeekRef.current === pendingSeek) return;
@@ -117,15 +134,16 @@ export function usePlaybackSeek(input: UsePlaybackSeekInput) {
       return;
     }
     const audio = audioRef.current;
+    const offsetSec = getSentenceCueOffsetSec(pendingSeek.ordinal, layout) ?? pendingSeek.offsetSec;
     if (!audio || !playbackActiveRef.current || !playbackSessionRef.current
       || !layout || !slot || !isPlaybackSlotPlayable(slot) || !isPlaybackStartBufferReady({
         segments: layout.segments, startOrdinal: pendingSeek.ordinal,
-        playbackRate: audioSpeed, offsetWithinStartSegmentMs: pendingSeek.offsetSec * 1000,
+        playbackRate: audioSpeed, offsetWithinStartSegmentMs: offsetSec * 1000,
       })) return;
 
     applyingSeekRef.current = pendingSeek;
     const startSec = slot.startMs / 1000;
-    const targetSec = startSec + pendingSeek.offsetSec;
+    const targetSec = startSec + offsetSec;
     void (async () => {
       try {
         const positioned = await setAudioDocumentTime(audio, targetSec, pendingSeek.ordinal, startSec, {
@@ -133,9 +151,10 @@ export function usePlaybackSeek(input: UsePlaybackSeekInput) {
         });
         if (!positioned || pendingSeekRef.current !== pendingSeek) return;
         setPendingSeek(null);
+        clearSentenceCue();
         const sequence = seekSequenceRef.current;
         const currentSlot = readLatestLayout()?.segments.find((segment) => segment.ordinal === pendingSeek.ordinal);
-        const currentTargetSec = (currentSlot?.startMs ?? slot.startMs) / 1000 + pendingSeek.offsetSec;
+        const currentTargetSec = (currentSlot?.startMs ?? slot.startMs) / 1000 + offsetSec;
         publishPlaybackTimeSec(currentTargetSec, { force: true });
         projectPlaybackTime(currentTargetSec);
         if (!isPlayingRef.current) {
@@ -158,21 +177,13 @@ export function usePlaybackSeek(input: UsePlaybackSeekInput) {
       }
     })();
   }, [
-    audioRef, audioSpeed, isPlayingRef, expirePendingSeek, onBlocked, pendingSeek,
+    audioRef, audioSpeed, clearSentenceCue, getSentenceCueOffsetSec, isPlayingRef, expirePendingSeek, onBlocked, pendingSeek,
     playbackActiveRef, playbackRunIdRef, playbackSeekLayout, playbackSessionRef,
     projectPlaybackTime, publishPlaybackTimeSec, setAudioDocumentTime, setPendingSeek, setPlaybackPhase,
   ]);
 
-  const seekPlaybackTo = useCallback((seconds: number) => {
-    const layout = playbackSeekLayout;
-    if (!layout?.segments.length || !Number.isFinite(seconds)) return;
-    const targetSec = Math.max(0, Math.min(seconds, layout.durationMs / 1000));
-    const targetMs = targetSec * 1000;
-    const target = layout.segments.find((segment) => targetMs >= segment.startMs && targetMs < segment.endMs)
-      ?? layout.segments[layout.segments.length - 1];
+  const seekToSlot = useCallback((target: TtsPlaybackSeekLayout['segments'][number], offsetSec: number) => {
     const startSec = target.startMs / 1000;
-    const offsetSec = target.generated
-      ? Math.max(0, Math.min(targetSec - startSec, (target.durationMs - 1) / 1000)) : 0;
     setSelectedOrdinal(target.ordinal);
     publishPlaybackTimeSec(startSec + offsetSec, { force: true });
     syncPlaybackLocator?.(target.locator);
@@ -186,17 +197,33 @@ export function usePlaybackSeek(input: UsePlaybackSeekInput) {
     if (isPlayingRef.current && playbackActiveRef.current) audioRef.current?.pause();
     startPendingSeek(target.ordinal, offsetSec, !target.generated);
   }, [
-    audioRef, cancelPendingSeek, isPlayingRef, playbackActiveRef, playbackSeekLayout,
+    audioRef, cancelPendingSeek, isPlayingRef, playbackActiveRef,
     publishPlaybackTimeSec, setPlaybackPhase, setSelectedOrdinal, startPendingSeek, syncPlaybackLocator,
   ]);
 
-  const seekPlaybackToOrdinal = useCallback((ordinal: number): boolean => {
+  const seekPlaybackTo = useCallback((seconds: number) => {
+    const layout = playbackSeekLayout;
+    if (!layout?.segments.length || !Number.isFinite(seconds)) return;
+    const targetSec = Math.max(0, Math.min(seconds, layout.durationMs / 1000));
+    const targetMs = targetSec * 1000;
+    const target = layout.segments.find((segment) => targetMs >= segment.startMs && targetMs < segment.endMs)
+      ?? layout.segments[layout.segments.length - 1];
+    const startSec = target.startMs / 1000;
+    const offsetSec = target.generated
+      ? Math.max(0, Math.min(targetSec - startSec, (target.durationMs - 1) / 1000)) : 0;
+    clearSentenceCue();
+    seekToSlot(target, offsetSec);
+  }, [clearSentenceCue, playbackSeekLayout, seekToSlot]);
+
+  /** `sentence` is where in the segment's text to start; without it that is the segment's start. */
+  const seekPlaybackToOrdinal = useCallback((ordinal: number, sentence?: Pick<SentenceCue, 'start' | 'length'>): boolean => {
     if (!Number.isFinite(ordinal)) return false;
     const target = playbackSeekLayout?.segments.find((entry) => entry.ordinal === Math.max(0, Math.floor(ordinal)));
+    setSentenceCue(sentence ? { ordinal: Math.max(0, Math.floor(ordinal)), ...sentence } : null);
     if (!target) return false;
-    seekPlaybackTo(target.startMs / 1000);
+    seekToSlot(target, sentence ? sentenceOffsetSec(sentence, target) : 0);
     return true;
-  }, [playbackSeekLayout, seekPlaybackTo]);
+  }, [playbackSeekLayout, seekToSlot, setSentenceCue]);
 
   const syncActivePlaybackToOrdinal = useCallback((ordinal: number): boolean => {
     if (!playbackActiveRef.current && !isPlayingRef.current) return false;
@@ -212,7 +239,7 @@ export function usePlaybackSeek(input: UsePlaybackSeekInput) {
   }, [cancelMediaPosition]);
 
   return {
-    cancelPendingSeek, getPendingSeekOrdinal, getPendingSeekOffsetSec, hasPendingSeek,
-    seekPlaybackTo, seekPlaybackToOrdinal, startPendingSeek, syncActivePlaybackToOrdinal,
+    cancelPendingSeek, clearSentenceCue, getPendingSeekOrdinal, getPendingSeekOffsetSec, getSentenceCueOffsetSec, hasPendingSeek,
+    sentenceCue, seekPlaybackTo, seekPlaybackToOrdinal, startPendingSeek, syncActivePlaybackToOrdinal,
   };
 }

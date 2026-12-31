@@ -4,6 +4,8 @@
  * generated tokens become text.
  */
 
+import { sentenceSpans } from '@openreader/tts/sentences';
+
 export type TranslationLanguage = 'en' | 'fr' | 'ar';
 
 export const OPUS_MT_PAIRS = ['en-fr', 'fr-en', 'en-ar', 'ar-en'] as const;
@@ -59,11 +61,6 @@ export function languageTokens({ model, source, target }: TranslationStep): { so
   return { source: model === 'en-ar' ? '>>ara<<' : null, target: null };
 }
 
-// After the end mark and any closing quote (French sets « » off with spaces),
-// before anything but another closing mark. A title or an initial ("M. Dupont",
-// "J. K. Rowling") does not end one, and neither does an exclamation or a
-// closing quote that a lowercase word carries on from (« Entrez ! » dit-il).
-const SENTENCE_END = /(?<!(?<![\p{L}\p{N}])(?:MM?|Mmes?|Mlles?|Mr|Mrs|Ms|Dr|Prof|Pr|St|Ste|vs|cf|\p{Lu})\.)(?<=[.!?…؟。](?:\s?["'”’»)\]]+)?)\s+(?=[^\s"'”’»)\]])(?!(?<=["'”’»)\]!?…]\s+)\p{Ll})/u;
 const CLAUSE_END = /(?<=[,;:،؛])\s+/u;
 
 function cutLong(piece: string, max: number): string[] {
@@ -103,8 +100,7 @@ export function splitTranslationText(text: string, max = TRANSLATION_PIECE_MAX_C
   return text.replace(/\r\n?/gu, '\n').split('\n')
     .map((line) => line.replace(/\s+/gu, ' ').trim())
     .filter(Boolean)
-    .map((line) => line.split(SENTENCE_END).map((sentence) => sentence.trim()).filter(Boolean)
-      .flatMap((sentence) => cutLong(sentence, max)));
+    .map((line) => sentenceSpans(line).flatMap((sentence) => cutLong(sentence.text, max)));
 }
 
 /** Pieces are joined with a space, paragraphs with a line break. */

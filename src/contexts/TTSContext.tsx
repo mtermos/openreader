@@ -71,6 +71,8 @@ import type { ReaderType } from '@/types/user-state';
 import { playbackPlanIdentity, type TtsPlaybackPlan } from '@/lib/shared/playback-plan';
 import { resolveReadingPositionOrdinal, type ReadingPosition } from '@/lib/shared/reading-position';
 import { queryKeys } from '@/lib/client/query-keys';
+import { useSpokenSentence } from '@/hooks/audio/useSpokenSentence';
+import type { SentenceSpan } from '@/lib/shared/spoken-sentence';
 import type { EpubLocationChangeIntent } from '@/lib/client/epub/location-controller';
 
 type EpubLocationChangeHandler = (
@@ -161,7 +163,8 @@ interface TTSContextType extends Omit<TTSPlaybackState, 'currentSentence' | 'cur
   /** The server's PDF skip list for this book without an override, once a plan shows it. */
   defaultPdfSkipBlockKinds: ParsedPdfBlockKind[] | null;
   /** Seek to a plan ordinal through the sentence-skip path; false if not in the plan. */
-  skipToOrdinal: (ordinal: number) => boolean;
+  /** Goes to a segment, or to the sentence at `offset` in its text. */
+  skipToOrdinal: (ordinal: number, offset?: number) => boolean;
   /** Increments when playback runs past the last sentence of the open document. */
   playbackCompleted: number;
   playbackSegments: CanonicalTtsSegment[];
@@ -183,6 +186,8 @@ type TTSHighlightContextType = {
   currentSegment?: CanonicalTtsSegment | null;
   currentSentenceAlignment?: TTSSentenceAlignment;
   currentWordIndex?: number | null;
+  /** The one sentence of the segment being spoken, or about to be. */
+  spokenSentence: SentenceSpan | null;
 };
 
 // Create the context
@@ -407,7 +412,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     abortAudio,
     cancelPendingSeek,
     pauseActivePlayback,
-    seekPlaybackTo: controllerSeekPlaybackTo,
+    sentenceCue, seekPlaybackTo: controllerSeekPlaybackTo,
     seekPlaybackToOrdinal: controllerSeekPlaybackToOrdinal,
     syncActivePlaybackToOrdinal,
     togglePlay: controllerTogglePlay,
@@ -448,11 +453,16 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     controllerSeekPlaybackTo(seconds);
     onExplicitNavigation();
   }, [controllerSeekPlaybackTo, onExplicitNavigation]);
-  const seekPlaybackToOrdinal = useCallback((ordinal: number) => {
+  const seekPlaybackToOrdinal = useCallback<typeof controllerSeekPlaybackToOrdinal>((ordinal, sentence) => {
     followingNarrationRef.current = true;
     setFollowing(true);
-    return controllerSeekPlaybackToOrdinal(ordinal);
+    return controllerSeekPlaybackToOrdinal(ordinal, sentence);
   }, [controllerSeekPlaybackToOrdinal]);
+  const cue = sentenceCue?.ordinal === selectedOrdinal ? sentenceCue : null;
+  const currentSpokenSentence = useSpokenSentence({
+    text: currentSentence, ordinal: selectedOrdinal, layout: playbackSeekLayout, timeSec: playbackTimeSec,
+    alignment: currentSentenceAlignment, wordIndex: currentWordIndex, cue,
+  });
 
   const {
     pause,
@@ -475,6 +485,7 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     playbackPlanRef,
     playbackSegmentsRef,
     selectedOrdinalRef,
+    spokenOffset: currentSpokenSentence?.start ?? 0,
     cancelPendingSeek,
     pauseActivePlayback,
     seekPlaybackToOrdinal,
@@ -781,8 +792,10 @@ export function TTSProvider({ children }: { children: ReactNode }): ReactElement
     currentSentence,
     currentSegment,
     currentSentenceAlignment,
-    currentWordIndex,
-  }), [currentSentence, currentSegment, currentSentenceAlignment, currentWordIndex]);
+    // The last spoken word is not in the sentence chosen since.
+    currentWordIndex: cue ? null : currentWordIndex,
+    spokenSentence: currentSpokenSentence,
+  }), [cue, currentSentence, currentSegment, currentSentenceAlignment, currentSpokenSentence, currentWordIndex]);
 
   /**
    * Renders the TTS context provider with its children

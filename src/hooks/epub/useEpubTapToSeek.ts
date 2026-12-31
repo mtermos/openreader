@@ -6,7 +6,7 @@ import { useTTS } from '@/contexts/TTSContext';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type { EpubRenderedTextMap } from '@/lib/client/epub/epub-rendered-text-maps';
 import { indexEpubSegmentSpans, resolveEpubPointHit } from '@/lib/client/epub/epub-segment-hit';
-import { bindTapToSeek } from '@/lib/client/reader/tap-to-seek';
+import { bindTapToSeek, type TapToSeekOptions } from '@/lib/client/reader/tap-to-seek';
 import { epubFrameOffset } from '@/lib/client/epub/epub-frame-offset';
 import { useReaderHighlights } from '@/components/reader/ReaderHighlights';
 
@@ -19,9 +19,11 @@ import { useReaderHighlights } from '@/components/reader/ReaderHighlights';
 export function useEpubTapToSeek({
   rendition,
   renderedTextMapsRef,
+  onPoint,
 }: {
   rendition: Rendition | undefined;
   renderedTextMapsRef: RefObject<EpubRenderedTextMap[]>;
+  onPoint: NonNullable<TapToSeekOptions['onPoint']>;
 }) {
   const { playbackSegments, skipToOrdinal } = useTTS();
   const { onSentenceRest } = useReaderHighlights();
@@ -47,10 +49,11 @@ export function useEpubTapToSeek({
           doc,
           point,
         ),
-        seek: (ordinal) => {
-          stateRef.current.skipToOrdinal(ordinal);
+        seek: (ordinal, offset) => {
+          stateRef.current.skipToOrdinal(ordinal, offset);
         },
         onRest: onSentenceRest,
+        onPoint,
         offset: () => epubFrameOffset(doc),
       }));
     };
@@ -62,5 +65,5 @@ export function useEpubTapToSeek({
       unbinders.forEach((unbind) => unbind());
       unbinders.clear();
     };
-  }, [onSentenceRest, rendition, renderedTextMapsRef, stateRef]);
+  }, [onPoint, onSentenceRest, rendition, renderedTextMapsRef, stateRef]);
 }

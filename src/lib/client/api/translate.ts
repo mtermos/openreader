@@ -17,10 +17,6 @@ const CACHE_MAX = 500;
 const cache = new Map<string, string>();
 const cacheKey = (query: TranslationQuery) => `${query.source}>${query.target}\u0000${query.text.trim()}`;
 
-export function cachedTranslation(query: TranslationQuery): string | null {
-  return cache.get(cacheKey(query)) ?? null;
-}
-
 /** Another translation model answers differently, so its choice starts afresh. */
 export function forgetTranslations(): void {
   cache.clear();

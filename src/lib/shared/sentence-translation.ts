@@ -1,3 +1,4 @@
+import { sentenceSpans } from '@openreader/tts/sentences';
 import { offerReaderLanguage } from '@/lib/shared/reader-languages';
 import type { WordBankEntry, WordBankLanguage } from '@/lib/shared/word-bank';
 
@@ -65,6 +66,27 @@ export function sentenceTranslationFor(
   const id = documentId.toLowerCase();
   const key = fold(text);
   return entries.find((entry) => entry.documentId === id && entry.target === target && fold(entry.text) === key) ?? null;
+}
+
+/**
+ * The saved translation of a paragraph read as these segments: one saved for
+ * all of it wins, then one for each segment, then one for each of its
+ * sentences. Null when any part has none.
+ */
+export function savedParagraphTranslation(
+  entries: readonly SentenceTranslation[],
+  documentId: string,
+  target: string,
+  segments: readonly { text: string }[],
+): string | null {
+  const saved = (text: string) => sentenceTranslationFor(entries, documentId, target, text)?.translation ?? null;
+  const all = (texts: readonly string[], read: (text: string) => string | null) => {
+    const parts = texts.map(read);
+    return parts.length > 0 && parts.every((part) => part !== null) ? parts.join(' ').trim() || null : null;
+  };
+  const texts = segments.map((segment) => segment.text);
+  return saved(texts.map((text) => text.replace(/\s+/gu, ' ').trim()).filter(Boolean).join(' '))
+    ?? all(texts, (text) => saved(text) ?? all(sentenceSpans(text).map((sentence) => sentence.text), saved));
 }
 
 /** Replace saved words with their translation. Unknown words stay, so the sentence can be edited. */

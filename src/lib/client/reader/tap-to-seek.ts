@@ -4,12 +4,15 @@ import type { Bounds } from '@/lib/client/place-beside';
 import { clearRangeHighlight, paintRangeHighlight } from '@/lib/client/highlight-range-painter';
 import {
   createTapGuard,
+  type SentenceExtent,
   SEEK_HOVER_DECLARATIONS,
   SEEK_HOVER_HIGHLIGHT,
 } from '@/lib/client/reader/segment-hit';
 
 export type TapSeekTarget = {
   ordinal: number;
+  /** The sentence's place in that segment's text. */
+  sentence: SentenceExtent;
   /** The rendered extent of the sentence, painted as the hover affordance. */
   range: Range | null;
 };
@@ -23,11 +26,14 @@ export type TapSeekPoint = {
 /** A sentence the pointer is resting on, in top-viewport coordinates. */
 export type SentenceRest = {
   ordinal: number;
+  sentence: SentenceExtent;
   /** Its lines around the pointer, for placing something beside it. */
   bounds: Bounds;
   /** Where the pointer rests along the line. */
   x: number;
 };
+
+const sentenceKey = ({ ordinal, sentence }: TapSeekTarget) => `${ordinal}:${sentence.start}`;
 
 /** Still long enough to mean "this sentence", short enough to feel immediate. */
 const REST_MS = 250;
@@ -39,7 +45,7 @@ const REACH_PX = 96;
  * The sentence's lines around a point. A long sentence is cut near the pointer,
  * and lines in another column of a paginated book are left out.
  */
-function boundsAtPoint(range: Range | null, { clientX, clientY }: TapSeekPoint): Bounds {
+function boundsAtPoint(range: Range | null, { clientX, clientY }: Pick<TapSeekPoint, 'clientX' | 'clientY'>): Bounds {
   const rects = Array.from(range?.getClientRects() ?? []).filter((rect) => rect.width > 0);
   const line = rects.find((rect) => clientY >= rect.top - 4 && clientY <= rect.bottom + 4)
     ?? { left: clientX, top: clientY - 12, right: clientX, bottom: clientY + 12 };
@@ -54,11 +60,14 @@ function boundsAtPoint(range: Range | null, { clientX, clientY }: TapSeekPoint):
 }
 
 export type TapToSeekOptions = {
-  /** Resolve a point to the plan segment a tap there would seek to. */
+  /** Resolve a point to the sentence a tap there would seek to. */
   resolve: (point: TapSeekPoint) => TapSeekTarget | null;
-  seek: (ordinal: number) => void;
+  /** `offset` is where the sentence starts in the segment's text. */
+  seek: (ordinal: number, offset: number) => void;
   /** The sentence the pointer came to rest on, or null once it leaves that sentence. */
   onRest?: (rest: SentenceRest | null) => void;
+  /** Every point the pointer passes over seekable text, or null once it leaves it. */
+  onPoint?: (hit: TapSeekTarget | null, point: TapSeekPoint | null) => void;
   /** Moves a frame document's coordinates into the top viewport. */
   offset?: () => { x: number; y: number };
 };
@@ -71,7 +80,7 @@ export type TapToSeekOptions = {
  */
 export function bindTapToSeek(
   surface: HTMLElement | Document,
-  { resolve, seek, onRest, offset }: TapToSeekOptions,
+  { resolve, seek, onRest, onPoint, offset }: TapToSeekOptions,
 ): () => void {
   // Compare node types rather than `instanceof`: EPUB sections live in iframes
   // with their own Document constructor.
@@ -82,9 +91,9 @@ export function bindTapToSeek(
   const guard = createTapGuard();
   let frame = 0;
   let pending: TapSeekPoint | null = null;
-  let hovered: number | null = null;
+  let hovered: string | null = null;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
-  let resting: number | null = null;
+  let resting: string | null = null;
 
   const leaveRest = () => {
     if (restTimer !== null) clearTimeout(restTimer);
@@ -94,15 +103,16 @@ export function bindTapToSeek(
     onRest?.(null);
   };
   const awaitRest = (hit: TapSeekTarget, point: TapSeekPoint) => {
-    if (!onRest || hit.ordinal === resting) return;
+    if (!onRest || sentenceKey(hit) === resting) return;
     leaveRest();
     restTimer = setTimeout(() => {
       restTimer = null;
-      resting = hit.ordinal;
+      resting = sentenceKey(hit);
       const bounds = boundsAtPoint(hit.range, point);
       const { x, y } = offset?.() ?? { x: 0, y: 0 };
       onRest({
         ordinal: hit.ordinal,
+        sentence: hit.sentence,
         bounds: { left: bounds.left + x, top: bounds.top + y, right: bounds.right + x, bottom: bounds.bottom + y },
         x: point.clientX + x,
       });
@@ -113,6 +123,7 @@ export function bindTapToSeek(
     leaveRest();
     if (hovered === null) return;
     hovered = null;
+    onPoint?.(null, null);
     clearRangeHighlight(doc, SEEK_HOVER_HIGHLIGHT);
     if (cursorHost) cursorHost.style.cursor = '';
   };
@@ -128,8 +139,9 @@ export function bindTapToSeek(
       return;
     }
     awaitRest(hit, point);
-    if (hit.ordinal === hovered) return;
-    hovered = hit.ordinal;
+    onPoint?.(hit, point);
+    if (sentenceKey(hit) === hovered) return;
+    hovered = sentenceKey(hit);
     if (hit.range) paintRangeHighlight(hit.range, SEEK_HOVER_HIGHLIGHT, SEEK_HOVER_DECLARATIONS);
     else clearRangeHighlight(doc, SEEK_HOVER_HIGHLIGHT);
     if (cursorHost) cursorHost.style.cursor = 'pointer';
@@ -142,7 +154,7 @@ export function bindTapToSeek(
     const hit = resolve(mouse);
     if (!hit) return;
     clearHover();
-    seek(hit.ordinal);
+    seek(hit.ordinal, hit.sentence.start);
   };
   const onMouseMove = (event: Event) => {
     const mouse = event as MouseEvent;

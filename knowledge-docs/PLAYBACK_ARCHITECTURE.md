@@ -402,6 +402,19 @@ only to the player, while `TTSHighlightContext` carries sentence/word projection
 only to the mounted reader surface. Timer ticks and segment-ready events therefore
 do not rerender reader pages, settings, export controls, or unrelated consumers.
 
+A segment is one recording and may hold several sentences. The highlight context
+also names the one being spoken (`spokenSentence`), and renderers paint only that
+sentence; mapping, readiness and generation stay on whole segments.
+
+Readers choose by sentence too. Pointing, clicking, Read, Translate, the H key,
+next, previous and repeat all take one sentence: hit testing returns its extent in
+the segment's text, and `skipToOrdinal(ordinal, offset)` seeks to it.
+`usePlaybackSeek` keeps it as the `sentenceCue` until audio is positioned there,
+through a pause and through generation, because the time it starts at is known
+only from the finished recording: its first word when timed, else its share of
+the recording. A scrub or another seek replaces it. The cue never changes the
+session, the plan or the cursor, which stay on the segment.
+
 The exposed `isProcessing` value is derived from that interaction state plus the
 authoritative playback phase. The media controller does not maintain a second
 processing boolean, so a stale async callback cannot disagree with the playback

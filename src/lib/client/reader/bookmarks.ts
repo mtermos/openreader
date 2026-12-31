@@ -47,7 +47,7 @@ function movedSources(plan: readonly PlanSegment[], sources: readonly HighlightS
 
 /** Translate only whitespace differences between display surfaces. Other
  * changed source text has no trustworthy partial offset conversion. */
-function displayOffset(from: string, to: string, offset: number, end: boolean): number | null {
+export function displayOffset(from: string, to: string, offset: number, end: boolean): number | null {
   if (from === to) return offset;
   const a = Array.from({ length: from.length }, (_, i) => i).filter((i) => !/\s/u.test(from[i]));
   const b = Array.from({ length: to.length }, (_, i) => i).filter((i) => !/\s/u.test(to[i]));

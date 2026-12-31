@@ -47,11 +47,11 @@ export function VoiceCustomizationControls({ value, local, onChange, overrides, 
   };
   return <>
     {local && <AdvancedSettingsGroup title="Text grouping">
-      {control('pieceCharacterLimit', 'Piece length', 'Splits each segment into pieces of about this many characters, at sentence or word boundaries. Model limits still apply.')}
+      {control('pieceCharacterLimit', 'Piece length', 'Splits each recording into pieces of about this many characters, at sentence or word boundaries. Model limits still apply.')}
     </AdvancedSettingsGroup>}
     <AdvancedSettingsGroup title="Added pauses">
       {local && control('piecePauseMilliseconds', 'Between pieces', 'Silence added where pieces join, including inside a sentence. The voice’s own pauses remain.')}
-      {control('blockPauseMilliseconds', 'Between segments', 'Silence added after each segment, including in audiobook exports. Player speed scales it too.')}
+      {control('blockPauseMilliseconds', 'Between recordings', 'Silence added after each recording, including in audiobook exports. Player speed scales it too.')}
     </AdvancedSettingsGroup>
   </>;
 }

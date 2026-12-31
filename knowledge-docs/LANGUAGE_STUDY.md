@@ -57,9 +57,21 @@ Resting the pointer on a sentence underlines it and shows a small toolbar beside
 
 A language button opens the translation panel (`SentenceTranslation`) next to the passage (`placeBeside`, never over it when there is room). It shows the passage, the language it is read as, the target, and one editable translation that grows with its text; English, العربية and Français switch in one click on either side. **Save translation** and **Copy** act on what the box holds. A saved translation wins over a suggestion, and a suggestion never replaces what was written. The panel keeps the passage it was opened for: writing in it clears the page's selection, which neither closes it nor changes what is saved. A refused suggestion, such as a limit, shows its reason in the panel. A passage can have up to 1,000 characters (`src/lib/shared/sentence-translation.ts`), the same as a bilingual audiobook's clip.
 
-Saved translations (`sentenceTranslations`) are what Side by side, the paragraph replay, and the bilingual audiobook speak.
+Saved translations (`sentenceTranslations`) are what Side by side, the paragraph replay, and the bilingual audiobook speak. The last two take one saved for the whole paragraph, else one for each segment, else one for each of its sentences (`savedParagraphTranslation`).
 
 Saved words, translations, language editions, study languages and the daily goal are the owner's preferences in one row; the days studied are not (see Study progress). Every write goes through `changePreferences` (`src/lib/server/user/preferences-store.ts`): the preferences route and the registration of a translated copy each merge their change into the row as stored and write only if nothing wrote it in between, so two tabs, devices or a finishing copy never undo each other.
+
+## Split reading view
+
+**Side by side** in the Study menu opens the translation next to the book, for every format. The book keeps its own renderer and place; the other side is a plain-text pane (`SplitPane`, `SplitText`). Arabic is always the right-hand side, and a narrow screen puts the translation below.
+
+- **Pairs.** `SplitModel` (`src/lib/shared/split-reading.ts`) turns the plan into paragraphs of sentence pairs, one or more sentences of the book and their translation. Sentences come from `sentenceSpans` (`@openreader/tts/sentences`), which the built-in translator also uses. An aligned translated copy with the same number of paragraphs supplies the text when there is one; its sentences are paired by order and length, and a paragraph with no clear match is one pair.
+- **Languages.** `readingTargets` offers every other reader language whatever is being studied, the study target first. The paragraph replay and the bilingual audiobook still use `replayTargets`.
+- **Joining the sides.** `SplitBridge` (`SplitReadingContext`) connects a surface (the book) and the pane without state, so neither renders again when the other moves. One side leads scrolling at a time, the one last moved by hand. Text that scrolls is kept level on a reading line; books in pages follow by the segments on screen.
+- **Controls** sit in the reader's top bar (`SplitControls`), never above the pane, so both texts start at the same height. Notes and failures show over the pane's lower edge for the same reason.
+- **Saved highlights** are shown on both sides and edited on the book's side.
+
+A plan segment is one recording and often holds several sentences. `spokenSentence` (`src/lib/shared/spoken-sentence.ts`) names the one being spoken, from the spoken word's place, or from the share of the recording heard until words are timed. `TTSHighlightContext` carries it, and every renderer and the pane paint only that sentence. Choosing a sentence on either side starts there, inside its recording (`PLAYBACK_ARCHITECTURE.md`).
 
 ## Translation model
 
@@ -82,7 +94,7 @@ Translations fill in by themselves, always editable and never over what the read
 - **Save the word or phrase** fills its translation as the panel opens, and again for another target language or an edited word.
 - **Translate** on a hovered or selected passage fills the panel, starting from the word-bank gloss, and again when either language changes.
 - **Settings → Word bank** suggests the translation once a word is typed. **Import a list** also takes a word or short phrase alone on a line; those are translated two at a time with a count, and a word already saved is not translated again. Short lines without separators are a word list; a parallel text needs its line pairs separated by blank lines (`wordListImport`).
-- **Side by side** translates the sentences of the passage that have no saved translation, in order, up to twelve, and cancels what is left when the passage or language changes. A saved translation always wins.
+- **Side by side** translates the sentences on screen that have no saved translation, then about 4,000 characters ahead, one request at a time. It never cancels a running request and stops after three failures in a row until the reader retries. A saved translation always wins.
 
 A bilingual audiobook still speaks only saved translations: its clips and their identity are fixed before the export is queued. Its translation clips are new speech too, so their characters are charged to the same limit once per file before the export is queued.
 

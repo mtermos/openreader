@@ -11,6 +11,7 @@
  * use, so a sentence resolved here is the sentence the highlight would paint.
  */
 import { segmentWords } from '@openreader/tts/language';
+import { sentenceSpans } from '@openreader/tts/sentences';
 import { normalizeHighlightToken } from '@/lib/client/highlight-token-alignment';
 import type { TTSSegmentLocator } from '@/types/client';
 
@@ -232,15 +233,58 @@ export function pickSegmentForToken(
   return { ordinal: candidates[best].ordinal, startToken, endToken };
 }
 
-/** A DOM range spanning an inclusive token window. */
+/** Where a sentence stands in its segment's text. */
+export type SentenceExtent = { start: number; end: number };
+
+/**
+ * The sentence of a segment that a rendered token belongs to, and the tokens
+ * that render it. A segment is one recording and may hold several sentences.
+ * Rendered and planned words pair one to one, or in proportion when they differ.
+ */
+export function sentenceForToken(
+  text: string,
+  hit: Pick<SegmentHit, 'startToken' | 'endToken'>,
+  tokenIndex: number,
+  language?: string,
+): SentenceExtent & { startToken: number; endToken: number } {
+  const spans = sentenceSpans(text);
+  const words = spans.length > 1 ? segmentWords(text, language).filter((word) => normalizeHighlightToken(word.text)) : [];
+  if (words.length === 0) return { start: 0, end: text.length, startToken: hit.startToken, endToken: hit.endToken };
+  const count = hit.endToken - hit.startToken + 1;
+  const spanOf = (token: number) => {
+    const at = Math.min(words.length - 1, Math.floor((token - hit.startToken) * words.length / count));
+    return Math.max(0, spans.findLastIndex((span) => span.start <= words[at].start));
+  };
+  const token = Math.max(hit.startToken, Math.min(tokenIndex, hit.endToken));
+  const index = spanOf(token);
+  let startToken = token;
+  let endToken = token;
+  while (startToken > hit.startToken && spanOf(startToken - 1) === index) startToken -= 1;
+  while (endToken < hit.endToken && spanOf(endToken + 1) === index) endToken += 1;
+  return { start: spans[index].start, end: spans[index].end, startToken, endToken };
+}
+
+const OPENING = /[\p{Ps}\p{Pi}"'¿¡]/u;
+const CLOSING = /[\p{Pe}\p{Pf}\p{Po}"']/u;
+
+/** Takes in the quotes and end marks touching a stretch of words. */
+export function withPunctuation(text: string, start: number, end: number): SentenceExtent {
+  let from = start;
+  let to = end;
+  while (from > 0 && OPENING.test(text[from - 1])) from -= 1;
+  while (to < text.length && CLOSING.test(text[to])) to += 1;
+  return { start: from, end: to };
+}
+
+/** A DOM range spanning an inclusive token window, with the marks around it. */
 export function rangeForTokens(tokens: readonly HitToken[], startToken: number, endToken: number): Range | null {
   const first = tokens[startToken];
   const last = tokens[endToken];
   if (!first || !last) return null;
   try {
     const range = first.node.ownerDocument.createRange();
-    range.setStart(first.node, first.start);
-    range.setEnd(last.node, last.end);
+    range.setStart(first.node, withPunctuation(first.node.data, first.start, first.end).start);
+    range.setEnd(last.node, withPunctuation(last.node.data, last.start, last.end).end);
     return range;
   } catch {
     return null;
@@ -284,40 +328,42 @@ export function createTapGuard() {
 export const SEEK_HOVER_HIGHLIGHT = 'openreader-seek-hover';
 export const SEEK_HOVER_DECLARATIONS = 'text-decoration: underline dotted color-mix(in srgb, var(--accent, #ef4444) 70%, transparent); text-decoration-thickness: 2px; text-underline-offset: 3px; background-color: color-mix(in srgb, var(--accent, #ef4444) 14%, transparent);';
 
-function pointIsOnToken(token: HitToken, x: number, y: number): boolean {
-  try {
-    const range = token.node.ownerDocument.createRange();
-    range.setStart(token.node, token.start);
-    range.setEnd(token.node, token.end);
-    const slop = 2;
-    return Array.from(range.getClientRects()).some((rect) => (
-      x >= rect.left - slop && x <= rect.right + slop && y >= rect.top - slop && y <= rect.bottom + slop
-    ));
-  } catch {
-    return false;
-  }
+export function rangeContainsPoint(range: Range, x: number, y: number): boolean {
+  const slop = 2;
+  return Array.from(range.getClientRects()).some((rect) => (
+    x >= rect.left - slop && x <= rect.right + slop && y >= rect.top - slop && y <= rect.bottom + slop
+  ));
 }
 
 /**
  * Resolve a point inside one rendered unit to the sentence under it. The
- * point must be on a word: blank margins and line ends, where a caret would
- * snap to the nearest text, do not seek.
+ * point must be on the sentence's own text, spaces and marks included: blank
+ * margins and line ends, where a caret would snap to the nearest text, do not
+ * seek.
  */
 export function resolvePointInUnit(
   roots: readonly Node[],
   candidates: readonly SeekCandidate[],
   point: { clientX: number; clientY: number },
   language?: string,
-): { ordinal: number; range: Range | null } | null {
+): { ordinal: number; sentence: SentenceExtent; range: Range } | null {
   if (candidates.length === 0 || roots.length === 0) return null;
   const doc = roots[0].ownerDocument;
   if (!doc) return null;
   const tokens = collectTextTokens(roots, language);
   const tokenIndex = tokenIndexAtCaret(tokens, caretAtPoint(doc, point.clientX, point.clientY));
-  if (tokenIndex < 0 || !pointIsOnToken(tokens[tokenIndex], point.clientX, point.clientY)) return null;
-  const hit = pickSegmentForToken(candidates, tokens.map((token) => token.text), tokenIndex, language);
-  if (!hit) return null;
-  return { ordinal: hit.ordinal, range: rangeForTokens(tokens, hit.startToken, hit.endToken) };
+  if (tokenIndex < 0) return null;
+  const words = tokens.map((token) => token.text);
+  // On a sentence's closing mark the caret already belongs to the next word.
+  for (const index of [tokenIndex, tokenIndex - 1]) {
+    const hit = index >= 0 ? pickSegmentForToken(candidates, words, index, language) : null;
+    if (!hit) continue;
+    const text = candidates.find((candidate) => candidate.ordinal === hit.ordinal)!.text;
+    const { start, end, startToken, endToken } = sentenceForToken(text, hit, index, language);
+    const range = rangeForTokens(tokens, startToken, endToken);
+    if (range && rangeContainsPoint(range, point.clientX, point.clientY)) return { ordinal: hit.ordinal, sentence: { start, end }, range };
+  }
+  return null;
 }
 
 /**

@@ -83,6 +83,18 @@ describe('independent PDF segment and word highlights', () => {
   beforeEach(() => { surface = createSurface(); });
   afterEach(() => { vi.unstubAllGlobals(); });
 
+  test('paints only the spoken stretch and still maps every word', () => {
+    expect(highlightPattern(sentence, surface.ref, { parsedDocument, locator, spoken: { start: 6, end: 11 } })).toBe(true);
+    const [painted, ...rest] = Array.from(surface.container.querySelectorAll<HTMLElement>('.pdf-text-highlight-overlay'));
+    expect(rest).toEqual([]);
+    expect([painted.style.left, painted.style.width]).toEqual(['40px', '20px']);
+    highlightWordIndex(alignment, 0, sentence, surface.ref);
+    expect((surface.container.querySelector('.pdf-word-highlight-overlay') as HTMLElement).style.left).toBe('10px');
+    // The sentence is on the next page: this one is ready, with nothing painted.
+    expect(highlightPattern(sentence, surface.ref, { parsedDocument, locator, spoken: { start: 0, end: -4 } })).toBe(true);
+    expect(surface.container.querySelectorAll('.pdf-text-highlight-overlay')).toHaveLength(0);
+  });
+
   test('preserves the default segment background and timed word overlay', () => {
     expect(highlightPattern(sentence, surface.ref, { parsedDocument, locator })).toBe(true);
     highlightWordIndex(alignment, 1, sentence, surface.ref);

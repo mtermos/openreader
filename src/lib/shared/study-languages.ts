@@ -43,6 +43,18 @@ export function entriesForBook(
 }
 
 /**
+ * Languages a book can be read beside: every other offered one, whatever is
+ * being studied, with the first study target leading.
+ */
+export function readingTargets(pair: StudyLanguages, bookLanguage: string | null | undefined): readonly WordBankLanguage[] {
+  const source = offerReaderLanguage(bookLanguage);
+  if (!source) return [];
+  const preferred = replayTargets(pair, bookLanguage)[0];
+  const others = READER_LANGUAGES.map((language) => language.value).filter((language) => language !== source);
+  return [...others.filter((language) => language === preferred), ...others.filter((language) => language !== preferred)];
+}
+
+/**
  * Languages a paragraph can be heard in after the book language. A book in
  * the source language uses the chosen targets. Another book uses the other
  * offered languages.

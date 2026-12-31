@@ -118,6 +118,8 @@ type HighlightPatternOptions = {
   language?: string;
   follow?: boolean;
   preferWord?: boolean;
+  /** The stretch of the pattern to paint and follow. Without it that is all of it; an empty one is none. */
+  spoken?: { start: number; end: number };
 };
 
 type HighlightRect = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
@@ -469,6 +471,22 @@ export function highlightPattern(
 
   const patternLen = cleanPattern.length;
 
+  const patternTokens = segmentWords(cleanPattern, options?.language);
+
+  /** The tokens of the page that render the spoken stretch of the matched window. */
+  const spokenWindow = (window: { start: number; end: number }): { start: number; end: number } | null => {
+    const spoken = options?.spoken;
+    if (!spoken || (spoken.start <= 0 && spoken.end >= patternLen)) return window;
+    const ranges = buildAlignmentTokenRanges(
+      patternTokens.map(({ text }) => ({ text, startSec: 0, endSec: 0 })),
+      tokens.slice(window.start, window.end + 1).map((token) => token.text),
+      { fillGaps: true },
+    ).filter((range, index) => range !== null
+      && patternTokens[index].start >= spoken.start && patternTokens[index].end <= spoken.end);
+    if (ranges.length === 0) return null;
+    return { start: window.start + ranges[0]!.start, end: window.start + ranges[ranges.length - 1]!.end };
+  };
+
   // Resolve the segment's text ranges for readiness, scrolling, and word mapping.
   // Segment background painting is optional and never owns that preparation.
   const applyHighlightFromTokens = (
@@ -515,7 +533,8 @@ export function highlightPattern(
         { startOffset: number; endOffset: number }
       >();
 
-      for (let i = bestStart; i <= bestEnd; i++) {
+      const spoken = spokenWindow(lastSentenceTokenWindow);
+      for (let i = spoken?.start ?? 0; i <= (spoken?.end ?? -1); i++) {
         const token = tokens[i];
         const existing = rangesBySpan.get(token.spanIndex);
         if (!existing) {
@@ -588,16 +607,16 @@ export function highlightPattern(
 
     const follow = options?.follow !== false;
     if (follow && !options?.preferWord) followHighlight(container, scrollIntoViewRects);
+    // The segment is on this page even when the sentence being spoken is not.
+    const placed = lastSentenceTokenWindow !== null;
     if (useBlockGeometryOnly) {
       return highlightParsedBlockGeometry(containerRef, parsedDocument, locator, follow && !scrollIntoViewRects.length);
     }
-    return scrollIntoViewRects.length > 0;
+    return scrollIntoViewRects.length > 0 || (placed && options?.spoken !== undefined);
   };
 
   const tokenTexts = tokens.map((t) => t.text);
-  const patternTokens = segmentWords(cleanPattern, options?.language).map((token) => token.text);
-
-  const result = findBestHighlightTokenMatch(patternTokens, tokenTexts);
+  const result = findBestHighlightTokenMatch(patternTokens.map((token) => token.text), tokenTexts);
   if (seq !== highlightPatternSeq || result.start === -1) {
     return applyHighlightFromTokens(null);
   }

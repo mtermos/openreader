@@ -13,18 +13,18 @@ export function MaxSegmentLengthControl({ value, onChange, overridden = false, o
 }) {
   const [editingCustom, setEditingCustom] = useState(false);
   const options: Array<{ value: number | 'custom'; label: string }> = [
-    ...presets.map(value => ({ value, label: value === TTS_SEGMENT_MAX_BLOCK_LENGTH_MIN ? `${value} characters (about one sentence)` : `${value} characters` })),
+    ...presets.map(value => ({ value, label: value === TTS_SEGMENT_MAX_BLOCK_LENGTH_MAX ? 'Whole paragraph' : `${value} characters` })),
     { value: 'custom', label: presets.includes(value) ? 'Custom…' : `${value} characters` },
   ];
-  return <AdvancedSettingsGroup title="Narration segments">
-    <SettingRow label="Max segment length" icon={<TextCursorIcon />} controlClassName="w-40 max-w-[48%]"
-      info="The longest passage narrated and highlighted as one segment. Shorter segments highlight less text at a time. Changing it rebuilds the narration plan."
-      labelAction={overridden && onReset ? <ResetButton label="Use app default for max segment length" onClick={onReset} /> : null}>
+  return <AdvancedSettingsGroup title="Voice recordings">
+    <SettingRow label="Recording length" icon={<TextCursorIcon />} controlClassName="w-40 max-w-[48%]"
+      info="How much text the voice reads in one go, never past the end of a paragraph. Longer sounds more natural; shorter starts sooner. Highlighting and clicking always take one sentence. Changing it makes new audio."
+      labelAction={overridden && onReset ? <ResetButton label="Use app default for recording length" onClick={onReset} /> : null}>
       <div className="space-y-2">
-        <Select aria-label="Max segment length" value={options.find(option => option.value === value) ?? options.at(-1)} options={options}
+        <Select aria-label="Recording length" value={options.find(option => option.value === value) ?? options.at(-1)} options={options}
           buttonClassName="pl-2! pr-6!" chevronClassName="h-4 w-4 text-soft"
           onChange={option => { setEditingCustom(option.value === 'custom'); if (option.value !== 'custom') onChange(option.value); }} />
-        {(editingCustom || !presets.includes(value)) && <RangeInput aria-label="Adjust max segment length"
+        {(editingCustom || !presets.includes(value)) && <RangeInput aria-label="Adjust recording length"
           min={TTS_SEGMENT_MAX_BLOCK_LENGTH_MIN} max={TTS_SEGMENT_MAX_BLOCK_LENGTH_MAX} step={TTS_SEGMENT_MAX_BLOCK_LENGTH_STEP}
           value={value} onChange={event => onChange(Number(event.target.value))} />}
       </div>

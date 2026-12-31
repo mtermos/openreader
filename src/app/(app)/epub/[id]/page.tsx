@@ -22,6 +22,8 @@ import { ReaderPager, ReaderPosition, ReadingProgress } from '@/components/reade
 import { ReaderHighlightsProvider } from '@/components/reader/ReaderHighlights';
 import { ReaderNavigationSidebars, isReaderNavigationPanel, type ReaderNavigationPanel } from '@/components/reader/ReaderNavigationSidebars';
 import { ContinueInFolder } from '@/components/reader/ContinueInFolder';
+import { SplitLayout } from '@/components/reader/SplitLayout';
+import { useSplitReading } from '@/contexts/SplitReadingContext';
 import { useDocumentBookmarks } from '@/hooks/useDocumentBookmarks';
 
 export default function EPUBPage() {
@@ -67,6 +69,9 @@ function EpubReader({
       .catch((error: Error) => setWidthError(error.message));
   };
   const [maxPadPx, setMaxPadPx] = useState<number>(0);
+  const { open: splitOpen } = useSplitReading();
+  // Beside its translation the text has half the width already.
+  const sidePaddingPx = splitOpen ? 0 : Math.round(maxPadPx * ((100 - padPct) / 60));
   const didInitPadPctRef = useRef(false);
   const handleRendererError = useCallback((error: Error) => {
     if (!rendererReady) failPlacement(error);
@@ -156,18 +161,20 @@ function EpubReader({
             tabIndex={-1}
             className={rendererReady ? 'min-h-0 w-full flex-1' : 'min-h-0 w-full flex-1 opacity-0 pointer-events-none'}
             aria-hidden={!rendererReady}
-            style={readerShowsLayout ? { paddingLeft: `${Math.round(maxPadPx * ((100 - padPct) / 60))}px`, paddingRight: `${Math.round(maxPadPx * ((100 - padPct) / 60))}px` } : undefined}
+            style={readerShowsLayout ? { paddingLeft: `${sidePaddingPx}px`, paddingRight: `${sidePaddingPx}px` } : undefined}
           >
-            {readerShowsLayout ? (
-              <EPUBViewer
-                className="h-full"
-                epubState={epubState}
-                onError={handleRendererError}
-                onReady={onReady}
-              />
-            ) : (
-              <PlanTextReader className="h-full" readerType="epub" onReady={onReady} onError={onError} />
-            )}
+            <SplitLayout documentId={routeDocumentId}>
+              {readerShowsLayout ? (
+                <EPUBViewer
+                  className="h-full"
+                  epubState={epubState}
+                  onError={handleRendererError}
+                  onReady={onReady}
+                />
+              ) : (
+                <PlanTextReader className="h-full" readerType="epub" onReady={onReady} onError={onError} />
+              )}
+            </SplitLayout>
           </div>
         ) : null}
       </div>

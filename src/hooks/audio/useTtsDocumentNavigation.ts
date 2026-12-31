@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject } from 'react';
 
 import {
   pdfAnchorPage,
@@ -9,6 +9,7 @@ import {
   type PlaybackAnchor,
 } from '@/lib/client/tts/playback-selection';
 import type { TtsPlaybackPlan } from '@/lib/shared/playback-plan';
+import { sentenceSpans, type SentenceCue } from '@/lib/shared/spoken-sentence';
 import type { TTSSegmentLocator } from '@/types/client';
 import type { TTSLocation } from '@/types/tts';
 import type { ReaderType } from '@/types/user-state';
@@ -49,9 +50,11 @@ type UseTtsDocumentNavigationInput = {
   playbackPlanRef: MutableRefObject<TtsPlaybackPlan | null>;
   playbackSegmentsRef: MutableRefObject<CanonicalTtsSegment[]>;
   selectedOrdinalRef: MutableRefObject<number | null>;
+  /** Where in the selected segment's text the sentence being spoken starts. */
+  spokenOffset: number;
   cancelPendingSeek: () => void;
   pauseActivePlayback: () => void;
-  seekPlaybackToOrdinal: (ordinal: number) => boolean;
+  seekPlaybackToOrdinal: (ordinal: number, sentence?: Pick<SentenceCue, 'start' | 'length'>) => boolean;
   onExplicitNavigation: () => void;
   syncActivePlaybackToOrdinal: (ordinal: number) => boolean;
   selectPlaybackSegment: (segment: CanonicalTtsSegment | null | undefined) => boolean;
@@ -78,6 +81,7 @@ export function useTtsDocumentNavigation(input: UseTtsDocumentNavigationInput) {
     playbackPlanRef,
     playbackSegmentsRef,
     selectedOrdinalRef,
+    spokenOffset,
     cancelPendingSeek,
     pauseActivePlayback,
     seekPlaybackToOrdinal,
@@ -296,17 +300,20 @@ export function useTtsDocumentNavigation(input: UseTtsDocumentNavigationInput) {
   ]);
 
   /**
-   * Move playback to one worker-plan ordinal: a tapped sentence, a search hit,
-   * or a chapter. It is the same command the previous/next sentence buttons
+   * Move playback to one worker-plan ordinal, or to a sentence inside it: a
+   * tapped sentence, a search hit, or a chapter. It is the same command the previous/next sentence buttons
    * issue — a seek within the canonical session when a seek layout exists, or a
    * plain cursor move otherwise — so it never creates a playback session and
    * keeps the current play/pause intent.
    */
-  const skipToOrdinal = useCallback((ordinal: number): boolean => {
+  const spokenOffsetRef = useRef(spokenOffset);
+  useLayoutEffect(() => { spokenOffsetRef.current = spokenOffset; }, [spokenOffset]);
+  const skipToOrdinal = useCallback((ordinal: number, offset = 0): boolean => {
     const segment = playbackSegmentsRef.current.find((entry) => entry.ordinal === ordinal);
     if (!segment) return false;
     onExplicitNavigation();
-    if (seekPlaybackToOrdinal(segment.ordinal)) return true;
+    spokenOffsetRef.current = offset;
+    if (seekPlaybackToOrdinal(segment.ordinal, { start: offset, length: segment.text.length })) return true;
     selectPlaybackSegment(segment);
     syncPlaybackLocator(segment.ownerLocator);
     return true;
@@ -319,22 +326,34 @@ export function useTtsDocumentNavigation(input: UseTtsDocumentNavigationInput) {
   ]);
 
   const skipForward = useCallback(() => {
-    const current = playbackSegmentsRef.current.findIndex(segment => segment.ordinal === selectedOrdinalRef.current);
-    const next = playbackSegmentsRef.current[current + 1];
+    const at = playbackSegmentsRef.current.findIndex(segment => segment.ordinal === selectedOrdinalRef.current);
+    const current = playbackSegmentsRef.current[at];
+    const sentence = current && sentenceSpans(current.text).find((span) => span.start > spokenOffsetRef.current);
+    if (sentence) {
+      skipToOrdinal(current.ordinal, sentence.start);
+      return;
+    }
+    const next = playbackSegmentsRef.current[at + 1];
     if (next) skipToOrdinal(next.ordinal);
   }, [playbackSegmentsRef, selectedOrdinalRef, skipToOrdinal]);
 
   const skipBackward = useCallback(() => {
-    const current = playbackSegmentsRef.current.findIndex(segment => segment.ordinal === selectedOrdinalRef.current);
-    const previous = playbackSegmentsRef.current[current - 1];
-    if (previous) skipToOrdinal(previous.ordinal);
+    const at = playbackSegmentsRef.current.findIndex(segment => segment.ordinal === selectedOrdinalRef.current);
+    const current = playbackSegmentsRef.current[at];
+    const sentence = current && sentenceSpans(current.text).findLast((span) => span.start < spokenOffsetRef.current);
+    if (sentence) {
+      skipToOrdinal(current.ordinal, sentence.start);
+      return;
+    }
+    const previous = playbackSegmentsRef.current[at - 1];
+    if (previous) skipToOrdinal(previous.ordinal, sentenceSpans(previous.text).at(-1)?.start);
   }, [playbackSegmentsRef, selectedOrdinalRef, skipToOrdinal]);
 
-  /** Replay the sentence already selected. Same seek as skip, same session. */
+  /** Replay the sentence being spoken. Same seek as skip, same session. */
   const repeatSentence = useCallback(() => {
     const ordinal = selectedOrdinalRef.current;
     if (ordinal === null) return;
-    skipToOrdinal(ordinal);
+    skipToOrdinal(ordinal, spokenOffsetRef.current);
   }, [selectedOrdinalRef, skipToOrdinal]);
 
   return {

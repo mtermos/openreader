@@ -1,5 +1,6 @@
 'use client';
 
+import { savedParagraphTranslation } from '@/lib/shared/sentence-translation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useConfig } from '@/contexts/ConfigContext';
@@ -11,7 +12,6 @@ import {
   paragraphCanReplay,
   paragraphEndCrossed,
   paragraphSentences,
-  paragraphTranslationText,
   speakableChunks,
   timeInsideParagraph,
 } from '@/lib/client/tts/paragraph-replay';
@@ -162,7 +162,7 @@ export function ParagraphReplay({
     }
     if (current) stop(current, false);
     if (!documentId) return;
-    const text = paragraphTranslationText(sentences, sentenceTranslations, documentId, target);
+    const text = savedParagraphTranslation(sentenceTranslations, documentId, target, sentences);
     if (!text || !paragraphCanReplay(slots, sentences)) return;
     const arm: Arm = {
       startOrdinal: sentences[0].ordinal,
@@ -184,7 +184,7 @@ export function ParagraphReplay({
     <>
       {targets.map((target) => {
         const label = playbackLanguageLabel(target) ?? target;
-        const text = documentId ? paragraphTranslationText(sentences, sentenceTranslations, documentId, target) : null;
+        const text = documentId ? savedParagraphTranslation(sentenceTranslations, documentId, target, sentences) : null;
         const speaking = active === target && targetSpeaking;
         return (
           <StudyRow

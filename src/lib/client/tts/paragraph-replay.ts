@@ -1,4 +1,3 @@
-import { sentenceTranslationFor, type SentenceTranslation } from '@/lib/shared/sentence-translation';
 import { TTS_VOICE_PREVIEW_TARGET_CHARS } from '@/lib/shared/tts-voice-preview';
 
 export type ParagraphSentence = {
@@ -22,33 +21,6 @@ export function paragraphSentences(segments: readonly ParagraphSentence[], ordin
   while (start > 0 && ordered[start - 1].ownerSourceKey === key) start -= 1;
   while (end + 1 < ordered.length && ordered[end + 1].ownerSourceKey === key) end += 1;
   return ordered.slice(start, end + 1);
-}
-
-function spokenText(sentences: readonly ParagraphSentence[]): string {
-  return sentences.map((sentence) => sentence.text.replace(/\s+/gu, ' ').trim()).filter(Boolean).join(' ');
-}
-
-/**
- * The paragraph in one target language. A translation saved for the whole
- * selection wins. Otherwise every sentence in the paragraph needs its own.
- */
-export function paragraphTranslationText(
-  sentences: readonly ParagraphSentence[],
-  translations: readonly SentenceTranslation[],
-  documentId: string,
-  target: string,
-): string | null {
-  if (sentences.length === 0) return null;
-  const whole = sentenceTranslationFor(translations, documentId, target, spokenText(sentences));
-  if (whole) return whole.translation;
-  const parts: string[] = [];
-  for (const sentence of sentences) {
-    const saved = sentenceTranslationFor(translations, documentId, target, sentence.text);
-    if (!saved) return null;
-    parts.push(saved.translation);
-  }
-  const text = parts.join(' ').trim();
-  return text || null;
 }
 
 /** Short pieces a voice preview can speak. The split prefers a word boundary. */

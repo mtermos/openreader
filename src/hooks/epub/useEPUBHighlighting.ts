@@ -11,6 +11,8 @@ import {
   locateAlignmentWordSpans,
   type AlignmentCharSpan,
 } from '@/lib/client/highlight-token-alignment';
+import { locateSentence } from '@/lib/client/reader/locate-sentence';
+import type { SentenceSpan } from '@/lib/shared/spoken-sentence';
 import type { CanonicalTtsSegment } from '@openreader/tts/segment-plan';
 import type { TTSSentenceAlignment } from '@/types/tts';
 import { DEFAULT_HIGHLIGHT_APPEARANCE, highlightBackground, type HighlightAppearance } from '@/lib/shared/reader-appearance';
@@ -38,7 +40,7 @@ type UseEpubHighlightingParams = {
 
 type UseEpubHighlightingResult = {
   clearHighlights: () => void;
-  highlightSegment: (segment: CanonicalTtsSegment | null | undefined) => boolean;
+  highlightSegment: (segment: CanonicalTtsSegment | null | undefined, spoken: SentenceSpan | null) => boolean;
   clearWordHighlights: () => void;
   highlightWordIndex: (
     alignment: TTSSentenceAlignment | undefined,
@@ -107,7 +109,7 @@ export function useEPUBHighlighting({
   // Repaints the segment layer in place and leaves the word layer to the word
   // effect, which commits in the same frame. Clearing both first made Safari
   // paint an intermediate frame on every sentence change.
-  const highlightSegment = useCallback((segment: CanonicalTtsSegment | null | undefined) => {
+  const highlightSegment = useCallback((segment: CanonicalTtsSegment | null | undefined, spoken: SentenceSpan | null) => {
     if (!epubHighlightEnabled) {
       clearPaintedHighlight(EPUB_SEGMENT_HIGHLIGHT);
       return !epubWordHighlightEnabled || Boolean(segment &&
@@ -116,8 +118,13 @@ export function useEPUBHighlighting({
     const resolved = segment
       ? resolveVisibleSegmentRange(renderedTextMapsRef.current, segment)
       : null;
+    const sentence = segment && resolved && spoken
+      ? locateSentence(segment.text, spoken, resolved.map.text.slice(resolved.startOffset, resolved.endOffset))
+      : null;
     if (!resolved || !paintHighlight(
-      resolved.range,
+      (sentence && createRangeFromMappedOffsets(
+        resolved.map, resolved.startOffset + sentence.start, resolved.startOffset + sentence.end,
+      )) ?? resolved.range,
       EPUB_SEGMENT_HIGHLIGHT,
       `background-color: ${segmentBackground};`,
       0,

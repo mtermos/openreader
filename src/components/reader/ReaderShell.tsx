@@ -38,6 +38,7 @@ import { HearLinkedSentence } from './HearLinkedSentence';
 import { ReaderHeader } from './ReaderHeader';
 import { ReaderSharingControl } from './ReaderSharingControl';
 import { ReaderAppearanceProvider } from '@/contexts/ReaderAppearanceContext';
+import { SplitReadingProvider } from '@/contexts/SplitReadingContext';
 import { ReaderError, ReaderLoader, ReaderReplanStatus } from './ReaderLoader';
 import { AccessRequiredCard } from '@/components/auth/AccessRequiredCard';
 import { useAuthSession } from '@/hooks/useAuthSession';
@@ -157,6 +158,7 @@ export function ReaderShell<T extends ReaderType>({
   } | null>(null);
   const [rendererAttempt, setRendererAttempt] = useState(0);
   const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null);
+  const [splitControls, setSplitControls] = useState<HTMLDivElement | null>(null);
   const advanceRendererAttempt = useCallback(() => {
     setRendererAttempt((current) => current + 1);
   }, []);
@@ -359,6 +361,7 @@ export function ReaderShell<T extends ReaderType>({
         title={payload?.document.name}
         right={result.status === 'error' && result.notFound ? null : (
           <div ref={setHeaderActions} className="contents">
+            <div ref={setSplitControls} className="contents" />
             {documentId && payload && rendererReady ? (
               <LanguageSwitch documentId={documentId} outline={payload.plan.outline ?? []} title={payload.document.name} />
             ) : null}
@@ -387,15 +390,17 @@ export function ReaderShell<T extends ReaderType>({
           >
             <Fragment key={attemptKey}>
               <ReaderAppearanceProvider readerType={readerType} settings={payload.settings} update={bootstrap.updateReaderSettings}>
-                <Renderer
-                  payload={payload}
-                  document={sourceDocument}
-                  rendererReady={rendererReady}
-                  restartBootstrap={restartBootstrap}
-                  headerActions={headerActions}
-                  onReady={handleReady}
-                  onError={handleError}
-                />
+                <SplitReadingProvider controlsHost={splitControls}>
+                  <Renderer
+                    payload={payload}
+                    document={sourceDocument}
+                    rendererReady={rendererReady}
+                    restartBootstrap={restartBootstrap}
+                    headerActions={headerActions}
+                    onReady={handleReady}
+                    onError={handleError}
+                  />
+                </SplitReadingProvider>
               </ReaderAppearanceProvider>
             </Fragment>
           </div>

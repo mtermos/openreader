@@ -6,7 +6,7 @@ import {
   type BilingualExportClip,
   type BilingualExportPiece,
 } from '@openreader/tts/bilingual-export';
-import { sentenceTranslationFor, type SentenceTranslation } from '@/lib/shared/sentence-translation';
+import { savedParagraphTranslation, type SentenceTranslation } from '@/lib/shared/sentence-translation';
 
 export {
   bilingualExportIdentity,
@@ -42,10 +42,6 @@ function paragraphGroups(sentences: readonly ExportSentence[]): ExportSentence[]
   return groups;
 }
 
-function spokenText(sentences: readonly ExportSentence[]): string {
-  return sentences.map((sentence) => sentence.text.replace(/\s+/gu, ' ').trim()).filter(Boolean).join(' ');
-}
-
 /**
  * One clip after the last sentence of each paragraph that has a saved
  * translation. A paragraph with a missing sentence stays in the source voice.
@@ -61,22 +57,7 @@ export function bilingualExportClips(
   const clips: BilingualExportClip[] = [];
   for (const group of paragraphGroups(sentences)) {
     if (clips.length >= limit) break;
-    const whole = sentenceTranslationFor(translations, documentId, target, spokenText(group));
-    let text = whole?.translation ?? '';
-    if (!text) {
-      const parts: string[] = [];
-      let complete = true;
-      for (const sentence of group) {
-        const saved = sentenceTranslationFor(translations, documentId, target, sentence.text);
-        if (!saved) {
-          complete = false;
-          break;
-        }
-        parts.push(saved.translation);
-      }
-      text = complete ? parts.join(' ').trim() : '';
-    }
-    text = text.replace(/\s+/gu, ' ').trim().slice(0, 400);
+    const text = (savedParagraphTranslation(translations, documentId, target, group) ?? '').replace(/\s+/gu, ' ').trim().slice(0, 400);
     if (!text) continue;
     clips.push({ afterOrdinal: group[group.length - 1].ordinal, text });
   }
